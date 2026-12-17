@@ -28,4 +28,17 @@ Use these filenames so the gallery stays consistent:
 
 ## Current status
 
-No production ODM renders are included by this README alone. Add the actual PNG renders after Blender has generated them. Do not create empty or misleading gallery entries.
+**Prototype, not accepted.** The images in this folder are real Cycles renders of
+`assets/odm/source/AOT_ODM_Gear_v2.blend`, built by
+`blender/odm/build_odm_review.py` from `blender/odm/odm_gear_v2_redesign.py`.
+The design matches the owner's reference picture (central back unit with two
+reels, curved arms to wooden-grip launchers, long olive blade boxes with gas
+cylinders).
+
+- Present: odm-front, odm-back, odm-left, odm-right, odm-three-quarter,
+  odm-hip-mechanism-detail, odm-gas-assembly-detail, odm-blade-cassette-detail,
+  odm-hand-grip-detail, plus the pipeline's ODM_REVIEW_*.png five views.
+- Missing on purpose: `odm-r15-fit-front.png`. The grey body in these renders
+  uses standard R15 part sizes but is NOT the genuine Roblox avatar mesh, so it
+  does not count as R15 fit proof. It needs an avatar exported from Studio.
+- Not yet done: Studio import, pose/clearance tests, two-client test.
