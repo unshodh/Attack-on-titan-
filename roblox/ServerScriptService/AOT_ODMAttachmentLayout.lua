@@ -5,10 +5,14 @@
 
 local Layout = {}
 
+-- Standard R15 bodies have no hip accessory attachments (no LeftHipAttachment
+-- or RightHipAttachment; LowerTorso only has WaistCenter/WaistFront/WaistBack
+-- plus the HipRigAttachment joints). Both hip housings therefore mount on
+-- WaistBackAttachment; give each Handle attachment its own left/right offset.
 local SLOT_LAYOUT = {
 	Belt = { attachment = "WaistCenterAttachment", bodyPart = "LowerTorso" },
-	LeftHousing = { attachment = "LeftHipAttachment", bodyPart = "LowerTorso" },
-	RightHousing = { attachment = "RightHipAttachment", bodyPart = "LowerTorso" },
+	LeftHousing = { attachment = "WaistBackAttachment", bodyPart = "LowerTorso" },
+	RightHousing = { attachment = "WaistBackAttachment", bodyPart = "LowerTorso" },
 	LeftGrip = { attachment = "LeftGripAttachment", bodyPart = "LeftHand" },
 	RightGrip = { attachment = "RightGripAttachment", bodyPart = "RightHand" },
 	BackCanister = { attachment = "BodyBackAttachment", bodyPart = "UpperTorso" },

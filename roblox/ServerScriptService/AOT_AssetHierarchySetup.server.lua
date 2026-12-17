@@ -34,6 +34,7 @@ end
 
 local serverAssets = ensureFolder(ServerStorage, "AOT_ServerAssets")
 for _, name in ipairs({
+	"ODM", -- AOT_ODMEquipmentService waits for this folder
 	"Titans",
 	"HumanNPCs",
 	"EnvironmentModules",

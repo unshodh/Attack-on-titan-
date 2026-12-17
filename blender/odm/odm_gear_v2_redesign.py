@@ -10,10 +10,13 @@ The R15 figure in ODM_R15_Fit_References uses standard blocky R15 part sizes
 as a fitting guide. It is NOT the genuine Roblox avatar mesh: before export,
 import a real R15 avatar from Studio and check the fit against it.
 
-Gear is built as separate objects in the collections the brief asks for:
-harness straps, hip reel housings with grapple launchers, back engine unit,
-gas canisters with valves and pipes, blade cassettes with spare blades,
-handles with blades, cables and fasteners.
+The layout follows the owner's reference picture: a dark central unit on the
+lower back carrying two flared cable reels, curved arms forward to launcher
+units with wooden grips, struts down to two olive blade boxes (front blade
+slots with hilts, side vents, clamping bands) each topped by a long gas
+cylinder, plus the leather harness that holds it all on an R15 body.
+Object and collection names match blender/odm/odm_gear_geometry_qa.py, and
+cables are converted to meshes so odm_gear_fbx_export.py includes them.
 """
 
 import math
@@ -257,9 +260,9 @@ strap("Harness_Waist_Belt", ring_points(0, 0, 2.82, 1.05, 0.55, 32), (0, 0, 2.82
 strap("Harness_Upper_Belt", ring_points(0, 0, 3.18, 1.04, 0.545, 32), (0, 0, 3.18), 0.14, S,
       M["leather_dark"], closed=True, axis_mask=(1, 1, 0))
 # Central buckle.
-box("Harness_Belt_Buckle_Frame", (0, -0.6, 2.82), (0.36, 0.05, 0.34), M["brass"], "ODM_Fasteners", 0.03)
+box("Harness_Buckle_Frame", (0, -0.6, 2.82), (0.36, 0.05, 0.34), M["brass"], "ODM_Harness", 0.03)
 box("Harness_Belt_Buckle_Inset", (0, -0.625, 2.82), (0.24, 0.02, 0.22), M["leather_dark"], "ODM_Harness", 0.01)
-cyl("Harness_Belt_Buckle_Pin", (0, -0.64, 2.82), 0.018, 0.3, M["steel"], "ODM_Fasteners", rot=(0, 0, 0))
+cyl("Harness_Belt_Buckle_Pin", (0, -0.64, 2.82), 0.018, 0.3, M["steel"], "ODM_Harness", rot=(0, 0, 0))
 
 # Shoulder straps: front of belt, over the shoulders, down to the back.
 for side, sx in (("L", -1), ("R", 1)):
@@ -277,8 +280,8 @@ strap("Harness_Chest_Strap_Front", [(-1.0, -0.545, 4.0), (0, -0.55, 4.02), (1.0,
 strap("Harness_Back_Strap", [(-1.0, 0.545, 3.75), (0, 0.55, 3.77), (1.0, 0.545, 3.75)],
       (0, 0, 3.75), 0.16, S, axis_mask=(0, 1, 0))
 for side, sx in (("L", -1), ("R", 1)):
-    box("Harness_Chest_Buckle_" + side, (0.6 * sx, -0.59, 4.01), (0.2, 0.03, 0.2), M["steel"], "ODM_Fasteners", 0.02)
-    bolt("Fastener_Chest_Rivet_" + side, (0.6 * sx, -0.61, 4.01), (0, -1, 0), 0.03)
+    box("Harness_Chest_Buckle_" + side, (0.6 * sx, -0.59, 4.01), (0.2, 0.03, 0.2), M["steel"], "ODM_Harness", 0.02)
+    bolt("Harness_Chest_Rivet_" + side, (0.6 * sx, -0.61, 4.01), (0, -1, 0), 0.03, col="ODM_Harness")
 
 # Thigh straps: the signature wrapped straps around each UpperLeg.
 for side, sx in (("L", -1), ("R", 1)):
@@ -296,166 +299,125 @@ for side, sx in (("L", -1), ("R", 1)):
           (cx, 0, 2.0), 0.11, S, axis_mask=(1, 1, 0))
     for z in (2.3, 1.95, 1.6):
         box(f"Harness_Thigh_Buckle_{side}_{z}", (1.08 * sx, -0.08, z), (0.04, 0.12, 0.13), M["steel"],
-            "ODM_Fasteners", 0.012)
+            "ODM_Harness", 0.012)
 
-# ------------------------------------------------------------- back engine unit
-BY = 0.74
-box("BackUnit_Mount_Plate", (0, 0.6, 2.95), (1.0, 0.06, 0.5), M["gunmetal"], "ODM_Back_Unit", 0.03)
-box("BackUnit_Body", (0, BY, 2.98), (0.9, 0.34, 0.62), M["paint"], "ODM_Back_Unit", 0.09)
-box("BackUnit_Top_Cover", (0, BY, 3.31), (0.78, 0.3, 0.08), M["gunmetal"], "ODM_Back_Unit", 0.03)
-cyl("BackUnit_Fan_Housing", (0, BY + 0.19, 2.98), 0.25, 0.08, M["gunmetal"], "ODM_Back_Unit", rot=(math.pi / 2, 0, 0))
-cyl("BackUnit_Fan_Hub", (0, BY + 0.24, 2.98), 0.06, 0.06, M["brass"], "ODM_Back_Unit", rot=(math.pi / 2, 0, 0))
-for k in range(8):
-    a = k * math.pi / 4
-    blade = box(f"BackUnit_Fan_Vane_{k}", (0.13 * math.cos(a), BY + 0.235, 2.98 + 0.13 * math.sin(a)),
-                (0.2, 0.012, 0.05), M["steel"], "ODM_Back_Unit", 0.004, rot=(0.35, a, 0))
-    blade.rotation_euler = (0, -a, 0)
-torus("BackUnit_Fan_Rim", (0, BY + 0.235, 2.98), 0.25, 0.02, M["steel"], "ODM_Back_Unit", rot=(math.pi / 2, 0, 0))
-for sx in (-1, 1):
-    box(f"BackUnit_Side_Fin_{sx}", (0.47 * sx, BY, 2.98), (0.05, 0.28, 0.5), M["gunmetal"], "ODM_Back_Unit", 0.015)
-    for z in (2.75, 3.2):
-        bolt(f"Fastener_BackUnit_{sx}_{z}", (0.38 * sx, BY + 0.175, z), (0, 1, 0))
+# ------------------------------------------------------- back unit with reels
+# Layout follows the owner's reference picture: a dark central unit on the
+# lower back carrying two flared cable reels, curved arms reaching forward to
+# the launcher units with wooden grips, and struts down to the two olive blade
+# boxes, each topped by a long gas cylinder.
+M["dark"] = material("Dark_Engine_Metal", (0.035, 0.037, 0.04), 0.8, 0.45)
+M["olive"] = material("Olive_Blade_Box", (0.30, 0.30, 0.22), 0.3, 0.55)
+M["olive_dark"] = material("Olive_Blade_Box_Dark", (0.20, 0.20, 0.15), 0.3, 0.6)
+M["wood"] = material("Wood_Grip", (0.30, 0.14, 0.06), 0.0, 0.45)
+M["rust"] = material("Reel_Rim_Bronze", (0.32, 0.20, 0.12), 0.8, 0.4)
+M["tank"] = material("Gas_Tank_Grey", (0.62, 0.63, 0.65), 0.9, 0.3)
 
-# ------------------------------------------------- hip reel housings + launchers
-# Housings sit at the back corners of the hips, behind the arm line (arm depth
-# is y -0.5..0.5), so hanging arms do not pass through them.
+BU = Vector((0, 0.84, 2.95))
+box("BackUnit_Mount_Plate", (0, 0.6, 2.92), (0.72, 0.08, 0.42), M["gunmetal"], "ODM_Back_Unit", 0.02)
+box("BackUnit_Core", BU, (0.6, 0.36, 0.6), M["dark"], "ODM_Back_Unit", 0.07)
+box("BackUnit_Back_Cover", BU + Vector((0, 0.19, 0)), (0.48, 0.03, 0.48), M["gunmetal"], "ODM_Back_Unit", 0.02)
+for k, (dx, dz) in enumerate(((-1, -1), (-1, 1), (1, -1), (1, 1))):
+    bolt(f"Fastener_BackUnit_{k}", BU + Vector((0.19 * dx, 0.21, 0.19 * dz)), (0, 1, 0))
+
 for side, sx in (("Left", -1), ("Right", 1)):
-    col = f"ODM_{side}_Housing"
-    hx, hy, hz = 0.9 * sx, 0.78, 2.88
-    box(f"{side}_Housing_Bracket", (0.6 * sx, 0.62, hz), (0.3, 0.1, 0.3), M["gunmetal"], col, 0.02)
-    box(f"{side}_Housing_Casing", (hx, hy, hz), (0.34, 0.5, 0.56), M["paint"], col, 0.08)
-    box(f"{side}_Housing_Top_Plate", (hx, hy, hz + 0.3), (0.3, 0.42, 0.05), M["gunmetal"], col, 0.02)
-    box(f"{side}_Housing_Back_Panel", (hx, hy + 0.26, hz), (0.26, 0.03, 0.42), M["gunmetal"], col, 0.015)
-    # Cable reel drum on the outside face.
-    cyl(f"{side}_Reel_Drum", (hx + 0.2 * sx, hy, hz + 0.04), 0.22, 0.1, M["steel"], col, rot=(0, math.pi / 2, 0))
-    cyl(f"{side}_Reel_Cover", (hx + 0.26 * sx, hy, hz + 0.04), 0.18, 0.04, M["gunmetal"], col,
-        rot=(0, math.pi / 2, 0))
-    cyl(f"{side}_Reel_Hub", (hx + 0.29 * sx, hy, hz + 0.04), 0.05, 0.04, M["brass"], col, rot=(0, math.pi / 2, 0))
+    d = Vector((0.75 * sx, 0.45, 0.4)).normalized()
+    rot = d.to_track_quat("Z", "Y").to_euler()
+    base = BU + Vector((0.3 * sx, 0.05, 0.08))
+    cone(f"{side}_Reel_Bell", base + d * 0.12, 0.1, 0.27, 0.24, M["gunmetal"], "ODM_Back_Unit", rot=rot)
+    drum_c = base + d * 0.3
+    cyl(f"{side}_Reel_Drum", drum_c, 0.33, 0.12, M["dark"], "ODM_Back_Unit", rot=rot)
+    torus(f"{side}_Reel_Rim", drum_c + d * 0.06, 0.32, 0.03, M["rust"], "ODM_Back_Unit", rot=rot)
+    cyl(f"{side}_Reel_Hub", drum_c + d * 0.07, 0.07, 0.06, M["brass"], "ODM_Back_Unit", rot=rot)
+    # spokes across the open face of the reel
+    q = d.to_track_quat("Z", "Y")
     for k in range(6):
         a = k * math.pi / 3
-        bolt(f"Fastener_{side}_Reel_{k}", (hx + 0.285 * sx, hy + 0.13 * math.cos(a), hz + 0.04 + 0.13 * math.sin(a)),
-             (sx, 0, 0), 0.018)
-    # Grapple launcher on the lower outside of the housing, pointing forward and slightly out.
-    lx, lz = 1.12 * sx, 2.62
-    yaw = -0.12 * sx
-    launch_rot = (math.pi / 2, 0, yaw)
-    box(f"{side}_Launcher_Body", (lx, 0.42, lz), (0.2, 0.42, 0.2), M["gunmetal"], col, 0.05, rot=(0, 0, yaw))
-    cyl(f"{side}_Launcher_Barrel", (lx + 0.03 * sx, 0.08, lz), 0.075, 0.32, M["steel"], col, rot=launch_rot)
-    cone(f"{side}_Launcher_Muzzle", (lx + 0.045 * sx, -0.11, lz), 0.075, 0.1, 0.08, M["gunmetal"], col,
-         rot=launch_rot)
-    cone(f"{side}_Anchor_Hook_Tip", (lx + 0.055 * sx, -0.19, lz), 0.05, 0.0, 0.12, M["blade"], col, rot=launch_rot)
-    torus(f"{side}_Launcher_Guide_Ring", (lx + 0.02 * sx, 0.18, lz), 0.095, 0.015, M["brass"], "ODM_Cable_Guides",
-          rot=launch_rot)
-    tube(f"{side}_Cable_Reel_To_Launcher", [(hx + 0.2 * sx, hy - 0.15, hz - 0.12), (lx, 0.62, lz + 0.05),
-                                            (lx, 0.45, lz)], 0.014, M["cable"], "ODM_Cable_Guides")
-    tube(f"{side}_Gas_Pipe_Back_To_Housing", [(0.42 * sx, BY + 0.05, 3.15), (0.6 * sx, BY + 0.1, 3.3),
-                                               (hx, hy, hz + 0.32)], 0.028, M["brass"], "ODM_Cable_Guides")
+        local = Vector((math.cos(a), math.sin(a), 0))
+        p = drum_c + d * 0.065 + (q @ local) * 0.17
+        spoke = box(f"{side}_Reel_Spoke_{k}", p, (0.3, 0.035, 0.02), M["steel"], "ODM_Back_Unit", 0.005)
+        spoke.rotation_euler = (q @ Matrix.Rotation(a, 3, "Z").to_quaternion()).to_euler()
+    # Curved arm from the back unit forward to the launcher unit at the hip front.
+    lx, ly, lz = 0.98 * sx, -0.84, 2.95
+    tube(f"{side}_Launcher_Arm", [(0.3 * sx, 0.72, 2.9), (0.8 * sx, 0.5, 2.95), (1.06 * sx, 0.0, 2.97),
+                                  (lx, ly + 0.25, lz)], 0.045, M["gunmetal"], f"ODM_{side}_Housing")
+    tube(f"{side}_Launcher_Arm_Brace", [(0.3 * sx, 0.72, 2.78), (0.78 * sx, 0.5, 2.82), (1.03 * sx, 0.05, 2.85),
+                                        (lx, ly + 0.25, lz - 0.08)], 0.025, M["gunmetal"], f"ODM_{side}_Housing")
+    box(f"{side}_Launcher_Arm_Elbow", (1.0 * sx, 0.25, 2.92), (0.12, 0.16, 0.2), M["dark"], f"ODM_{side}_Housing", 0.03)
+    # Launcher unit with wooden grip panel.
+    box(f"ODM_{side}_Main_Casing", (lx, ly, lz), (0.2, 0.46, 0.25), M["dark"], f"ODM_{side}_Housing", 0.05)
+    box(f"Handle_{side}_Grip", (lx + 0.115 * sx, ly + 0.02, lz - 0.005), (0.05, 0.36, 0.2), M["wood"],
+        "ODM_Handles", 0.02)
+    for k in range(3):
+        box(f"{side}_Grip_Groove_{k}", (lx + 0.142 * sx, ly - 0.08 + 0.09 * k, lz), (0.008, 0.015, 0.16),
+            M["leather_dark"], "ODM_Handles", 0)
+    box(f"{side}_Launcher_Front_Block", (lx, ly - 0.27, lz), (0.18, 0.1, 0.2), M["gunmetal"], f"ODM_{side}_Housing",
+        0.03)
+    cyl(f"ODM_{side}_Launcher_Muzzle", (lx, ly - 0.36, lz + 0.02), 0.055, 0.1, M["steel"], f"ODM_{side}_Housing",
+        rot=(math.pi / 2, 0, 0))
+    torus(f"{side}_Muzzle_Ring", (lx, ly - 0.41, lz + 0.02), 0.06, 0.012, M["brass"], "ODM_Cable_Guides",
+          rot=(math.pi / 2, 0, 0))
+    bolt(f"Fastener_{side}_Launcher_Top", (lx, ly + 0.1, lz + 0.13), (0, 0, 1))
 
-# ------------------------------------------- blade cassettes + gas canisters
+# ------------------------------------------------- blade boxes + gas cylinders
 for side, sx in (("Left", -1), ("Right", 1)):
-    bx = 1.34 * sx
-    tilt = 0.32  # back end hangs lower
-    rot = (tilt, 0, 0)
-    cy, cz = 0.22, 1.5
-    box(f"{side}_Blade_Cassette_Body", (bx, cy, cz), (0.34, 1.6, 0.44), M["paint"], "ODM_Blade_Cassettes", 0.05,
-        rot=rot)
-    box(f"{side}_Blade_Cassette_Lid", (bx, cy - 0.02, cz + 0.24), (0.3, 1.5, 0.06), M["gunmetal"],
-        "ODM_Blade_Cassettes", 0.02, rot=rot)
-    box(f"{side}_Blade_Cassette_Outer_Plate", (bx + 0.18 * sx, cy, cz), (0.03, 1.4, 0.34), M["gunmetal"],
-        "ODM_Blade_Cassettes", 0.015, rot=rot)
-    # Strap hanger from belt to cassette.
-    strap(f"Harness_Cassette_Hanger_{side}", [(1.02 * sx, 0.1, 2.68), (1.12 * sx, 0.12, 2.3),
-                                              (1.18 * sx, 0.15, 1.9)], (0.5 * sx, 0, 2.4), 0.1, S,
-          M["leather_dark"], axis_mask=(1, 1, 0))
-    # Spare blade tips visible at the front slot (4 per side, two columns).
-    fwd = Vector((0, -math.cos(tilt), math.sin(tilt)))
-    front = Vector((bx, cy, cz)) + fwd * 0.82
-    for i in range(4):
-        off = Vector(((-0.075 + 0.05 * i) * sx, 0, 0))
-        box(f"{side}_Spare_Blade_{i + 1}", front + off + fwd * 0.03, (0.02, 0.12, 0.3), M["blade"], "ODM_Blades",
-            0.004, rot=rot)
-    # Locking latch.
-    box(f"{side}_Cassette_Latch", Vector((bx + 0.19 * sx, cy, cz)) + fwd * 0.55, (0.03, 0.12, 0.14),
-        M["brass"], "ODM_Fasteners", 0.01, rot=rot)
-    # Gas canister along the top-outer edge.
-    up = Vector((0, math.sin(tilt), math.cos(tilt)))
-    can_c = Vector((bx + 0.02 * sx, cy, cz)) + up * 0.42
-    can_rot = (math.pi / 2 + tilt, 0, 0)
-    cyl(f"{side}_Gas_Canister", can_c, 0.16, 1.0, M["steel"], "ODM_Gas_Canisters", rot=can_rot, bevel=0.0)
-    dome(f"{side}_Gas_Canister_Cap_Front", can_c + fwd * 0.5, 0.16, 0.1, M["steel"], "ODM_Gas_Canisters",
-         rot=can_rot)
-    dome(f"{side}_Gas_Canister_Cap_Back", can_c - fwd * 0.5, 0.16, 0.1, M["steel"], "ODM_Gas_Canisters",
-         rot=can_rot)
-    for t in (-0.32, 0.0, 0.32):
-        cyl(f"{side}_Gas_Canister_Collar_{t}", can_c + fwd * t, 0.168, 0.04, M["gunmetal"], "ODM_Gas_Canisters",
-            rot=can_rot, bevel=0.005)
-    valve = can_c + fwd * 0.64
-    cyl(f"{side}_Gas_Valve", valve, 0.05, 0.12, M["brass"], "ODM_Gas_Canisters", rot=can_rot)
-    cyl(f"{side}_Gas_Valve_Knob", valve + Vector((0, 0, 0.08)), 0.04, 0.03, M["black"], "ODM_Gas_Canisters")
-    tube(f"{side}_Gas_Pipe_Canister_To_Housing", [valve + fwd * 0.05, valve + Vector((0, -0.1, 0.35)),
-                                                   Vector((1.12 * sx, 0.55, 2.62))], 0.022, M["brass"],
-         "ODM_Cable_Guides")
-    # Mount clamp between canister and cassette.
-    for t in (-0.3, 0.3):
-        box(f"{side}_Canister_Clamp_{t}", Vector((bx + 0.02 * sx, cy, cz)) + up * 0.25 + fwd * t,
-            (0.1, 0.06, 0.12), M["gunmetal"], "ODM_Fasteners", 0.01, rot=rot)
+    bx, by, bz = 1.32 * sx, 0.1, 1.5
+    L, H, W = 1.5, 0.48, 0.42
+    box(f"Blade_{side}_Cassette_Shell", (bx, by, bz), (W, L, H), M["olive"], "ODM_Blade_Cassettes", 0.04)
+    box(f"{side}_Box_Base_Rail", (bx, by, bz - H / 2 - 0.02), (W - 0.06, L - 0.1, 0.05), M["olive_dark"],
+        "ODM_Blade_Cassettes", 0.015)
+    # Front block with blade slots and protruding hilts.
+    fy = by - L / 2 - 0.1
+    box(f"{side}_Box_Front_Block", (bx, fy, bz), (W + 0.02, 0.22, H + 0.04), M["olive_dark"],
+        "ODM_Blade_Cassettes", 0.03)
+    for col_i, xo in enumerate((-0.09, 0.09)):
+        for row in range(4):
+            z = bz - 0.16 + row * 0.105
+            box(f"{side}_Box_Slot_{col_i}_{row}", (bx + xo, fy - 0.11, z), (0.12, 0.02, 0.07), M["black"],
+                "ODM_Blade_Cassettes", 0)
+            box(f"{side}_Blade_Hilt_{col_i}_{row}", (bx + xo, fy - 0.2, z), (0.035, 0.18, 0.045), M["gunmetal"],
+                "ODM_Blades", 0.008)
+            box(f"{side}_Blade_Hilt_Tip_{col_i}_{row}", (bx + xo, fy - 0.29, z), (0.09, 0.03, 0.055), M["steel"],
+                "ODM_Blades", 0.008)
+    # Side vent grille on the outer face.
+    gx = bx + (W / 2 + 0.005) * sx
+    box(f"{side}_Box_Vent_Recess", (gx, by + 0.05, bz - 0.02), (0.012, 0.62, 0.24), M["black"],
+        "ODM_Blade_Cassettes", 0)
+    for k in range(9):
+        box(f"{side}_Box_Vent_Louver_{k}", (gx + 0.01 * sx, by - 0.23 + k * 0.07, bz - 0.02), (0.02, 0.022, 0.22),
+            M["olive_dark"], "ODM_Blade_Cassettes", 0.004)
+    # Gas cylinder on top with domed ends, collars and valve.
+    cz = bz + H / 2 + 0.15
+    can_rot = (math.pi / 2, 0, 0)
+    cyl(f"Gas_{side}_Bottle", (bx, by + 0.05, cz), 0.15, 1.2, M["tank"], "ODM_Gas_Canisters", rot=can_rot, bevel=0.0)
+    dome(f"Gas_{side}_Cap_Front", (bx, by + 0.05 - 0.6, cz), 0.15, 0.09, M["tank"], "ODM_Gas_Canisters", rot=can_rot)
+    dome(f"Gas_{side}_Cap_Back", (bx, by + 0.05 + 0.6, cz), 0.15, 0.09, M["tank"], "ODM_Gas_Canisters", rot=can_rot)
+    cyl(f"Gas_{side}_Valve", (bx, by - 0.62, cz), 0.045, 0.12, M["brass"], "ODM_Gas_Canisters", rot=can_rot)
+    cyl(f"Gas_{side}_Valve_Knob", (bx, by - 0.66, cz + 0.07), 0.035, 0.03, M["black"], "ODM_Gas_Canisters")
+    # Clamping bands around box and cylinder.
+    for k, yb in enumerate((by - 0.45, by + 0.15, by + 0.6)):
+        box(f"{side}_Box_Clamp_{k}", (bx, yb, bz + 0.12), (W + 0.04, 0.07, H + 0.38), M["dark"], "ODM_Fasteners", 0.02)
+        bolt(f"Fastener_{side}_Clamp_{k}", (bx + (W / 2 + 0.03) * sx, yb, bz + 0.12), (sx, 0, 0))
+    # Strut from the back unit down to the box, and the gas line back up.
+    tube(f"{side}_Box_Strut", [(0.18 * sx, 0.82, 2.66), (0.75 * sx, 0.75, 2.35), (1.15 * sx, 0.68, 2.08),
+                               (bx, 0.62, cz + 0.12)], 0.032, M["gunmetal"], f"ODM_{side}_Housing")
+    tube(f"CableGuide_{side}_Visible_Run", [(bx, by - 0.68, cz + 0.02), (bx - 0.05 * sx, by - 0.5, cz + 0.45),
+                                            (0.95 * sx, 0.45, 2.75), (0.3 * sx, BU.y + 0.05, 2.75)], 0.018,
+         M["black"], "ODM_Cable_Guides")
+    # Leather hanger from belt to the box.
+    strap(f"Harness_Box_Hanger_{side}", [(1.03 * sx, 0.12, 2.68), (1.1 * sx, 0.14, 2.3), (1.12 * sx, 0.15, 1.95)],
+          (0.5 * sx, 0, 2.3), 0.1, S, M["leather_dark"], axis_mask=(1, 1, 0))
 
-# ---------------------------------------------------------- handles + blades
-for side, sx in (("Left", -1), ("Right", 1)):
-    hx, hz = 1.5 * sx, 2.25
-    box(f"{side}_Handle_Body", (hx, -0.42, hz + 0.18), (0.16, 0.55, 0.16), M["gunmetal"], "ODM_Handles", 0.04)
-    cyl(f"{side}_Handle_Grip", (hx, -0.3, hz - 0.02), 0.075, 0.38, M["leather_dark"], "ODM_Handles",
-        rot=(0.25, 0, 0))
-    for k in range(4):
-        torus(f"{side}_Handle_Grip_Wrap_{k}", (hx, -0.3 - 0.02 * k, hz + 0.1 - 0.08 * k), 0.078, 0.008,
-              M["leather"], "ODM_Handles", rot=(0.25, 0, 0))
-    box(f"{side}_Handle_Trigger", (hx, -0.47, hz + 0.02), (0.04, 0.05, 0.14), M["steel"], "ODM_Handles", 0.01,
-        rot=(-0.3, 0, 0))
-    torus(f"{side}_Handle_Trigger_Guard", (hx, -0.45, hz + 0.04), 0.1, 0.012, M["steel"], "ODM_Handles",
-          rot=(0, math.pi / 2, 0))
-    box(f"{side}_Handle_Blade_Socket", (hx, -0.74, hz + 0.18), (0.12, 0.12, 0.2), M["steel"], "ODM_Handles", 0.02)
-    # Blade: long, thin, with a slanted tip and segment break lines.
-    blade_len = 2.4
-    me = bpy.data.meshes.new(f"{side}_Blade")
-    bm = bmesh.new()
-    y0, y1, h = -0.8, -0.8 - blade_len, 0.2
-    prof = [(y0, hz + 0.08), (y0, hz + 0.08 + h), (y1 + 0.25, hz + 0.08 + h), (y1, hz + 0.08 + 0.05)]
-    vs = []
-    for xoff in (-0.012, 0.012):
-        vs.append([bm.verts.new((hx + xoff, y, z)) for y, z in prof])
-    bm.faces.new(vs[0])
-    bm.faces.new(list(reversed(vs[1])))
-    for i in range(4):
-        bm.faces.new((vs[0][i], vs[1][i], vs[1][(i + 1) % 4], vs[0][(i + 1) % 4]))
-    bm.normal_update()
-    bm.to_mesh(me)
-    bm.free()
-    blade = bpy.data.objects.new(f"{side}_Blade", me)
-    scene.collection.objects.link(blade)
-    finish(blade, M["blade"], "ODM_Blades", smooth=False)
-    for k in range(1, 7):
-        y = y0 - k * 0.3
-        box(f"{side}_Blade_Segment_Line_{k}", (hx, y, hz + 0.08 + h / 2), (0.028, 0.008, h * 0.96), M["gunmetal"],
-            "ODM_Blades", 0)
-
-# ------------------------------------------------- ready pose for the arms
-# Arms swing forward 50 degrees at the shoulder, the ODM "blades drawn" stance.
-# This pose only moves the reference arms and the hand-held parts; the worn gear
-# does not move. In Roblox this is an animation pose, not a rig change.
-ARM_SWING = math.radians(50)
-for side, sx in (("Left", -1), ("Right", 1)):
-    pivot = Vector((1.5 * sx, 0, 4.5))
-    rot = Matrix.Rotation(-ARM_SWING, 4, "X")
-    xform = Matrix.Translation(pivot) @ rot @ Matrix.Translation(-pivot)
-    held = [o for o in scene.objects
-            if o.name.startswith((f"{side}_Handle", f"{side}_Blade_Segment")) or o.name == f"{side}_Blade"
-            or o.name in (f"R15_Ref_{side}UpperArm", f"R15_Ref_{side}LowerArm", f"R15_Ref_{side}Hand")]
-    for o in held:
-        o.matrix_world = xform @ o.matrix_world
-    # Control cable from the back of the handle to the hip housing.
-    start = xform @ Vector((1.5 * sx, -0.16, 2.45))
-    tube(f"{side}_Handle_Control_Cable", [start, start + Vector((0, 0.35, -0.35)),
-                                          Vector((1.1 * sx, 0.55, 2.75))], 0.014, M["black"], "ODM_Cable_Guides")
+# Cables and pipes are built as curves; convert them to real meshes so the
+# geometry QA and FBX export scripts include them.
+bpy.ops.object.select_all(action="DESELECT")
+curves = [o for o in scene.objects if o.type == "CURVE"]
+for o in curves:
+    o.select_set(True)
+if curves:
+    bpy.context.view_layer.objects.active = curves[0]
+    bpy.ops.object.convert(target="MESH")
+bpy.ops.object.select_all(action="DESELECT")
 
 # ------------------------------------------------------- presentation setup
 bpy.ops.mesh.primitive_plane_add(size=30, location=(0, 0, 0))
@@ -483,7 +445,7 @@ bpy.ops.object.camera_add(location=(6.5, -9.5, 5.2))
 cam = bpy.context.object
 cam.name = "ODM_v2_Camera"
 cam.data.lens = 60
-cam.rotation_euler = (Vector((0, 0, 2.9)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+cam.rotation_euler = (Vector((0, 0, 2.4)) - cam.location).to_track_quat("-Z", "Y").to_euler()
 scene.camera = cam
 scene.render.engine = "BLENDER_EEVEE"
 scene.render.resolution_x = 1400

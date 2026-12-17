@@ -13,9 +13,12 @@ EXPORT_COLLECTIONS = [
     "ODM_Harness",
     "ODM_Left_Housing",
     "ODM_Right_Housing",
+    "ODM_Back_Unit",
     "ODM_Gas_Canisters",
     "ODM_Blade_Cassettes",
+    "ODM_Blades",
     "ODM_Handles",
+    "ODM_Cable_Guides",
     "ODM_Fasteners",
 ]
 OUTPUT_DIR = bpy.path.abspath("//exports/odm_fbx/")
