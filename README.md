@@ -1,1 +1,65 @@
-# Attack-on-titan-
+# Attack on Titan — Roblox Game
+
+A realistic, multiplayer Attack on Titan-inspired experience built in Roblox Studio.
+
+## Non-negotiable project standards
+
+- **Character rig:** Standard Roblox R15. Do not replace the player character with R6 or a custom humanoid skeleton.
+- **Visual target:** High-detail Roblox visuals using carefully built MeshParts, Parts, PBR-style materials/SurfaceAppearance where supported, strong lighting, and optimized effects.
+- **Playable assets:** Deliver assets as usable Roblox models, scripts, textures, animations, and documented setup steps—not concept art alone.
+- **Compatibility:** Player equipment and clothing must attach cleanly to R15 body parts and work with R15 animations.
+- **Multiplayer:** Gameplay-critical logic must be validated on the server; clients handle input, camera, and responsive visual feedback.
+- **Performance:** Assets and effects must be budgeted for a multiplayer Roblox experience and tested on more than one device class.
+- **Documentation:** Every system must include its intended location in Studio, dependencies, configuration, and test steps.
+
+## Development roadmap
+
+1. R15 character foundation and attachment conventions.
+2. Soldier equipment and regiment uniforms: Survey Corps, Garrison, Military Police.
+3. ODM gear: canisters, handles, blades, hooks, cables, effects, and movement/combat systems.
+4. Titan roster and behaviors.
+5. World: districts, walls, gates, buildings, breaches, and destruction.
+6. Missions, story progression, levels, stats, combat, transformations, audio, UI, and multiplayer polish.
+
+## Proposed repository layout
+
+```text
+assets/
+  characters/
+  uniforms/
+  equipment/
+  odm/
+  titans/
+  environment/
+  audio/
+  textures/
+  animations/
+src/
+  client/
+  server/
+  shared/
+  modules/
+docs/
+  asset-pipeline.md
+  setup.md
+  testing.md
+  decisions/
+```
+
+This is a starting convention; we will adapt it to the actual Roblox Studio project format and any chosen sync workflow rather than assume a toolchain.
+
+## Asset delivery checklist
+
+For each asset or system, record:
+
+- Purpose and visual reference
+- R15 attachment/rig requirements
+- Source files and Roblox-ready deliverable
+- Texture/material and performance notes
+- Explorer placement and dependencies
+- Multiplayer/security considerations
+- Studio test procedure and known limitations
+
+## Collaboration with Claude
+
+Keep source files, implementation notes, setup instructions, and decisions in this repository. Do not put credentials, API keys, private player data, or unpublished secrets in Git. Claude must be granted access to this GitHub repository separately in Claude's GitHub integration.
