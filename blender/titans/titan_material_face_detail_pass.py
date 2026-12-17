@@ -11,6 +11,7 @@ Humanoid, Motor6Ds, skin weights, facial rig, or animation.
 """
 
 import bpy
+from mathutils import Vector
 
 def mat(name, color, rough=.78, subsurface=.04):
     m = bpy.data.materials.get(name)
