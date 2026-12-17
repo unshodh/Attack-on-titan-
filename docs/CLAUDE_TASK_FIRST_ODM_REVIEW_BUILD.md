@@ -1,87 +1,74 @@
-# Claude Task: Produce and Submit the First ODM Review Build
+# Claude Task: Build the User-Approved R15 Character, Survey Corps Uniform, and ODM Review Model
+
+## Mandatory approved character reference
+
+Read `docs/USER_APPROVED_R15_CHARACTER_REFERENCE.md`. The user explicitly approved the block-style Roblox character shown in their Blender screenshot. Match its visible body shape and proportions. Do not use the earlier stylized human models or realistic humanoid proportions.
+
+Preserve standard R15 body-part/joint compatibility for the in-game character and verify it in Roblox Studio. The screenshot is the visual body reference; it is not by itself proof of a Studio rig test.
 
 ## Goal
 
-Run the repository's Blender review pipeline, then replace the proxy fit with a production model fitted to a genuine standard Roblox R15 reference avatar and documented anime references. The pipeline is a starting point, not the finished asset.
+Build the character presentation in the correct order: the approved block-style R15 character, then its Survey Corps uniform, then the user's referenced ODM gear fitted over the uniform. Deliver actual Blender source, Roblox-ready exports, and real renders.
 
 ## Read first
 
-1. `docs/CLAUDE_START_HERE_ODM.md`
-2. `docs/claude-odm-visual-build-instructions.md`
-3. `docs/odm-r15-reference-avatar-workflow.md`
-4. `docs/ODM_ANIME_REFERENCE_REGISTER.md`
-5. `docs/CLAUDE_ODM_BUILD_ACCEPTANCE_CHECKLIST.md`
-6. `docs/CLAUDE_ODM_DELIVERY_REPORT_TEMPLATE.md`
+1. `docs/USER_APPROVED_R15_CHARACTER_REFERENCE.md`
+2. `docs/CLAUDE_START_HERE_ODM.md`
+3. `docs/claude-odm-visual-build-instructions.md`
+4. `docs/odm-r15-reference-avatar-workflow.md`
+5. `docs/ODM_ANIME_REFERENCE_REGISTER.md`
+6. `docs/CLAUDE_ODM_BUILD_ACCEPTANCE_CHECKLIST.md`
+7. `docs/CLAUDE_ODM_DELIVERY_REPORT_TEMPLATE.md`
 
 ## Phase A — Establish a reproducible baseline
 
-From the repository root, run the Blender pipeline:
+Run the repository's Blender review pipeline:
 
 ```bash
 blender --background --python blender/odm/build_odm_review.py
 ```
 
-If the `blender` command is not on PATH, run the same command using the full path to the installed Blender executable. Do not change the script to hide errors.
+If Blender is not on PATH, use the full path to the installed Blender executable. Fix errors and rerun; do not report success merely because the command launched.
 
-Expected output locations:
+## Phase B — Build the correct character and uniform
 
-- Editable review scene: `assets/odm/source/AOT_ODM_Review_Prototype.blend`
-- Five review renders: `assets/odm/review/`
+1. Recreate or import the user-approved block-style character proportions from the supplied screenshot.
+2. Preserve standard Roblox R15 body-part and joint compatibility for the in-game rig.
+3. Build the Survey Corps uniform for this exact body shape: jacket, shirt layers, trousers, boots, insignia, belts, and harness straps.
+4. Render front and back views of the uniformed character before adding ODM gear.
+5. Validate articulation and clothing clearance at shoulders, elbows, wrists, hips, knees, and ankles.
 
-Inspect the Blender console and output folder. If the pipeline fails, fix the underlying error and rerun it. Do not report success based only on the command being launched.
+## Phase C — Fit the user's ODM design over the uniform
 
-## Phase B — Replace proxy fit with a real R15 fit
+1. Fit the belt and harness over the uniform.
+2. Add the paired mechanical hip housings.
+3. Add the rear gas canisters and feed routing.
+4. Add blade cassettes and release system.
+5. Add hand controls, grips, cable outlets, and visible cable fittings.
+6. Match the user's supplied ODM reference image's recognizable silhouette and component arrangement; use anime references for detail and proportion checks.
+7. Keep moving components and wearable components organized in named collections.
 
-1. Generate a standard R15 rig in Roblox Studio using Rig Builder.
-2. Verify the actual body parts and attachments in Studio.
-3. Transfer the avatar to Blender using a currently supported Studio workflow.
-4. Preserve its original scale and transforms in a dedicated `R15_REFERENCE` collection.
-5. Fit all ODM parts against that real reference; do not use the proxy torso/leg blocks as the final fit authority.
-6. Check the required poses in the R15 workflow document and record clipping or clearance problems.
+Do not use the earlier generic proxy character as the final fit authority.
 
-If the user has not supplied anime reference images and no approved reference set is available, request or locate permitted references before claiming anime accuracy. Do not substitute the SVG layout diagrams for anime references.
+## Phase D — Render and verify
 
-## Phase C — Improve the actual design
+Render actual Blender output showing:
+- Uniform-only front and back.
+- Full ODM-equipped character: front, back, left, right, and three-quarter.
+- Close-ups of paired hip mechanisms, gas assembly, blade cassette, and hand grips.
 
-Work from silhouette to detail:
-
-1. Match the full-body front/back/side silhouette.
-2. Match paired hip mechanism shape, orientation, and relative size.
-3. Match the back/waist gas assembly and visible feed routing.
-4. Match belt, shoulder, and thigh strap paths.
-5. Match blade cassette proportions and blade profile.
-6. Match handle, guard, trigger, cable outlets, and small mechanical details.
-7. Apply materials only after geometry and placement are close.
-
-Keep geometry editable and components organized in named collections. Separate non-export fit references and presentation objects from production meshes.
-
-## Phase D — Re-render and verify
-
-1. Re-run the five-view review camera script after the production changes.
-2. Render the actual Blender scene to `assets/odm/review/`.
-3. Add close-ups of both hip mechanisms, gas assembly, blade cassette, and hand grips.
-4. Update the anime reference register with the references used and remaining mismatches.
-5. Run the geometry QA script and include its report, but do not treat it as visual or R15 certification.
+Save renders in `assets/odm/review/` using the filenames in that folder's README. Run geometry QA, but do not treat it as proof of anime accuracy or R15 fit.
 
 ## Phase E — Export and Studio test
 
-Use the repository's FBX export helper only after checking its collection names and export settings against the final scene. Import the exported assets into Roblox Studio and validate on a fresh standard R15 avatar. Record attachment, pose, collision, equip/unequip, and two-client results.
+Export the character wearables and equipment. Import them into Roblox Studio and validate on the corresponding standard R15 rig. Record attachment alignment, movement poses, clipping, equip/unequip, and two-client behavior.
 
 ## Commit requirements
 
-Commit all actual deliverables that are appropriate for the repository:
-
-- Editable `.blend` source.
-- Roblox-ready exported mesh/accessory files.
-- Five actual review renders and detail renders.
-- Updated anime reference register.
-- Completed delivery report with evidence paths.
-- Any fixes to scripts or documentation.
-
-Do not commit temporary files, personal machine paths, credentials, or unlicensed reference images.
+Commit the editable Blender source, Roblox-ready exports, actual renders, updated reference register, and a delivery report with evidence paths and unresolved issues. Do not commit temporary files, personal machine paths, credentials, or unlicensed reference images.
 
 ## Report back
 
-In your response, provide the commit SHA and direct repository paths for the Blender source, renders, exports, and completed report. State what was actually tested and list anything still incomplete.
+Provide the commit SHA and direct repository paths for source, renders, exports, and report. State exactly what was tested and what remains incomplete.
 
-**Status rule:** Until the real R15 fit, anime comparison, actual renders, exports, and Studio tests are evidenced, report the work as a prototype or in progress. Never mark it accepted on the user's behalf.
+**Status rule:** Until actual model files, renders, exports, and Studio test evidence are committed, label the work as a prototype or in progress. Never claim completion based on documentation or unexecuted scripts.
