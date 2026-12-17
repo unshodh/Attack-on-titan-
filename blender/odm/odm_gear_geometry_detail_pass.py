@@ -8,7 +8,7 @@ This remains a static blockout/detail guide, not a finished rigged/exported asse
 """
 
 import bpy
-from mathutils import Vector
+from math import radians
 
 TARGET = "ODM_Gear_Detail_Guides"
 col = bpy.data.collections.get(TARGET)
