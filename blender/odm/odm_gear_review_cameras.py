@@ -28,7 +28,7 @@ for name, location in views.items():
         data.ortho_scale = 7.0
 
 # Store render settings and a useful active review camera.
-scene.render.engine = "BLENDER_EEVEE_NEXT"
+scene.render.engine = "BLENDER_EEVEE"
 scene.render.resolution_x = 1400
 scene.render.resolution_y = 1400
 scene.render.resolution_percentage = 100
