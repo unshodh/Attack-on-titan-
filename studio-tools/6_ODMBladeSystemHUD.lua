@@ -10,6 +10,10 @@
 --    appear twice.
 --  * The HUD now shows full gas/blade as soon as you join. Before, the stats
 --    were only sent once the tool was equipped, so it started at "GAS 0 / 100".
+--  * §7b from the v0.4 notes is applied: gas is no longer a local variable.
+--    The player's "Gas" attribute is the one shared number that the blade,
+--    the ODM swing system (7_ODMSwingPhysics.lua) and the HUD all use.
+--    The GasInit script from step 7 fills it up when a player joins.
 
 -- ODM BLADE SYSTEM + HUD
 -- Command Bar, one paste
@@ -85,7 +89,6 @@ local SWING_COOLDOWN = 0.4
 local TOUCH_COOLDOWN = 0.25
 local REPAIR_TIME    = 3
 
-local gas         = MAX_GAS
 local durability  = MAX_DURABILITY
 local lastSwing   = 0
 local lastTouch   = 0
@@ -111,8 +114,6 @@ end
 local function sync()
 	local plr = getPlayer()
 	if plr then
-		plr:SetAttribute("Gas", gas)
-		plr:SetAttribute("MaxGas", MAX_GAS)
 		plr:SetAttribute("BladeDurability", durability)
 		plr:SetAttribute("MaxBladeDurability", MAX_DURABILITY)
 		plr:SetAttribute("BladeBroken", broken)
@@ -135,11 +136,14 @@ end
 
 local function swing()
 	if broken then return end
+	local plrG = getPlayer()
+	if not plrG then return end
 	local now = os.clock()
 	if now - lastSwing < SWING_COOLDOWN then return end
+	local gas = plrG:GetAttribute("Gas") or 0
 	if gas < GAS_PER_SWING then return end
 	lastSwing = now
-	gas -= GAS_PER_SWING
+	plrG:SetAttribute("Gas", math.max(0, gas - GAS_PER_SWING))
 	sync()
 
 	if swingTween then swingTween:Cancel() end
@@ -177,7 +181,7 @@ end)
 
 resupplyRE.OnServerEvent:Connect(function(plr)
 	if plr ~= getPlayer() then return end
-	gas = MAX_GAS
+	plr:SetAttribute("Gas", MAX_GAS)
 	if not broken then durability = MAX_DURABILITY end
 	sync()
 end)
