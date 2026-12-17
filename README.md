@@ -67,3 +67,16 @@ For each asset or system, record:
 ## Collaboration with Claude
 
 Keep source files, implementation notes, setup instructions, and decisions in this repository. Do not put credentials, API keys, private player data, or unpublished secrets in Git. Claude must be granted access to this GitHub repository separately in Claude's GitHub integration.
+
+## Current ODM modeling handoff
+
+**Claude: begin with these files before creating the production ODM model.**
+
+1. [Illustrated Claude ODM build instructions](docs/claude-odm-visual-build-instructions.md)
+2. [ODM visual guide index](docs/odm-visual-guides-index.md)
+3. [Front-view ODM construction schematic](assets/reference/odm-front-build-guide.svg)
+4. [Rear-view ODM construction schematic](assets/reference/odm-back-build-guide.svg)
+5. [Real R15 reference-avatar workflow](docs/odm-r15-reference-avatar-workflow.md)
+6. [Anime-accurate ODM redesign brief](docs/odm-anime-accurate-roblox-redesign.md)
+
+The SVGs are original layout schematics only. Use approved anime reference images for the actual design details. Build and save the editable Blender model, export the Roblox-ready components, render real review views, and record R15 pose-test results. Do not mark the asset complete until those deliverables exist.
