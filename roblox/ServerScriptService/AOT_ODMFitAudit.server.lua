@@ -1,22 +1,28 @@
 -- AOT ODM fit audit for Roblox Studio
 -- Script: ServerScriptService/AOT_ODMFitAudit
--- Read-only audit of an equipped R15 ODM set. It does not reposition assets.
+-- Read-only structural audit of an equipped R15 ODM set. It does not reposition
+-- assets and does not certify visual fit, animation clearance, or comfort.
 
 local Players = game:GetService("Players")
 
 local EXPECTED = {
-	ODM_Belt = "WaistCenter",
-	ODM_LeftHousing = "LeftHip",
-	ODM_RightHousing = "RightHip",
-	ODM_LeftGrip = "LeftHand",
-	ODM_RightGrip = "RightHand",
-	ODM_BackCanister = "BodyBack",
+	ODM_Belt = "WaistCenterAttachment",
+	ODM_LeftHousing = "LeftHipAttachment",
+	ODM_RightHousing = "RightHipAttachment",
+	ODM_LeftGrip = "LeftGripAttachment",
+	ODM_RightGrip = "RightGripAttachment",
+	ODM_BackCanister = "BodyBackAttachment",
 }
 
-local function findAttachmentOnCharacter(character: Model, name: string): Attachment?
-	for _, descendant in ipairs(character:GetDescendants()) do
-		if descendant:IsA("Attachment") and descendant.Name == name then
-			return descendant
+local function findBodyAttachment(character: Model, name: string): Attachment?
+	for _, child in ipairs(character:GetChildren()) do
+		if child:IsA("Accessory") then
+			continue
+		end
+		for _, descendant in ipairs(child:GetDescendants()) do
+			if descendant:IsA("Attachment") and descendant.Name == name then
+				return descendant
+			end
 		end
 	end
 	return nil
@@ -44,7 +50,7 @@ local function audit(character: Model)
 		end
 		local attachment = handle:FindFirstChild(attachmentName)
 		if not attachment or not attachment:IsA("Attachment") then
-			table.insert(failures, accessoryName .. " missing Handle attachment " .. attachmentName .. ".")
+			table.insert(failures, accessoryName .. " missing Handle Attachment " .. attachmentName .. ".")
 			continue
 		end
 		if handle.Anchored then
@@ -55,8 +61,8 @@ local function audit(character: Model)
 		if handle.CanCollide then
 			table.insert(failures, accessoryName .. " Handle CanCollide is true.")
 		end
-		if not findAttachmentOnCharacter(character, attachmentName) then
-			table.insert(failures, "No matching " .. attachmentName .. " attachment found on character.")
+		if not findBodyAttachment(character, attachmentName) then
+			table.insert(failures, "No matching R15 body attachment " .. attachmentName .. " found outside Accessories.")
 		end
 	end
 
