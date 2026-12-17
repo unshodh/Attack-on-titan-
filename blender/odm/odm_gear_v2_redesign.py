@@ -362,7 +362,8 @@ for side, sx in (("Left", -1), ("Right", 1)):
 # ------------------------------------------------- blade boxes + gas cylinders
 for side, sx in (("Left", -1), ("Right", 1)):
     bx, by, bz = 1.32 * sx, 0.1, 1.5
-    L, H, W = 1.5, 0.48, 0.42
+    L, H, W = 2.3, 0.48, 0.42  # long boxes, as in the reference
+    T = L - 0.3  # gas cylinder body length
     box(f"Blade_{side}_Cassette_Shell", (bx, by, bz), (W, L, H), M["olive"], "ODM_Blade_Cassettes", 0.04)
     box(f"{side}_Box_Base_Rail", (bx, by, bz - H / 2 - 0.02), (W - 0.06, L - 0.1, 0.05), M["olive_dark"],
         "ODM_Blade_Cassettes", 0.015)
@@ -381,27 +382,27 @@ for side, sx in (("Left", -1), ("Right", 1)):
                 "ODM_Blades", 0.008)
     # Side vent grille on the outer face.
     gx = bx + (W / 2 + 0.005) * sx
-    box(f"{side}_Box_Vent_Recess", (gx, by + 0.05, bz - 0.02), (0.012, 0.62, 0.24), M["black"],
+    box(f"{side}_Box_Vent_Recess", (gx, by + 0.05, bz - 0.02), (0.012, 1.0, 0.24), M["black"],
         "ODM_Blade_Cassettes", 0)
-    for k in range(9):
-        box(f"{side}_Box_Vent_Louver_{k}", (gx + 0.01 * sx, by - 0.23 + k * 0.07, bz - 0.02), (0.02, 0.022, 0.22),
+    for k in range(14):
+        box(f"{side}_Box_Vent_Louver_{k}", (gx + 0.01 * sx, by - 0.405 + k * 0.07, bz - 0.02), (0.02, 0.022, 0.22),
             M["olive_dark"], "ODM_Blade_Cassettes", 0.004)
     # Gas cylinder on top with domed ends, collars and valve.
     cz = bz + H / 2 + 0.15
     can_rot = (math.pi / 2, 0, 0)
-    cyl(f"Gas_{side}_Bottle", (bx, by + 0.05, cz), 0.15, 1.2, M["tank"], "ODM_Gas_Canisters", rot=can_rot, bevel=0.0)
-    dome(f"Gas_{side}_Cap_Front", (bx, by + 0.05 - 0.6, cz), 0.15, 0.09, M["tank"], "ODM_Gas_Canisters", rot=can_rot)
-    dome(f"Gas_{side}_Cap_Back", (bx, by + 0.05 + 0.6, cz), 0.15, 0.09, M["tank"], "ODM_Gas_Canisters", rot=can_rot)
-    cyl(f"Gas_{side}_Valve", (bx, by - 0.62, cz), 0.045, 0.12, M["brass"], "ODM_Gas_Canisters", rot=can_rot)
-    cyl(f"Gas_{side}_Valve_Knob", (bx, by - 0.66, cz + 0.07), 0.035, 0.03, M["black"], "ODM_Gas_Canisters")
+    cyl(f"Gas_{side}_Bottle", (bx, by + 0.05, cz), 0.15, T, M["tank"], "ODM_Gas_Canisters", rot=can_rot, bevel=0.0)
+    dome(f"Gas_{side}_Cap_Front", (bx, by + 0.05 - T / 2, cz), 0.15, 0.09, M["tank"], "ODM_Gas_Canisters", rot=can_rot)
+    dome(f"Gas_{side}_Cap_Back", (bx, by + 0.05 + T / 2, cz), 0.15, 0.09, M["tank"], "ODM_Gas_Canisters", rot=can_rot)
+    cyl(f"Gas_{side}_Valve", (bx, by + 0.05 - T / 2 - 0.12, cz), 0.045, 0.12, M["brass"], "ODM_Gas_Canisters", rot=can_rot)
+    cyl(f"Gas_{side}_Valve_Knob", (bx, by + 0.05 - T / 2 - 0.14, cz + 0.07), 0.035, 0.03, M["black"], "ODM_Gas_Canisters")
     # Clamping bands around box and cylinder.
-    for k, yb in enumerate((by - 0.45, by + 0.15, by + 0.6)):
+    for k, yb in enumerate((by - 0.32 * L, by - 0.05 * L, by + 0.2 * L, by + 0.4 * L)):
         box(f"{side}_Box_Clamp_{k}", (bx, yb, bz + 0.12), (W + 0.04, 0.07, H + 0.38), M["dark"], "ODM_Fasteners", 0.02)
         bolt(f"Fastener_{side}_Clamp_{k}", (bx + (W / 2 + 0.03) * sx, yb, bz + 0.12), (sx, 0, 0))
     # Strut from the back unit down to the box, and the gas line back up.
     tube(f"{side}_Box_Strut", [(0.18 * sx, 0.82, 2.66), (0.75 * sx, 0.75, 2.35), (1.15 * sx, 0.68, 2.08),
                                (bx, 0.62, cz + 0.12)], 0.032, M["gunmetal"], f"ODM_{side}_Housing")
-    tube(f"CableGuide_{side}_Visible_Run", [(bx, by - 0.68, cz + 0.02), (bx - 0.05 * sx, by - 0.5, cz + 0.45),
+    tube(f"CableGuide_{side}_Visible_Run", [(bx, by + 0.05 - T / 2 - 0.2, cz + 0.02), (bx - 0.05 * sx, by - 0.5, cz + 0.45),
                                             (0.95 * sx, 0.45, 2.75), (0.3 * sx, BU.y + 0.05, 2.75)], 0.018,
          M["black"], "ODM_Cable_Guides")
     # Leather hanger from belt to the box.
