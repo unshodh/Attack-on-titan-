@@ -1,32 +1,23 @@
 -- AOT ODM fit audit for Roblox Studio
 -- Script: ServerScriptService/AOT_ODMFitAudit
--- Read-only structural audit of an equipped R15 ODM set. It does not reposition
--- assets and does not certify visual fit, animation clearance, or comfort.
+-- Read-only structural audit. It does not certify visual fit or animation clearance.
 
 local Players = game:GetService("Players")
+local Layout = require(script.Parent:WaitForChild("AOT_ODMAttachmentLayout"))
 
 local EXPECTED = {
-	ODM_Belt = "WaistCenterAttachment",
-	ODM_LeftHousing = "LeftHipAttachment",
-	ODM_RightHousing = "RightHipAttachment",
-	ODM_LeftGrip = "LeftGripAttachment",
-	ODM_RightGrip = "RightGripAttachment",
-	ODM_BackCanister = "BodyBackAttachment",
+	"ODM_Belt", "ODM_LeftHousing", "ODM_RightHousing",
+	"ODM_LeftGrip", "ODM_RightGrip", "ODM_BackCanister",
 }
 
-local function findBodyAttachment(character: Model, name: string): Attachment?
-	for _, child in ipairs(character:GetChildren()) do
-		if child:IsA("Accessory") then
-			continue
-		end
-		for _, descendant in ipairs(child:GetDescendants()) do
-			if descendant:IsA("Attachment") and descendant.Name == name then
-				return descendant
-			end
-		end
-	end
-	return nil
-end
+local SLOT_BY_ACCESSORY = {
+	ODM_Belt = "Belt",
+	ODM_LeftHousing = "LeftHousing",
+	ODM_RightHousing = "RightHousing",
+	ODM_LeftGrip = "LeftGrip",
+	ODM_RightGrip = "RightGrip",
+	ODM_BackCanister = "BackCanister",
+}
 
 local function audit(character: Model)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
@@ -35,41 +26,32 @@ local function audit(character: Model)
 		return
 	end
 
-	local failures, passes = {}, {}
-	for accessoryName, attachmentName in pairs(EXPECTED) do
+	local failures = {}
+	for _, accessoryName in ipairs(EXPECTED) do
+		local slot = SLOT_BY_ACCESSORY[accessoryName]
 		local accessory = character:FindFirstChild(accessoryName)
 		if not accessory or not accessory:IsA("Accessory") then
 			table.insert(failures, accessoryName .. " is missing.")
 			continue
 		end
 
+		local bodyOk, bodyReason = Layout.ValidateCharacterAttachment(character, slot)
+		if not bodyOk then table.insert(failures, bodyReason or (slot .. " body attachment failed")) end
+
+		local accessoryOk, accessoryReason = Layout.ValidateSlotAccessory(accessory, slot)
+		if not accessoryOk then table.insert(failures, accessoryName .. ": " .. (accessoryReason or "invalid Handle attachment")) end
+
 		local handle = accessory:FindFirstChild("Handle")
-		if not handle or not handle:IsA("BasePart") then
-			table.insert(failures, accessoryName .. " has no BasePart Handle.")
-			continue
-		end
-		local attachment = handle:FindFirstChild(attachmentName)
-		if not attachment or not attachment:IsA("Attachment") then
-			table.insert(failures, accessoryName .. " missing Handle Attachment " .. attachmentName .. ".")
-			continue
-		end
-		if handle.Anchored then
-			table.insert(failures, accessoryName .. " Handle is Anchored.")
-		else
-			table.insert(passes, accessoryName .. " has an unanchored Handle.")
-		end
-		if handle.CanCollide then
-			table.insert(failures, accessoryName .. " Handle CanCollide is true.")
-		end
-		if not findBodyAttachment(character, attachmentName) then
-			table.insert(failures, "No matching R15 body attachment " .. attachmentName .. " found outside Accessories.")
+		if handle and handle:IsA("BasePart") then
+			if handle.Anchored then table.insert(failures, accessoryName .. " Handle is Anchored.") end
+			if handle.CanCollide then table.insert(failures, accessoryName .. " Handle CanCollide is true.") end
 		end
 	end
 
-	for _, message in ipairs(passes) do print("[AOT ODM Audit] PASS:", message) end
-	for _, message in ipairs(failures) do warn("[AOT ODM Audit] CHECK:", message) end
 	if #failures == 0 then
-		print("[AOT ODM Audit] Structural checks passed. Visual fit and joint clearance still require manual testing.")
+		print("[AOT ODM Audit] All six ODM accessory/body attachment pairs passed structural checks. Test visual fit and movement manually.")
+	else
+		for _, message in ipairs(failures) do warn("[AOT ODM Audit] CHECK:", message) end
 	end
 end
 
