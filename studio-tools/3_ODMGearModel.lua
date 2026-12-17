@@ -72,4 +72,5 @@ local function makeODMGear(opts)
 	return model
 end
 
-makeODMGear{ position = Vector3.new(0, 20, 0) }
+-- Placed to the side so it does not overlap the titan.
+makeODMGear{ position = Vector3.new(20, 20, 0) }

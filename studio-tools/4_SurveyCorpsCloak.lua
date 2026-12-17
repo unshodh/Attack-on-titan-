@@ -56,4 +56,5 @@ local function makeCloak(opts)
 	return model
 end
 
-makeCloak{ position = Vector3.new(0, 25, 0) }
+-- Placed to the side so it does not overlap the titan or the gear.
+makeCloak{ position = Vector3.new(35, 25, 0) }

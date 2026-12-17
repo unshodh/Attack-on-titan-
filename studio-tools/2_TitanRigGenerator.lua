@@ -8,9 +8,8 @@
 --    (Humanoid.RequiresNeck is on by default).
 --  * Joints now use the standard R6 names (RootJoint, Neck, Left/Right Shoulder,
 --    Left/Right Hip) so the Humanoid and R6 tools recognise them.
---  * HipHeight: for R6 rigs it is an offset on top of the standard 2-stud legs,
---    so the original value (full leg length) would float the titan. It is now
---    the leg length minus 2. Still to verify in Studio.
+--  * HipHeight is 0. Tested in Studio: with custom-length R6 legs any other
+--    value makes the titan float above the ground.
 --  * Added an optional `height` (total studs) that sets the scale for you.
 --    scale = 1 is 28.5 studs tall, not 15 (legs 13 + torso 10 + head 5.5).
 
@@ -90,7 +89,7 @@ local function makeTitan(opts)
 
 	local hum = Instance.new("Humanoid")
 	hum.RigType = Enum.HumanoidRigType.R6
-	hum.HipHeight = legSize.Y - 2 -- R6: offset above the standard 2-stud legs
+	hum.HipHeight = 0 -- verified in a Studio playtest: titan stands on the ground
 	hum.WalkSpeed = 8
 	hum.MaxHealth = 500
 	hum.Health = 500
@@ -103,4 +102,5 @@ end
 
 -- TEST: scale 1 titan at origin (28.5 studs tall).
 -- For a set height instead, pass height, e.g. makeTitan{ height = 15, ... }.
-makeTitan{ scale = 1, position = Vector3.new(0, 0, 0), name = "Titan_15m" }
+-- Placed 80 studs from the spawn so it does not stand on the player.
+makeTitan{ scale = 1, position = Vector3.new(0, 0, 80), name = "Titan_15m" }
