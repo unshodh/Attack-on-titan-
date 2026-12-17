@@ -138,7 +138,7 @@ light.data.shape = "DISK"
 light.data.size = 9
 light.rotation_euler = (Vector((1.5, 0, 1.5)) - light.location).to_track_quat("-Z", "Y").to_euler()
 
-scene.render.engine = "BLENDER_EEVEE_NEXT"
+scene.render.engine = "BLENDER_EEVEE"
 scene.render.resolution_x = 1600
 scene.render.resolution_y = 900
 scene.render.resolution_percentage = 100
