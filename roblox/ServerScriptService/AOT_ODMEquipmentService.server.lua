@@ -19,18 +19,6 @@ local SLOT_TO_ASSET = {
 	BackCanister = "ODM_BackCanister",
 }
 
-local function characterHasBodyAttachment(character: Model, attachmentName: string): boolean
-	for _, descendant in ipairs(character:GetDescendants()) do
-		if descendant:IsA("Accessory") then
-			continue
-		end
-		if descendant:IsA("Attachment") and descendant.Name == attachmentName then
-			return true
-		end
-	end
-	return false
-end
-
 local function removePrevious(character: Model, assetName: string)
 	local previous = character:FindFirstChild(assetName)
 	if previous and previous:IsA("Accessory") then
@@ -50,8 +38,9 @@ local function equipSlot(player: Player, slot: string)
 	if not assetName then return false, "Unknown equipment slot." end
 	local attachmentName = Layout.GetAttachmentName(slot)
 	if not attachmentName then return false, "No attachment mapping exists for this slot." end
-	if not characterHasBodyAttachment(character, attachmentName) then
-		return false, ("R15 character is missing body attachment %s."):format(attachmentName)
+	local bodyValid, bodyReason = Layout.ValidateCharacterAttachment(character, slot)
+	if not bodyValid then
+		return false, bodyReason
 	end
 
 	local template = odmAssets:FindFirstChild(assetName)
