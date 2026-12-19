@@ -1,0 +1,65 @@
+# First Playtest Guide
+
+Everything built so far, in one place file, with one checklist.
+
+## 1. Open the game (2 minutes)
+
+1. Download `build/AOT_Playtest.rbxlx` from this branch (`claude/kind-cannon-wrgtjf`) on GitHub. Open the file, then click **Download raw file**.
+2. In Roblox Studio: **File → Open from File…** and choose `AOT_Playtest.rbxlx`.
+3. Open **View → Output** so you can see errors.
+4. Press **Play** (F5).
+
+The place already has all 20 gameplay scripts in the right services, and the avatar type is set to R15. The district builds itself when the game starts. There is no Baseplate, on purpose.
+
+If the scripts change later, rebuild the file with `python3 tools/build_playtest_place.py`, or ask Claude to.
+
+## 2. Controls
+
+| Action | Keyboard / mouse | Gamepad |
+| --- | --- | --- |
+| Left / right hook (hold) | Q / E | L1 / R1 |
+| Gas boost (in the air) | Space | A |
+| Slash | Left click | X |
+| Reload blades | R | Y |
+
+Stand at a **SUPPLY** wagon to refill gas and blades.
+
+## 3. What to check
+
+Mark each one ✅ or ❌ and add a few words.
+
+**Start-up**
+- [ ] No red errors in Output right after pressing Play. (Copy any you see.)
+- [ ] You spawn on top of the Wall and the district is below you.
+
+**ODM movement**
+- [ ] Holding Q/E at a building fires a cable and pulls you in.
+- [ ] Swinging between rooftops feels good. Too fast, too slow, too floaty?
+- [ ] Space boosts you in the air and the gas bar drains. A supply wagon refills it.
+
+**Combat** (training yard, south-west corner)
+- [ ] Cutting a dummy's red nape shows damage, and about 4 cuts kill it.
+- [ ] A fast swing-in cut kills in one hit.
+- [ ] After 8 hits you see "BLADES DULL"; R reloads.
+
+**Titans**
+- [ ] Titans stand on the ground: not floating, not sunk, not fallen over.
+- [ ] They walk with an animation and turn corners along streets.
+- [ ] One chases you; its arm rises; you get grabbed and see "GRABBED!".
+- [ ] Cutting a titan's nape makes it topple and steam away.
+
+**Missions**
+- [ ] The top panel counts down; at zero a mission banner appears.
+- [ ] The mission can be completed, or failed, and the result banner shows.
+
+**Performance**
+- [ ] Frame rate stays smooth with titans around. Press **Shift+F5** to see FPS.
+
+## 4. Send back to Claude
+
+- Any **red text from Output**, copied exactly, including the script name and line number.
+- Your ❌ items with a short description, for example "titans float 10 studs above ground" or "hook doesn't fire at the Wall".
+- Screenshots of anything that looks wrong.
+- How it **feels**: movement speed, titan difficulty, mission length.
+
+With that, Claude can fix the problems and tune the numbers.
