@@ -4,7 +4,8 @@
 --           ReplicatedStorage/AOT_Shared/AOT_TitanConfig
 --
 -- Keeps Titans alive at every part tagged "AOT_TitanSpawn" and runs all
--- Titan AI from one loop. Spawn parts can set attributes TitanType
+-- Titan AI from one loop. Missions pause spawning and scale Titan counts via
+-- Workspace attributes (see below). Spawn parts can set attributes TitanType
 -- ("Pure", "Abnormal", "Random"), MaxAlive, RespawnSeconds and WanderRadius.
 -- Titans are placed in Workspace/AOT_World/Runtime/Titans.
 
@@ -68,29 +69,33 @@ local function chooseType(spawnPart: BasePart): string
 	return typeName
 end
 
-local spawnTitan -- forward declaration
-
-local function scheduleRespawn(spawnPart: BasePart)
-	task.delay(attribute(spawnPart, "RespawnSeconds", Config.DefaultRespawnSeconds), function()
-		if isActiveSpawn(spawnPart) then
-			spawnTitan(spawnPart)
-		end
-	end)
+-- Spawn control shared with missions (attributes on Workspace):
+--   AOT_TitansEnabled (bool, default true): false stops all spawning
+--   AOT_TitanCountMultiplier (number, default 1): scales every MaxAlive
+local function titansEnabled(): boolean
+	return workspace:GetAttribute(Config.TitansEnabledAttribute) ~= false
 end
 
-function spawnTitan(spawnPart: BasePart)
-	local maxAlive = attribute(spawnPart, "MaxAlive", Config.DefaultMaxAlive)
-	if (spawnCounts[spawnPart] or 0) >= maxAlive then
-		return
+local function targetCount(spawnPart: BasePart): number
+	local multiplier = workspace:GetAttribute(Config.TitanCountMultiplierAttribute)
+	if typeof(multiplier) ~= "number" or multiplier < 0 then
+		multiplier = 1
 	end
+	return math.ceil(attribute(spawnPart, "MaxAlive", Config.DefaultMaxAlive) * multiplier)
+end
 
-	-- Claim the slot before building: rig creation can yield, and another
-	-- thread may be spawning at the same part.
+local nextSpawnAllowed: { [BasePart]: number } = {}
+
+local function spawnTitan(spawnPart: BasePart)
+	-- Claim the slot before building: rig creation can yield.
 	spawnCounts[spawnPart] = (spawnCounts[spawnPart] or 0) + 1
 	local model = Builder.Create(chooseType(spawnPart))
-	if not model then
+	if not model or not isActiveSpawn(spawnPart) or not titansEnabled() then
+		if model then
+			model:Destroy()
+		end
 		spawnCounts[spawnPart] -= 1
-		scheduleRespawn(spawnPart) -- rig creation failed; try again later
+		nextSpawnAllowed[spawnPart] = os.clock() + attribute(spawnPart, "RespawnSeconds", Config.DefaultRespawnSeconds)
 		return
 	end
 
@@ -111,27 +116,30 @@ function spawnTitan(spawnPart: BasePart)
 	controller = Controller.new(model, groundPosition, attribute(spawnPart, "WanderRadius", Config.DefaultWanderRadius), function()
 		controllers[controller] = nil
 		spawnCounts[spawnPart] = math.max(0, (spawnCounts[spawnPart] or 1) - 1)
-		if isActiveSpawn(spawnPart) then
-			scheduleRespawn(spawnPart)
-		end
+		nextSpawnAllowed[spawnPart] = os.clock() + attribute(spawnPart, "RespawnSeconds", Config.DefaultRespawnSeconds)
 	end)
 	controllers[controller] = true
 end
 
-local function onSpawnAdded(spawnPart: Instance)
-	if not isActiveSpawn(spawnPart) then
-		return
+-- Top up every spawn to its target count. Runs often enough to react to
+-- missions changing the multiplier; each spawn still waits RespawnSeconds
+-- after a death before replacing it.
+task.spawn(function()
+	while true do
+		if titansEnabled() then
+			local now = os.clock()
+			for _, spawnPart in ipairs(CollectionService:GetTagged(Config.SpawnTag)) do
+				if isActiveSpawn(spawnPart) and now >= (nextSpawnAllowed[spawnPart] or 0) then
+					local missing = targetCount(spawnPart) - (spawnCounts[spawnPart] or 0)
+					for _ = 1, missing do
+						task.spawn(spawnTitan, spawnPart) -- rig creation can yield
+					end
+				end
+			end
+		end
+		task.wait(1)
 	end
-	-- Rig creation can yield; spawn each Titan on its own thread.
-	for _ = 1, attribute(spawnPart, "MaxAlive", Config.DefaultMaxAlive) do
-		task.spawn(spawnTitan, spawnPart)
-	end
-end
-
-CollectionService:GetInstanceAddedSignal(Config.SpawnTag):Connect(onSpawnAdded)
-for _, spawnPart in ipairs(CollectionService:GetTagged(Config.SpawnTag)) do
-	onSpawnAdded(spawnPart)
-end
+end)
 
 -- AI loop ---------------------------------------------------------------------
 

@@ -43,6 +43,8 @@ local Config = {
 
 	-- Attributes shared with the ODM and combat systems ------------------------
 	GrabbedAttribute = "AOT_Grabbed", -- set on a player character while held
+	TitansEnabledAttribute = "AOT_TitansEnabled", -- on Workspace; false pauses spawning
+	TitanCountMultiplierAttribute = "AOT_TitanCountMultiplier", -- on Workspace; scales MaxAlive
 	TitanTypeAttribute = "AOT_TitanType",
 	CrippledUntilAttribute = "AOT_CrippledUntil", -- set by combat (server time)
 	DisarmedUntilAttribute = "AOT_DisarmedUntil",

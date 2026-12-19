@@ -398,6 +398,15 @@ local function buildGameplay(root: Instance)
 	supplyStation(gameplay, "Supply_SouthAvenue", Vector3.new(-AVENUE_WIDTH / 2 + 7, 0, HALF - RING_ROAD_WIDTH - 20))
 	supplyStation(gameplay, "Supply_Plaza", Vector3.new(0, 0, 0))
 
+	-- Breach marker for the "Seal the Breach" mission: the repair zone sits
+	-- just inside the gap; attributes describe the gap so it can be sealed.
+	marker(gameplay, "Mission_Breach", Vector3.new(0, 0, -HALF + 12), "AOT_MissionBreach", {
+		GapWidth = GATE_WIDTH,
+		GapHeight = BREACH_HEIGHT,
+		WallCenterZ = -WALL_CENTER,
+		WallThickness = WALL_THICKNESS,
+	})
+
 	-- Titan spawns: three groups in the outer field, two already inside.
 	local field = -WALL_OUTER - FIELD_DEPTH / 2
 	marker(gameplay, "TitanSpawn_FieldWest", Vector3.new(-200, 0, field), TITAN_SPAWN_TAG, { TitanType = "Pure", MaxAlive = 2, WanderRadius = 110 })

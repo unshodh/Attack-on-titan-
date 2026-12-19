@@ -98,9 +98,9 @@ Titans path along the streets with PathfindingService. The agent radius is 0.2 Ã
 - **Blockout look:** plain parts with built-in materials. Replace them with modular meshes, following the [modular wall and building specification](modular-wall-building-asset-specification.md).
 - **Buildings can't be destroyed yet.** The [destruction contract](modular-destruction-and-wall-breach.md) (`Intact`/`Damaged` folders) is ready for when damaged variants exist.
 - **No interiors, doors or windows.**
-- **No objective or round flow yet:** titans just keep respawning. Missions (for example "plug the breach" or "evacuate the district") come next.
+- **Missions:** objectives and rounds are covered by the [mission system](missions-and-rounds.md).
 - **Untested:** none of this has been run in Studio yet. Building the district, pathfinding for giant agents in narrow streets, and streaming are the parts to watch in the first playtest.
 
 ## Next steps
 
-Mission and round flow, progression (ranks, saved stats), sound and effects, and real art replacing the blockouts.
+[Missions and rounds](missions-and-rounds.md) are done. Next: progression (ranks, saved stats), sound and effects, and real art replacing the blockouts.
