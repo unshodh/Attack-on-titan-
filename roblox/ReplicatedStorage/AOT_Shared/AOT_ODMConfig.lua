@@ -72,6 +72,7 @@ local Config = {
 	StateFolderName = "ODM_State", -- lives under the character
 	GasAttribute = "ODM_Gas",
 	MaxGasAttribute = "ODM_MaxGas", -- per character: MaxGas × rank perk
+	BoostingAttribute = "ODM_Boosting", -- per character, for gas-puff effects on every client
 	GasPerkAttribute = "AOT_PerkGasMultiplier", -- on the Player, set by AOT_ProgressionService
 	GrabbedAttribute = "AOT_Grabbed", -- set by Titan AI while a Titan holds the player
 }

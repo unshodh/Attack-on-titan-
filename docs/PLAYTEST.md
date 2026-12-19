@@ -9,7 +9,7 @@ Everything built so far, in one place file, with one checklist.
 3. Open **View → Output** so you can see errors.
 4. Press **Play** (F5).
 
-The place already has all 23 gameplay scripts in the right services, and the avatar type is set to R15. The district builds itself when the game starts. There is no Baseplate, on purpose.
+The place already has all 25 gameplay scripts in the right services, and the avatar type is set to R15. The district builds itself when the game starts. There is no Baseplate, on purpose.
 
 If the scripts change later, rebuild the file with `python3 tools/build_playtest_place.py`, or ask Claude to.
 
@@ -56,6 +56,13 @@ Mark each one ✅ or ❌ and add a few words.
 - [ ] Bottom-left shows your rank (Trainee) and an XP bar. Titan kills and mission results show "+XP".
 - [ ] It says "Progress is not being saved". That's expected in an unpublished test file.
 - [ ] Reaching 300 XP shows "PROMOTED: CADET", and your gas bar holds more after your next spawn.
+
+**Visual effects**
+- [ ] Gas puffs from your back when boosting or reeling, and white streaks at the screen edges at high speed.
+- [ ] Dust and sparks where hooks hit; a white blade arc on every swing.
+- [ ] Blood and steam on cuts; a white flash and a camera shake on nape kills.
+- [ ] Titan footsteps kick up dust and shake the camera when you're close.
+- [ ] Red pulsing screen edges while grabbed; orange edges when gas is nearly empty.
 
 **Performance**
 - [ ] Frame rate stays smooth with titans around. Press **Shift+F5** to see FPS.

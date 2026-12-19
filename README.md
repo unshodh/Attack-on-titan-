@@ -78,6 +78,7 @@ Keep source files, implementation notes, setup instructions, and decisions in th
 - [District 01 playable map (v1)](docs/district-01-playable-map.md): walled district with a breached gate, streets, rooftops, supply stations, training yard, Titan spawns and pathfinding.
 - [Missions and rounds (v1)](docs/missions-and-rounds.md): intermission → mission → result loop with Titan Extermination, Seal the Breach and Rooftop Rescue, squad lives and a mission HUD.
 - [Progression (v1)](docs/progression-system.md): saved stats (DataStore), XP, seven ranks from Trainee to Captain, and stacking rank perks.
+- [Visual effects (v1)](docs/visual-effects.md): gas puffs, hook impacts, blade arcs, blood and steam, titan footstep dust and shake, speed lines, and screen vignettes.
 
 ## Current ODM modeling handoff
 

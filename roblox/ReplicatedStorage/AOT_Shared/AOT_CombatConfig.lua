@@ -59,6 +59,7 @@ local Config = {
 
 	DurabilityAttribute = "AOT_BladeDurability", -- on the character
 	BladeMaxAttribute = "AOT_BladeMax", -- on the character: durability including rank perk
+	SlashAttribute = "AOT_SlashAt", -- on the character: server time of the last accepted swing (slash effects)
 	SpareBladesAttribute = "AOT_SpareBlades",
 	ReloadingAttribute = "AOT_Reloading",
 	NapeHealthAttribute = "AOT_NapeHealth", -- on the Titan model

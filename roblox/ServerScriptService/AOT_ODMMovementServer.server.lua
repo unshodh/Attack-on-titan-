@@ -416,6 +416,11 @@ RunService.Heartbeat:Connect(function(dt)
 			end
 		end
 
+		-- Replicate boosting (only on change) so every client can draw gas puffs.
+		if state.character:GetAttribute(Config.BoostingAttribute) ~= state.boosting then
+			state.character:SetAttribute(Config.BoostingAttribute, state.boosting)
+		end
+
 		if state.root.AssemblyLinearVelocity.Magnitude > speedWarnLimit then
 			state.overSpeedTime += dt
 			local now = os.clock()

@@ -139,6 +139,22 @@ local function spawnCutEffect(position: Vector3, isNape: boolean)
 	steam.Parent = attachment
 	steam:Emit(isNape and 40 or 16)
 
+	-- Blood spray: heavy red droplets that fall, then evaporate into the steam.
+	local blood = Instance.new("ParticleEmitter")
+	blood.Color = ColorSequence.new(Color3.fromRGB(150, 20, 20), Color3.fromRGB(90, 10, 10))
+	blood.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, isNape and 0.6 or 0.4),
+		NumberSequenceKeypoint.new(1, 0.1),
+	})
+	blood.Transparency = NumberSequence.new(0, 0.6)
+	blood.Lifetime = NumberRange.new(0.5, 0.9)
+	blood.Speed = NumberRange.new(18, 34)
+	blood.SpreadAngle = Vector2.new(50, 50)
+	blood.Acceleration = Vector3.new(0, -workspace.Gravity * 0.5, 0)
+	blood.Enabled = false
+	blood.Parent = attachment
+	blood:Emit(isNape and 45 or 14)
+
 	Debris:AddItem(attachment, 2)
 end
 
@@ -174,6 +190,8 @@ local function onSlash(player: Player, part: any)
 		feedbackRemote:FireClient(player, Feedback.NoBlades, state.spares)
 		return
 	end
+	-- Every client draws a blade arc when this changes.
+	state.character:SetAttribute(Config.SlashAttribute, workspace:GetServerTimeNow())
 
 	-- A swing at nothing is allowed (the cooldown still applies).
 	if typeof(part) ~= "Instance" or not part:IsA("BasePart") then
