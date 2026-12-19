@@ -37,6 +37,8 @@ INCLUDE = [
     "ReplicatedStorage/AOT_Shared/AOT_SoundConfig.lua",
     "ReplicatedStorage/AOT_Shared/AOT_InputConfig.lua",
     "ReplicatedStorage/AOT_Shared/AOT_InputMode.lua",
+    "ReplicatedStorage/AOT_Shared/AOT_SettingsConfig.lua",
+    "ReplicatedStorage/AOT_Shared/AOT_Settings.lua",
     "ServerScriptService/AOT_ODMMovementServer.server.lua",
     "ServerScriptService/AOT_CombatServer.server.lua",
     "ServerScriptService/AOT_TrainingDummyService.server.lua",
@@ -55,6 +57,7 @@ INCLUDE = [
     "StarterPlayer/StarterPlayerScripts/AOT_VFXClient.client.lua",
     "StarterPlayer/StarterPlayerScripts/AOT_SoundClient.client.lua",
     "StarterPlayer/StarterPlayerScripts/AOT_GamepadClient.client.lua",
+    "StarterPlayer/StarterPlayerScripts/AOT_MenuClient.client.lua",
 ]
 
 # Container classes for path segments that are services or special folders.

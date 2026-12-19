@@ -11,6 +11,7 @@
 --   LB  gas boost (hold)        RB  slash
 --   A   jump, gas boost         X   slash
 --   Y   reload blades           D-pad down  rumble on/off
+--   D-pad up  menu / settings   (keyboard: M)
 
 local InputConfig = {}
 
@@ -21,6 +22,7 @@ InputConfig.Bindings = {
 	Slash = { Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR1, Enum.KeyCode.ButtonX },
 	Reload = { Enum.KeyCode.R, Enum.KeyCode.ButtonY },
 	ToggleRumble = { Enum.KeyCode.ButtonDPadDown },
+	Menu = { Enum.KeyCode.M, Enum.KeyCode.ButtonDPadUp },
 }
 
 -- Hook aim assist (gamepad only). When the crosshair itself isn't on a valid

@@ -15,6 +15,7 @@ The game is fully playable on an Xbox controller, on Xbox or on a PC with a cont
 | Slash | RB, or X | Left click |
 | Reload blades | Y | R |
 | Rumble on / off | D-pad down | |
+| Menu / settings | D-pad up | M |
 
 PlayStation controllers work the same way (L2/R2 hooks, L1 gas, R1 cut, Triangle reload). The on-screen hints show that controller's own button icons.
 
@@ -53,6 +54,6 @@ Plug an Xbox controller (USB or Bluetooth) into your PC and press Play. Studio p
 ## Known limits
 
 - **Untested on a real console.** Studio with a PC controller is the closest check available until the game is published with console enabled.
-- **10-foot UI.** HUD text sizes were chosen for a monitor. On a TV across the room, the gas, blade and mission text may be small. Check readability on a TV during the playtest.
-- **Rumble setting isn't saved.** It resets to on each session.
+- **10-foot UI.** HUD size defaults to 150% on Xbox and can be changed in the menu's settings ([main menu and settings](main-menu-and-settings.md)). Check readability on a TV during the playtest.
+- Rumble, aim assist and button hints are saved player settings.
 - **Roblox backpack.** The game has no Tools, so the default backpack's bumper bindings shouldn't interfere. If you add Tools later, LB/RB may also switch tools.

@@ -1,7 +1,8 @@
 -- AOT sound.
 -- LocalScript: StarterPlayer/StarterPlayerScripts/AOT_SoundClient
 -- Requires: ReplicatedStorage/AOT_Shared/AOT_SoundConfig, AOT_ODMConfig,
---           AOT_CombatConfig, AOT_MissionConfig, AOT_Progression, AOT_InputConfig
+--           AOT_CombatConfig, AOT_MissionConfig, AOT_Progression, AOT_InputConfig,
+--           AOT_Settings (player volume settings scale the mixer)
 --
 -- Cosmetic and local to each client. Listens to state other systems already
 -- replicate (the same signals AOT_VFXClient uses) and plays the matching
@@ -23,6 +24,7 @@ local CombatConfig = require(shared:WaitForChild("AOT_CombatConfig"))
 local MissionConfig = require(shared:WaitForChild("AOT_MissionConfig"))
 local Progression = require(shared:WaitForChild("AOT_Progression"))
 local InputConfig = require(shared:WaitForChild("AOT_InputConfig"))
+local Settings = require(shared:WaitForChild("AOT_Settings"))
 local Sounds = Config.Sounds
 
 local player = Players.LocalPlayer
@@ -46,6 +48,15 @@ end
 local sfxGroup = soundGroup("AOT_SFX", Config.SFXVolume)
 local musicGroup = soundGroup("AOT_Music", Config.MusicVolume)
 local uiGroup = soundGroup("AOT_UI", Config.UIVolume)
+
+-- Player volume settings (0-100%) scale the mixer levels above.
+local function applyVolumes()
+	sfxGroup.Volume = Config.SFXVolume * Settings.Get("EffectsVolume") / 100
+	musicGroup.Volume = Config.MusicVolume * Settings.Get("MusicVolume") / 100
+	uiGroup.Volume = Config.UIVolume * Settings.Get("UIVolume") / 100
+end
+applyVolumes()
+Settings.Changed:Connect(applyVolumes)
 
 -- Sound helpers ----------------------------------------------------------------
 

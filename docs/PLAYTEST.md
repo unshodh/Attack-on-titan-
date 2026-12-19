@@ -9,7 +9,7 @@ Everything built so far, in one place file, with one checklist.
 3. Open **View → Output** so you can see errors.
 4. Press **Play** (F5).
 
-The place already has all 30 gameplay scripts in the right services, and the avatar type is set to R15. The district builds itself when the game starts. There is no Baseplate, on purpose.
+The place already has all 33 gameplay scripts in the right services, and the avatar type is set to R15. The district builds itself when the game starts. There is no Baseplate, on purpose.
 
 If the scripts change later, rebuild the file with `python3 tools/build_playtest_place.py`, or ask Claude to.
 
@@ -22,6 +22,7 @@ If the scripts change later, rebuild the file with `python3 tools/build_playtest
 | Slash | Left click | RB (or X) |
 | Reload blades | R | Y |
 | Rumble on / off | | D-pad down |
+| Menu / settings | M | D-pad up |
 
 A controller plugged into your PC works in Studio too. See [Xbox controller support](xbox-controller-support.md).
 
@@ -33,7 +34,15 @@ Mark each one ✅ or ❌ and add a few words.
 
 **Start-up**
 - [ ] No red errors in Output right after pressing Play. (Copy any you see.)
+- [ ] A title screen appears with the camera slowly circling the district. PLAY drops you into the game.
 - [ ] You spawn on top of the Wall and the district is below you.
+
+**Menu and settings**
+- [ ] M (or the MENU button on the left) opens the menu; PLAY now says RESUME; you can't move or fire hooks while it's open.
+- [ ] Each setting changes right away: volumes, camera shake, speed lines, HUD size (all HUD text grows, nothing overlaps at 150%).
+- [ ] Controls page lists the right keys.
+- [ ] With a controller: D-pad up opens it, the stick moves between buttons, A selects, B goes back.
+- [ ] Settings stay changed after you respawn. (Saving between visits only works once the game is published.)
 
 **ODM movement**
 - [ ] Holding Q/E at a building fires a cable and pulls you in.

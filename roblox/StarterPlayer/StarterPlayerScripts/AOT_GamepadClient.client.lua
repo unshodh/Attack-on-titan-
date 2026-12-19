@@ -14,7 +14,8 @@
 --   * own ODM_Boosting attribute        -> light buzz while boosting
 --   * own AOT_Grabbed attribute         -> heavy pulsing while grabbed
 --   * walking Titans nearby             -> ground tremor
--- D-pad down turns rumble on and off.
+-- D-pad down turns rumble on and off. Rumble, button hints and aim assist are
+-- player settings (AOT_Settings), saved with the player's data.
 
 local CollectionService = game:GetService("CollectionService")
 local ContextActionService = game:GetService("ContextActionService")
@@ -29,11 +30,14 @@ local InputConfig = require(shared:WaitForChild("AOT_InputConfig"))
 local InputMode = require(shared:WaitForChild("AOT_InputMode"))
 local ODMConfig = require(shared:WaitForChild("AOT_ODMConfig"))
 local CombatConfig = require(shared:WaitForChild("AOT_CombatConfig"))
+local Settings = require(shared:WaitForChild("AOT_Settings"))
 
 local player = Players.LocalPlayer
 local Rumble = InputConfig.Rumble
 
-local rumbleOn = InputConfig.RumbleEnabledByDefault
+local function rumbleOn(): boolean
+	return InputConfig.RumbleEnabledByDefault and Settings.Get("Rumble") == true
+end
 local windowFocused = true
 
 -- Rumble ------------------------------------------------------------------------
@@ -42,7 +46,7 @@ type Pulse = { motor: Enum.VibrationMotor, strength: number, endsAt: number }
 local pulses: { Pulse } = {}
 
 local function pulse(spec)
-	if not spec or not rumbleOn or not InputMode.IsGamepad() then
+	if not spec or not rumbleOn() or not InputMode.IsGamepad() then
 		return
 	end
 	table.insert(pulses, {
@@ -152,7 +156,7 @@ RunService.Heartbeat:Connect(function()
 		levels[large] = math.max(levels[large], titanTremor(root))
 	end
 
-	if not (rumbleOn and windowFocused and InputMode.IsGamepad()) then
+	if not (rumbleOn() and windowFocused and InputMode.IsGamepad() and not Settings.IsMenuOpen()) then
 		table.clear(pulses)
 		levels[Enum.VibrationMotor.Large] = 0
 		levels[Enum.VibrationMotor.Small] = 0
@@ -232,6 +236,7 @@ local FALLBACK_NAMES = {
 	[Enum.KeyCode.ButtonL2] = "LT",
 	[Enum.KeyCode.ButtonR2] = "RT",
 	[Enum.KeyCode.ButtonDPadDown] = "D-pad Down",
+	[Enum.KeyCode.ButtonDPadUp] = "D-pad Up",
 }
 
 -- The first gamepad key bound to an action.
@@ -340,25 +345,30 @@ hintRow(keysFor("LeftHook", "RightHook"), "Hooks (hold)", 1)
 hintRow(keysFor("Boost"), "Gas", 2)
 hintRow(keysFor("Slash"), "Cut", 3)
 hintRow(keysFor("Reload"), "Reload", 4)
+hintRow(keysFor("Menu"), "Menu", 6)
 local rumbleLabel = hintRow(keysFor("ToggleRumble"), "", 5)
 
 local function refreshHints()
-	hud.Enabled = InputConfig.ShowControllerHints and InputMode.IsGamepad()
+	hud.Enabled = InputConfig.ShowControllerHints
+		and Settings.Get("ControllerHints") == true
+		and InputMode.IsGamepad()
+		and not Settings.IsMenuOpen()
 	if rumbleLabel then
-		rumbleLabel.Text = rumbleOn and "Rumble: on" or "Rumble: off"
+		rumbleLabel.Text = rumbleOn() and "Rumble: on" or "Rumble: off"
 	end
 end
 
 InputMode.Changed:Connect(refreshHints)
+Settings.Changed:Connect(refreshHints)
+player:GetAttributeChangedSignal("AOT_MenuOpen"):Connect(refreshHints)
 refreshHints()
 
 -- Rumble toggle ------------------------------------------------------------------------
 
 ContextActionService:BindAction("AOT_ToggleRumble", function(_, inputState)
-	if inputState == Enum.UserInputState.Begin then
-		rumbleOn = not rumbleOn
-		refreshHints()
-		if rumbleOn then
+	if inputState == Enum.UserInputState.Begin and not Settings.IsMenuOpen() then
+		Settings.Set("Rumble", not Settings.Get("Rumble"))
+		if rumbleOn() then
 			pulse({ motor = "Small", strength = 0.4, duration = 0.12 }) -- confirm it works
 		end
 	end

@@ -20,6 +20,7 @@ local shared = ReplicatedStorage:WaitForChild("AOT_Shared")
 local Config = require(shared:WaitForChild("AOT_CombatConfig"))
 local CombatMath = require(shared:WaitForChild("AOT_CombatMath"))
 local InputConfig = require(shared:WaitForChild("AOT_InputConfig"))
+local Settings = require(shared:WaitForChild("AOT_Settings"))
 local Feedback = Config.Feedback
 
 local remotes = ReplicatedStorage:WaitForChild(Config.RemotesFolderName)
@@ -172,7 +173,7 @@ local function getAliveRoot(): BasePart?
 end
 
 ContextActionService:BindAction("Combat_Slash", function(_, inputState)
-	if inputState ~= Enum.UserInputState.Begin then
+	if inputState ~= Enum.UserInputState.Begin or Settings.IsMenuOpen() then
 		return Enum.ContextActionResult.Pass
 	end
 	local root = getAliveRoot()
@@ -187,7 +188,7 @@ ContextActionService:BindAction("Combat_Slash", function(_, inputState)
 end, true, table.unpack(InputConfig.Bindings.Slash))
 
 ContextActionService:BindAction("Combat_Reload", function(_, inputState)
-	if inputState == Enum.UserInputState.Begin and getAliveRoot() then
+	if inputState == Enum.UserInputState.Begin and getAliveRoot() and not Settings.IsMenuOpen() then
 		reloadRemote:FireServer()
 	end
 	return Enum.ContextActionResult.Sink

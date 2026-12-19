@@ -80,6 +80,7 @@ Keep source files, implementation notes, setup instructions, and decisions in th
 - [Progression (v1)](docs/progression-system.md): saved stats (DataStore), XP, seven ranks from Trainee to Captain, and stacking rank perks.
 - [Visual effects (v1)](docs/visual-effects.md): gas puffs, hook impacts, blade arcs, blood and steam, titan footstep dust and shake, speed lines, and screen vignettes.
 - [Sound (v1)](docs/sound-system.md): every game sound as a configurable slot (3D and UI), speed-driven wind, phase music with crossfades, and built-in placeholder sounds.
+- [Main menu and settings (v1)](docs/main-menu-and-settings.md): title screen, in-game menu, saved settings (volumes, camera shake, speed effects, HUD size, controller options) and a controls page.
 - [Xbox controller support (v1)](docs/xbox-controller-support.md): trigger/bumper layout for flying, hook aim assist, rumble and on-screen button hints.
 
 ## Current ODM modeling handoff

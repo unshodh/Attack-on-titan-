@@ -22,6 +22,7 @@ local shared = ReplicatedStorage:WaitForChild("AOT_Shared")
 local Config = require(shared:WaitForChild("AOT_VFXConfig"))
 local ODMConfig = require(shared:WaitForChild("AOT_ODMConfig"))
 local CombatConfig = require(shared:WaitForChild("AOT_CombatConfig"))
+local Settings = require(shared:WaitForChild("AOT_Settings")) -- CameraShake %, SpeedEffects
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
@@ -84,8 +85,9 @@ local SPARK_PROPERTIES = {
 local trauma = 0
 
 local function addTrauma(amount: number)
-	if Config.CameraShake then
-		trauma = math.min(1, trauma + amount)
+	local scale = Settings.Get("CameraShake") / 100
+	if Config.CameraShake and scale > 0 then
+		trauma = math.min(1, trauma + amount * scale)
 	end
 end
 
@@ -187,7 +189,7 @@ end
 
 local function updateSpeedLines(dt: number, intensity: number)
 	for _, item in ipairs(speedLines) do
-		if intensity <= 0 or not Config.SpeedLines then
+		if intensity <= 0 or not Config.SpeedLines or not Settings.Get("SpeedEffects") then
 			item.frame.BackgroundTransparency = 1
 		else
 			item.t = (item.t + dt * (1.2 + intensity * 3)) % 1

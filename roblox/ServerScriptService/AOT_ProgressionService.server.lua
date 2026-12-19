@@ -1,6 +1,6 @@
 -- AOT progression service: saved stats, XP, ranks and perks.
 -- Script: ServerScriptService/AOT_ProgressionService
--- Requires: ReplicatedStorage/AOT_Shared/AOT_Progression
+-- Requires: ReplicatedStorage/AOT_Shared/AOT_Progression, AOT_SettingsConfig
 --
 -- * Loads each player's saved data from a DataStore, saves on leave, every
 --   AUTOSAVE_SECONDS and on server shutdown.
@@ -9,6 +9,9 @@
 --   kind is "MissionSuccess", "MissionFailed" or "SoldierRescued".
 -- * Publishes XP, rank and perks as Player attributes, and owns leaderstats
 --   (Rank, Kills, Missions).
+-- * Saves each player's menu settings with their data: validates changes sent
+--   on ReplicatedStorage/AOT_Remotes/Settings_Set and publishes saved values
+--   as Player attributes (AOT_Setting_<key>).
 -- In places that can't use DataStores (unpublished, or Studio without API
 -- access) progress works for the session but is not saved; the player's
 -- AOT_ProgressSaving attribute is false and the HUD says so.
@@ -19,6 +22,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Progression = require(ReplicatedStorage:WaitForChild("AOT_Shared"):WaitForChild("AOT_Progression"))
+local SettingsConfig = require(ReplicatedStorage:WaitForChild("AOT_Shared"):WaitForChild("AOT_SettingsConfig"))
 local Attributes = Progression.Attributes
 
 local DATASTORE_NAME = "AOT_PlayerData_v1"
@@ -75,7 +79,7 @@ local function keyFor(player: Player): string
 end
 
 local function withDefaults(saved: any)
-	local data = table.clone(DEFAULT_DATA)
+	local data: { [string]: any } = table.clone(DEFAULT_DATA)
 	if typeof(saved) == "table" then
 		for key, default in pairs(DEFAULT_DATA) do
 			if typeof(saved[key]) == typeof(default) then
@@ -83,13 +87,15 @@ local function withDefaults(saved: any)
 			end
 		end
 	end
+	-- Only settings the player changed are stored; the rest use defaults.
+	data.Settings = SettingsConfig.Sanitize(typeof(saved) == "table" and saved.Settings or nil)
 	return data
 end
 
 -- Profiles --------------------------------------------------------------------
 
 type Profile = {
-	data: { [string]: number },
+	data: { [string]: any }, -- numbers, plus the Settings table
 	ready: boolean, -- data loaded (or given up loading)
 	saving: boolean, -- false: never write (load failed or no DataStore)
 	dirty: boolean,
@@ -124,12 +130,15 @@ local function publish(player: Player, profile: Profile)
 	rankStat.Value = rank.Name
 	killsStat.Value = data.Kills
 	missionsStat.Value = data.MissionsWon
+	for _, setting in ipairs(SettingsConfig.List) do
+		player:SetAttribute(SettingsConfig.AttributePrefix .. setting.Key, data.Settings[setting.Key])
+	end
 	-- Set last, so clients see the loaded values before the flag.
 	player:SetAttribute(Attributes.Loaded, profile.ready)
 end
 
 -- Runs `change` on the player's data now, or once loading finishes.
-local function modify(player: Player, change: (data: { [string]: number }) -> ())
+local function modify(player: Player, change: (data: { [string]: any }) -> ())
 	local profile = profiles[player]
 	if not profile then
 		return
@@ -151,6 +160,7 @@ local function save(player: Player, profile: Profile)
 		return
 	end
 	local snapshot = table.clone(profile.data)
+	snapshot.Settings = table.clone(profile.data.Settings)
 	-- Clear before the yielding call: rewards that arrive while it is in
 	-- flight mark the profile dirty again and are saved next time.
 	profile.dirty = false
@@ -203,6 +213,39 @@ local function load(player: Player)
 	end
 	table.clear(profile.pending)
 end
+
+-- Settings -------------------------------------------------------------------
+
+local remotes = getOrCreate(ReplicatedStorage, "Folder", SettingsConfig.RemotesFolderName)
+local settingsRemote = getOrCreate(remotes, "RemoteEvent", SettingsConfig.RemoteName) :: RemoteEvent
+
+-- Each player may change at most SETTINGS_BURST settings at once, refilled
+-- at SETTINGS_PER_SECOND (the client already batches rapid changes).
+local SETTINGS_BURST = 20
+local SETTINGS_PER_SECOND = 4
+local settingsBudget: { [Player]: { tokens: number, at: number } } = {}
+
+settingsRemote.OnServerEvent:Connect(function(player, key, value)
+	if not SettingsConfig.IsValid(key, value) then
+		return
+	end
+	local now = os.clock()
+	local budget = settingsBudget[player] or { tokens = SETTINGS_BURST, at = now }
+	budget.tokens = math.min(SETTINGS_BURST, budget.tokens + (now - budget.at) * SETTINGS_PER_SECOND)
+	budget.at = now
+	settingsBudget[player] = budget
+	if budget.tokens < 1 then
+		return
+	end
+	budget.tokens -= 1
+	modify(player, function(data)
+		data.Settings[key] = value
+	end)
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	settingsBudget[player] = nil
+end)
 
 Players.PlayerAdded:Connect(load)
 for _, player in ipairs(Players:GetPlayers()) do

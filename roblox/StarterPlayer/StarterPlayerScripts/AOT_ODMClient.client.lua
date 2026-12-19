@@ -1,7 +1,7 @@
 -- AOT ODM movement client.
 -- LocalScript: StarterPlayer/StarterPlayerScripts/AOT_ODMClient
 -- Requires: ReplicatedStorage/AOT_Shared/AOT_ODMConfig, AOT_ODMPhysics,
---           AOT_InputConfig, AOT_InputMode
+--           AOT_InputConfig, AOT_InputMode, AOT_Settings
 --           ServerScriptService/AOT_ODMMovementServer (creates the remotes)
 --
 -- Controls (hold a hook to stay attached; let go to detach). Keys come from
@@ -24,6 +24,7 @@ local Config = require(shared:WaitForChild("AOT_ODMConfig"))
 local Physics = require(shared:WaitForChild("AOT_ODMPhysics"))
 local InputConfig = require(shared:WaitForChild("AOT_InputConfig"))
 local InputMode = require(shared:WaitForChild("AOT_InputMode"))
+local Settings = require(shared:WaitForChild("AOT_Settings"))
 
 local remotes = ReplicatedStorage:WaitForChild(Config.RemotesFolderName)
 local fireHookRemote = remotes:WaitForChild(Config.FireHookRemote)
@@ -169,7 +170,7 @@ local function findHookTarget(): Vector3?
 	local ray = camera:ViewportPointToRay(screenPoint.X, screenPoint.Y)
 	local reach = Config.MaxHookRange + (camera.CFrame.Position - root.Position).Magnitude
 	local target = validateAim(root :: BasePart, ray.Origin, ray.Direction, reach, params)
-	if target or not (InputConfig.AimAssistEnabled and InputMode.IsGamepad()) then
+	if target or not (InputConfig.AimAssistEnabled and Settings.Get("AimAssist") and InputMode.IsGamepad()) then
 		return target
 	end
 
@@ -194,6 +195,9 @@ end
 
 local function handleHook(side: string, inputState: Enum.UserInputState)
 	if inputState == Enum.UserInputState.Begin then
+		if Settings.IsMenuOpen() then
+			return Enum.ContextActionResult.Pass
+		end
 		held[side] = true
 		local target = findHookTarget()
 		if target then
@@ -220,7 +224,7 @@ end, true, table.unpack(Bindings.RightHook))
 
 ContextActionService:BindAction("ODM_Boost", function(_, inputState, input)
 	local key = input.KeyCode ~= Enum.KeyCode.Unknown and input.KeyCode or input.UserInputType
-	boostInputs[key] = inputState == Enum.UserInputState.Begin or nil
+	boostInputs[key] = (inputState == Enum.UserInputState.Begin and not Settings.IsMenuOpen()) or nil
 	boostHeld = next(boostInputs) ~= nil
 	-- Pass so Space / A still jump when standing on the ground.
 	return Enum.ContextActionResult.Pass
@@ -258,6 +262,21 @@ local function onCharacterAdded(newCharacter: Model)
 end
 
 player.CharacterAdded:Connect(onCharacterAdded)
+
+-- Opening the menu lets go of everything.
+player:GetAttributeChangedSignal("AOT_MenuOpen"):Connect(function()
+	if not Settings.IsMenuOpen() then
+		return
+	end
+	for _, side in ipairs(Config.Sides) do
+		if held[side] then
+			held[side] = false
+			releaseHookRemote:FireServer(side)
+		end
+	end
+	table.clear(boostInputs)
+	boostHeld = false
+end)
 if player.Character then
 	task.spawn(onCharacterAdded, player.Character)
 end
@@ -354,7 +373,7 @@ RunService.Heartbeat:Connect(function(dt)
 
 	-- Widen the field of view with speed while flying.
 	local speed = root.AssemblyLinearVelocity.Magnitude
-	local speedFraction = airborne and math.clamp(speed / Config.MaxSpeed, 0, 1) or 0
+	local speedFraction = (airborne and Settings.Get("SpeedEffects")) and math.clamp(speed / Config.MaxSpeed, 0, 1) or 0
 	local targetFov = Config.BaseFieldOfView + (Config.MaxFieldOfView - Config.BaseFieldOfView) * speedFraction
 	local blend = math.clamp(Config.FieldOfViewLerpPerSecond * dt, 0, 1)
 	camera.FieldOfView += (targetFov - camera.FieldOfView) * blend

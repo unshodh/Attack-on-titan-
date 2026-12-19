@@ -844,6 +844,7 @@ return Config
 --   LB  gas boost (hold)        RB  slash
 --   A   jump, gas boost         X   slash
 --   Y   reload blades           D-pad down  rumble on/off
+--   D-pad up  menu / settings   (keyboard: M)
 
 local InputConfig = {}
 
@@ -854,6 +855,7 @@ InputConfig.Bindings = {
 	Slash = { Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR1, Enum.KeyCode.ButtonX },
 	Reload = { Enum.KeyCode.R, Enum.KeyCode.ButtonY },
 	ToggleRumble = { Enum.KeyCode.ButtonDPadDown },
+	Menu = { Enum.KeyCode.M, Enum.KeyCode.ButtonDPadUp },
 }
 
 -- Hook aim assist (gamepad only). When the crosshair itself isn't on a valid
@@ -971,13 +973,212 @@ return InputMode
 </ProtectedString>
 				</Properties>
 			</Item>
+			<Item class="ModuleScript" referent="RBX00000011">
+				<Properties>
+					<string name="Name">AOT_SettingsConfig</string>
+					<ProtectedString name="Source">-- AOT player settings: the list of settings, their choices and defaults.
+-- ModuleScript: ReplicatedStorage/AOT_Shared/AOT_SettingsConfig
+--
+-- Used by the server (AOT_ProgressionService validates and saves them with the
+-- player's data) and by the client (AOT_Settings, AOT_MenuClient). Every
+-- setting is a fixed list of Options, so the menu only steps through choices
+-- (easy on a controller) and the server only accepts values from the list.
+--
+-- To add a setting: add an entry here, then read it on the client with
+-- Settings.Get(key) and react to Settings.Changed.
+
+local SettingsConfig = {}
+
+SettingsConfig.RemotesFolderName = "AOT_Remotes"
+SettingsConfig.RemoteName = "Settings_Set" -- client -&gt; server: (key, value)
+SettingsConfig.AttributePrefix = "AOT_Setting_" -- saved values, on the Player
+SettingsConfig.MenuOpenAttribute = "AOT_MenuOpen" -- set locally while the menu is open
+
+local PERCENT_10 = { 0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100 }
+local ON_OFF = { false, true }
+
+export type Setting = {
+	Key: string,
+	Label: string,
+	Section: string,
+	Options: { any },
+	Default: any,
+	ConsoleDefault: any?, -- used instead of Default on Xbox / 10-foot screens
+	Format: string, -- "percent" or "onoff"
+}
+
+SettingsConfig.Sections = { "Audio", "Visuals", "Controller" }
+
+SettingsConfig.List = {
+	{ Key = "MusicVolume", Label = "Music volume", Section = "Audio", Options = PERCENT_10, Default = 100, Format = "percent" },
+	{ Key = "EffectsVolume", Label = "Effects volume", Section = "Audio", Options = PERCENT_10, Default = 100, Format = "percent" },
+	{ Key = "UIVolume", Label = "Interface volume", Section = "Audio", Options = PERCENT_10, Default = 100, Format = "percent" },
+
+	{ Key = "CameraShake", Label = "Camera shake", Section = "Visuals", Options = { 0, 25, 50, 75, 100 }, Default = 100, Format = "percent" },
+	{ Key = "SpeedEffects", Label = "Speed lines and zoom", Section = "Visuals", Options = ON_OFF, Default = true, Format = "onoff" },
+	{ Key = "HudScale", Label = "HUD size", Section = "Visuals", Options = { 100, 125, 150 }, Default = 100, ConsoleDefault = 150, Format = "percent" },
+
+	{ Key = "AimAssist", Label = "Hook aim assist", Section = "Controller", Options = ON_OFF, Default = true, Format = "onoff" },
+	{ Key = "Rumble", Label = "Rumble", Section = "Controller", Options = ON_OFF, Default = true, Format = "onoff" },
+	{ Key = "ControllerHints", Label = "Button hints", Section = "Controller", Options = ON_OFF, Default = true, Format = "onoff" },
+} :: { Setting }
+
+local byKey: { [string]: Setting } = {}
+for _, setting in ipairs(SettingsConfig.List) do
+	byKey[setting.Key] = setting
+end
+
+function SettingsConfig.Find(key: any): Setting?
+	if typeof(key) ~= "string" then
+		return nil
+	end
+	return byKey[key]
+end
+
+function SettingsConfig.IsValid(key: any, value: any): boolean
+	local setting = SettingsConfig.Find(key)
+	return setting ~= nil and table.find(setting.Options, value) ~= nil
+end
+
+-- Keeps only known keys with allowed values (for loading saved data).
+function SettingsConfig.Sanitize(saved: any): { [string]: any }
+	local clean = {}
+	if typeof(saved) == "table" then
+		for key, value in pairs(saved) do
+			if SettingsConfig.IsValid(key, value) then
+				clean[key] = value
+			end
+		end
+	end
+	return clean
+end
+
+function SettingsConfig.FormatValue(setting: Setting, value: any): string
+	if setting.Format == "onoff" then
+		return value and "On" or "Off"
+	end
+	return tostring(value) .. "%"
+end
+
+return SettingsConfig
+</ProtectedString>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBX00000012">
+				<Properties>
+					<string name="Name">AOT_Settings</string>
+					<ProtectedString name="Source">-- The local player's settings, shared by every LocalScript.
+-- ModuleScript: ReplicatedStorage/AOT_Shared/AOT_Settings (client only)
+-- Requires: AOT_SettingsConfig, AOT_Progression
+--
+--   Settings.Get(key)         current value (default until saved data loads)
+--   Settings.Set(key, value)  change it now and save it (sent to the server)
+--   Settings.Changed          fires (key, value) on every change
+--
+-- Saved values arrive as Player attributes (AOT_Setting_&lt;key&gt;) from
+-- AOT_ProgressionService. They are read once, when the player's data has
+-- loaded; settings the player changed before that keep the newer choice.
+
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local shared = ReplicatedStorage:WaitForChild("AOT_Shared")
+local SettingsConfig = require(shared:WaitForChild("AOT_SettingsConfig"))
+local Progression = require(shared:WaitForChild("AOT_Progression"))
+
+local player = Players.LocalPlayer
+
+local SEND_DELAY = 0.4 -- wait for the player to stop stepping through options
+
+local Settings = {}
+
+local changed = Instance.new("BindableEvent")
+Settings.Changed = changed.Event
+
+local values: { [string]: any } = {}
+local changedBeforeLoad: { [string]: boolean } = {}
+local loaded = false
+local sendTokens: { [string]: number } = {}
+
+local tenFoot = GuiService:IsTenFootInterface()
+for _, setting in ipairs(SettingsConfig.List) do
+	if tenFoot and setting.ConsoleDefault ~= nil then
+		values[setting.Key] = setting.ConsoleDefault
+	else
+		values[setting.Key] = setting.Default
+	end
+end
+
+local remote: RemoteEvent? = nil
+task.spawn(function()
+	local folder = ReplicatedStorage:WaitForChild(SettingsConfig.RemotesFolderName)
+	remote = folder:WaitForChild(SettingsConfig.RemoteName) :: RemoteEvent
+end)
+
+local function apply(key: string, value: any)
+	if values[key] == value then
+		return
+	end
+	values[key] = value
+	changed:Fire(key, value)
+end
+
+function Settings.Get(key: string): any
+	return values[key]
+end
+
+function Settings.Set(key: string, value: any)
+	if not SettingsConfig.IsValid(key, value) then
+		warn(("[AOT Settings] Ignored invalid setting %s = %s"):format(tostring(key), tostring(value)))
+		return
+	end
+	if not loaded then
+		changedBeforeLoad[key] = true
+	end
+	apply(key, value)
+
+	-- Send once the player stops changing this setting.
+	local token = (sendTokens[key] or 0) + 1
+	sendTokens[key] = token
+	task.delay(SEND_DELAY, function()
+		if sendTokens[key] == token and remote then
+			remote:FireServer(key, values[key])
+		end
+	end)
+end
+
+local function loadSaved()
+	if loaded or player:GetAttribute(Progression.Attributes.Loaded) ~= true then
+		return
+	end
+	loaded = true
+	for _, setting in ipairs(SettingsConfig.List) do
+		local saved = player:GetAttribute(SettingsConfig.AttributePrefix .. setting.Key)
+		if saved ~= nil and not changedBeforeLoad[setting.Key] and SettingsConfig.IsValid(setting.Key, saved) then
+			apply(setting.Key, saved)
+		end
+	end
+end
+
+player:GetAttributeChangedSignal(Progression.Attributes.Loaded):Connect(loadSaved)
+loadSaved()
+
+function Settings.IsMenuOpen(): boolean
+	return player:GetAttribute(SettingsConfig.MenuOpenAttribute) == true
+end
+
+return Settings
+</ProtectedString>
+				</Properties>
+			</Item>
 		</Item>
 	</Item>
 	<Item class="ServerScriptService" referent="RBX00000002">
 		<Properties>
 			<string name="Name">ServerScriptService</string>
 		</Properties>
-		<Item class="Script" referent="RBX00000011">
+		<Item class="Script" referent="RBX00000013">
 			<Properties>
 				<string name="Name">AOT_ODMMovementServer</string>
 				<ProtectedString name="Source">-- AOT ODM movement server.
@@ -1422,7 +1623,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000012">
+		<Item class="Script" referent="RBX00000014">
 			<Properties>
 				<string name="Name">AOT_CombatServer</string>
 				<ProtectedString name="Source">-- AOT blade combat server.
@@ -1800,7 +2001,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000013">
+		<Item class="Script" referent="RBX00000015">
 			<Properties>
 				<string name="Name">AOT_TrainingDummyService</string>
 				<ProtectedString name="Source">-- AOT training dummies.
@@ -1942,7 +2143,7 @@ end
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000014">
+		<Item class="ModuleScript" referent="RBX00000016">
 			<Properties>
 				<string name="Name">AOT_TitanBuilder</string>
 				<ProtectedString name="Source">-- AOT Titan builder.
@@ -2110,7 +2311,7 @@ return Builder
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000015">
+		<Item class="ModuleScript" referent="RBX00000017">
 			<Properties>
 				<string name="Name">AOT_TitanController</string>
 				<ProtectedString name="Source">-- AOT Titan AI controller.
@@ -2663,7 +2864,7 @@ return Controller
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000016">
+		<Item class="Script" referent="RBX00000018">
 			<Properties>
 				<string name="Name">AOT_TitanService</string>
 				<ProtectedString name="Source">-- AOT Titan service.
@@ -2840,7 +3041,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000017">
+		<Item class="ModuleScript" referent="RBX00000019">
 			<Properties>
 				<string name="Name">AOT_DistrictBuilder</string>
 				<ProtectedString name="Source">-- AOT District 01 builder: the first playable map, built from Parts.
@@ -3337,7 +3538,7 @@ return Builder
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000018">
+		<Item class="Script" referent="RBX0000001A">
 			<Properties>
 				<string name="Name">AOT_DistrictSetup</string>
 				<ProtectedString name="Source">-- AOT district setup.
@@ -3357,7 +3558,7 @@ end
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000019">
+		<Item class="ModuleScript" referent="RBX0000001B">
 			<Properties>
 				<string name="Name">AOT_Missions</string>
 				<ProtectedString name="Source">-- AOT mission objectives.
@@ -3704,7 +3905,7 @@ return Missions
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX0000001A">
+		<Item class="Script" referent="RBX0000001C">
 			<Properties>
 				<string name="Name">AOT_MissionService</string>
 				<ProtectedString name="Source">-- AOT mission service: round flow.
@@ -4022,12 +4223,12 @@ end
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX0000001B">
+		<Item class="Script" referent="RBX0000001D">
 			<Properties>
 				<string name="Name">AOT_ProgressionService</string>
 				<ProtectedString name="Source">-- AOT progression service: saved stats, XP, ranks and perks.
 -- Script: ServerScriptService/AOT_ProgressionService
--- Requires: ReplicatedStorage/AOT_Shared/AOT_Progression
+-- Requires: ReplicatedStorage/AOT_Shared/AOT_Progression, AOT_SettingsConfig
 --
 -- * Loads each player's saved data from a DataStore, saves on leave, every
 --   AUTOSAVE_SECONDS and on server shutdown.
@@ -4036,6 +4237,9 @@ end
 --   kind is "MissionSuccess", "MissionFailed" or "SoldierRescued".
 -- * Publishes XP, rank and perks as Player attributes, and owns leaderstats
 --   (Rank, Kills, Missions).
+-- * Saves each player's menu settings with their data: validates changes sent
+--   on ReplicatedStorage/AOT_Remotes/Settings_Set and publishes saved values
+--   as Player attributes (AOT_Setting_&lt;key&gt;).
 -- In places that can't use DataStores (unpublished, or Studio without API
 -- access) progress works for the session but is not saved; the player's
 -- AOT_ProgressSaving attribute is false and the HUD says so.
@@ -4046,6 +4250,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Progression = require(ReplicatedStorage:WaitForChild("AOT_Shared"):WaitForChild("AOT_Progression"))
+local SettingsConfig = require(ReplicatedStorage:WaitForChild("AOT_Shared"):WaitForChild("AOT_SettingsConfig"))
 local Attributes = Progression.Attributes
 
 local DATASTORE_NAME = "AOT_PlayerData_v1"
@@ -4102,7 +4307,7 @@ local function keyFor(player: Player): string
 end
 
 local function withDefaults(saved: any)
-	local data = table.clone(DEFAULT_DATA)
+	local data: { [string]: any } = table.clone(DEFAULT_DATA)
 	if typeof(saved) == "table" then
 		for key, default in pairs(DEFAULT_DATA) do
 			if typeof(saved[key]) == typeof(default) then
@@ -4110,13 +4315,15 @@ local function withDefaults(saved: any)
 			end
 		end
 	end
+	-- Only settings the player changed are stored; the rest use defaults.
+	data.Settings = SettingsConfig.Sanitize(typeof(saved) == "table" and saved.Settings or nil)
 	return data
 end
 
 -- Profiles --------------------------------------------------------------------
 
 type Profile = {
-	data: { [string]: number },
+	data: { [string]: any }, -- numbers, plus the Settings table
 	ready: boolean, -- data loaded (or given up loading)
 	saving: boolean, -- false: never write (load failed or no DataStore)
 	dirty: boolean,
@@ -4151,12 +4358,15 @@ local function publish(player: Player, profile: Profile)
 	rankStat.Value = rank.Name
 	killsStat.Value = data.Kills
 	missionsStat.Value = data.MissionsWon
+	for _, setting in ipairs(SettingsConfig.List) do
+		player:SetAttribute(SettingsConfig.AttributePrefix .. setting.Key, data.Settings[setting.Key])
+	end
 	-- Set last, so clients see the loaded values before the flag.
 	player:SetAttribute(Attributes.Loaded, profile.ready)
 end
 
 -- Runs `change` on the player's data now, or once loading finishes.
-local function modify(player: Player, change: (data: { [string]: number }) -&gt; ())
+local function modify(player: Player, change: (data: { [string]: any }) -&gt; ())
 	local profile = profiles[player]
 	if not profile then
 		return
@@ -4178,6 +4388,7 @@ local function save(player: Player, profile: Profile)
 		return
 	end
 	local snapshot = table.clone(profile.data)
+	snapshot.Settings = table.clone(profile.data.Settings)
 	-- Clear before the yielding call: rewards that arrive while it is in
 	-- flight mark the profile dirty again and are saved next time.
 	profile.dirty = false
@@ -4230,6 +4441,39 @@ local function load(player: Player)
 	end
 	table.clear(profile.pending)
 end
+
+-- Settings -------------------------------------------------------------------
+
+local remotes = getOrCreate(ReplicatedStorage, "Folder", SettingsConfig.RemotesFolderName)
+local settingsRemote = getOrCreate(remotes, "RemoteEvent", SettingsConfig.RemoteName) :: RemoteEvent
+
+-- Each player may change at most SETTINGS_BURST settings at once, refilled
+-- at SETTINGS_PER_SECOND (the client already batches rapid changes).
+local SETTINGS_BURST = 20
+local SETTINGS_PER_SECOND = 4
+local settingsBudget: { [Player]: { tokens: number, at: number } } = {}
+
+settingsRemote.OnServerEvent:Connect(function(player, key, value)
+	if not SettingsConfig.IsValid(key, value) then
+		return
+	end
+	local now = os.clock()
+	local budget = settingsBudget[player] or { tokens = SETTINGS_BURST, at = now }
+	budget.tokens = math.min(SETTINGS_BURST, budget.tokens + (now - budget.at) * SETTINGS_PER_SECOND)
+	budget.at = now
+	settingsBudget[player] = budget
+	if budget.tokens &lt; 1 then
+		return
+	end
+	budget.tokens -= 1
+	modify(player, function(data)
+		data.Settings[key] = value
+	end)
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	settingsBudget[player] = nil
+end)
 
 Players.PlayerAdded:Connect(load)
 for _, player in ipairs(Players:GetPlayers()) do
@@ -4319,17 +4563,17 @@ end)
 			<string name="Name">StarterPlayer</string>
 			<token name="GameSettingsAvatar">1</token>
 		</Properties>
-		<Item class="StarterPlayerScripts" referent="RBX0000001C">
+		<Item class="StarterPlayerScripts" referent="RBX0000001E">
 			<Properties>
 				<string name="Name">StarterPlayerScripts</string>
 			</Properties>
-			<Item class="LocalScript" referent="RBX0000001D">
+			<Item class="LocalScript" referent="RBX0000001F">
 				<Properties>
 					<string name="Name">AOT_ODMClient</string>
 					<ProtectedString name="Source">-- AOT ODM movement client.
 -- LocalScript: StarterPlayer/StarterPlayerScripts/AOT_ODMClient
 -- Requires: ReplicatedStorage/AOT_Shared/AOT_ODMConfig, AOT_ODMPhysics,
---           AOT_InputConfig, AOT_InputMode
+--           AOT_InputConfig, AOT_InputMode, AOT_Settings
 --           ServerScriptService/AOT_ODMMovementServer (creates the remotes)
 --
 -- Controls (hold a hook to stay attached; let go to detach). Keys come from
@@ -4352,6 +4596,7 @@ local Config = require(shared:WaitForChild("AOT_ODMConfig"))
 local Physics = require(shared:WaitForChild("AOT_ODMPhysics"))
 local InputConfig = require(shared:WaitForChild("AOT_InputConfig"))
 local InputMode = require(shared:WaitForChild("AOT_InputMode"))
+local Settings = require(shared:WaitForChild("AOT_Settings"))
 
 local remotes = ReplicatedStorage:WaitForChild(Config.RemotesFolderName)
 local fireHookRemote = remotes:WaitForChild(Config.FireHookRemote)
@@ -4497,7 +4742,7 @@ local function findHookTarget(): Vector3?
 	local ray = camera:ViewportPointToRay(screenPoint.X, screenPoint.Y)
 	local reach = Config.MaxHookRange + (camera.CFrame.Position - root.Position).Magnitude
 	local target = validateAim(root :: BasePart, ray.Origin, ray.Direction, reach, params)
-	if target or not (InputConfig.AimAssistEnabled and InputMode.IsGamepad()) then
+	if target or not (InputConfig.AimAssistEnabled and Settings.Get("AimAssist") and InputMode.IsGamepad()) then
 		return target
 	end
 
@@ -4522,6 +4767,9 @@ end
 
 local function handleHook(side: string, inputState: Enum.UserInputState)
 	if inputState == Enum.UserInputState.Begin then
+		if Settings.IsMenuOpen() then
+			return Enum.ContextActionResult.Pass
+		end
 		held[side] = true
 		local target = findHookTarget()
 		if target then
@@ -4548,7 +4796,7 @@ end, true, table.unpack(Bindings.RightHook))
 
 ContextActionService:BindAction("ODM_Boost", function(_, inputState, input)
 	local key = input.KeyCode ~= Enum.KeyCode.Unknown and input.KeyCode or input.UserInputType
-	boostInputs[key] = inputState == Enum.UserInputState.Begin or nil
+	boostInputs[key] = (inputState == Enum.UserInputState.Begin and not Settings.IsMenuOpen()) or nil
 	boostHeld = next(boostInputs) ~= nil
 	-- Pass so Space / A still jump when standing on the ground.
 	return Enum.ContextActionResult.Pass
@@ -4586,6 +4834,21 @@ local function onCharacterAdded(newCharacter: Model)
 end
 
 player.CharacterAdded:Connect(onCharacterAdded)
+
+-- Opening the menu lets go of everything.
+player:GetAttributeChangedSignal("AOT_MenuOpen"):Connect(function()
+	if not Settings.IsMenuOpen() then
+		return
+	end
+	for _, side in ipairs(Config.Sides) do
+		if held[side] then
+			held[side] = false
+			releaseHookRemote:FireServer(side)
+		end
+	end
+	table.clear(boostInputs)
+	boostHeld = false
+end)
 if player.Character then
 	task.spawn(onCharacterAdded, player.Character)
 end
@@ -4682,7 +4945,7 @@ RunService.Heartbeat:Connect(function(dt)
 
 	-- Widen the field of view with speed while flying.
 	local speed = root.AssemblyLinearVelocity.Magnitude
-	local speedFraction = airborne and math.clamp(speed / Config.MaxSpeed, 0, 1) or 0
+	local speedFraction = (airborne and Settings.Get("SpeedEffects")) and math.clamp(speed / Config.MaxSpeed, 0, 1) or 0
 	local targetFov = Config.BaseFieldOfView + (Config.MaxFieldOfView - Config.BaseFieldOfView) * speedFraction
 	local blend = math.clamp(Config.FieldOfViewLerpPerSecond * dt, 0, 1)
 	camera.FieldOfView += (targetFov - camera.FieldOfView) * blend
@@ -4690,7 +4953,7 @@ end)
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX0000001E">
+			<Item class="LocalScript" referent="RBX00000020">
 				<Properties>
 					<string name="Name">AOT_CombatClient</string>
 					<ProtectedString name="Source">-- AOT blade combat client.
@@ -4715,6 +4978,7 @@ local shared = ReplicatedStorage:WaitForChild("AOT_Shared")
 local Config = require(shared:WaitForChild("AOT_CombatConfig"))
 local CombatMath = require(shared:WaitForChild("AOT_CombatMath"))
 local InputConfig = require(shared:WaitForChild("AOT_InputConfig"))
+local Settings = require(shared:WaitForChild("AOT_Settings"))
 local Feedback = Config.Feedback
 
 local remotes = ReplicatedStorage:WaitForChild(Config.RemotesFolderName)
@@ -4867,7 +5131,7 @@ local function getAliveRoot(): BasePart?
 end
 
 ContextActionService:BindAction("Combat_Slash", function(_, inputState)
-	if inputState ~= Enum.UserInputState.Begin then
+	if inputState ~= Enum.UserInputState.Begin or Settings.IsMenuOpen() then
 		return Enum.ContextActionResult.Pass
 	end
 	local root = getAliveRoot()
@@ -4882,7 +5146,7 @@ ContextActionService:BindAction("Combat_Slash", function(_, inputState)
 end, true, table.unpack(InputConfig.Bindings.Slash))
 
 ContextActionService:BindAction("Combat_Reload", function(_, inputState)
-	if inputState == Enum.UserInputState.Begin and getAliveRoot() then
+	if inputState == Enum.UserInputState.Begin and getAliveRoot() and not Settings.IsMenuOpen() then
 		reloadRemote:FireServer()
 	end
 	return Enum.ContextActionResult.Sink
@@ -4922,7 +5186,7 @@ end)
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX0000001F">
+			<Item class="LocalScript" referent="RBX00000021">
 				<Properties>
 					<string name="Name">AOT_MissionClient</string>
 					<ProtectedString name="Source">-- AOT mission HUD.
@@ -5112,7 +5376,7 @@ end)
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX00000020">
+			<Item class="LocalScript" referent="RBX00000022">
 				<Properties>
 					<string name="Name">AOT_ProgressionClient</string>
 					<ProtectedString name="Source">-- AOT progression HUD.
@@ -5309,7 +5573,7 @@ refresh()
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX00000021">
+			<Item class="LocalScript" referent="RBX00000023">
 				<Properties>
 					<string name="Name">AOT_VFXClient</string>
 					<ProtectedString name="Source">-- AOT visual effects.
@@ -5336,6 +5600,7 @@ local shared = ReplicatedStorage:WaitForChild("AOT_Shared")
 local Config = require(shared:WaitForChild("AOT_VFXConfig"))
 local ODMConfig = require(shared:WaitForChild("AOT_ODMConfig"))
 local CombatConfig = require(shared:WaitForChild("AOT_CombatConfig"))
+local Settings = require(shared:WaitForChild("AOT_Settings")) -- CameraShake %, SpeedEffects
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
@@ -5398,8 +5663,9 @@ local SPARK_PROPERTIES = {
 local trauma = 0
 
 local function addTrauma(amount: number)
-	if Config.CameraShake then
-		trauma = math.min(1, trauma + amount)
+	local scale = Settings.Get("CameraShake") / 100
+	if Config.CameraShake and scale &gt; 0 then
+		trauma = math.min(1, trauma + amount * scale)
 	end
 end
 
@@ -5501,7 +5767,7 @@ end
 
 local function updateSpeedLines(dt: number, intensity: number)
 	for _, item in ipairs(speedLines) do
-		if intensity &lt;= 0 or not Config.SpeedLines then
+		if intensity &lt;= 0 or not Config.SpeedLines or not Settings.Get("SpeedEffects") then
 			item.frame.BackgroundTransparency = 1
 		else
 			item.t = (item.t + dt * (1.2 + intensity * 3)) % 1
@@ -5819,13 +6085,14 @@ end)
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX00000022">
+			<Item class="LocalScript" referent="RBX00000024">
 				<Properties>
 					<string name="Name">AOT_SoundClient</string>
 					<ProtectedString name="Source">-- AOT sound.
 -- LocalScript: StarterPlayer/StarterPlayerScripts/AOT_SoundClient
 -- Requires: ReplicatedStorage/AOT_Shared/AOT_SoundConfig, AOT_ODMConfig,
---           AOT_CombatConfig, AOT_MissionConfig, AOT_Progression, AOT_InputConfig
+--           AOT_CombatConfig, AOT_MissionConfig, AOT_Progression, AOT_InputConfig,
+--           AOT_Settings (player volume settings scale the mixer)
 --
 -- Cosmetic and local to each client. Listens to state other systems already
 -- replicate (the same signals AOT_VFXClient uses) and plays the matching
@@ -5847,6 +6114,7 @@ local CombatConfig = require(shared:WaitForChild("AOT_CombatConfig"))
 local MissionConfig = require(shared:WaitForChild("AOT_MissionConfig"))
 local Progression = require(shared:WaitForChild("AOT_Progression"))
 local InputConfig = require(shared:WaitForChild("AOT_InputConfig"))
+local Settings = require(shared:WaitForChild("AOT_Settings"))
 local Sounds = Config.Sounds
 
 local player = Players.LocalPlayer
@@ -5870,6 +6138,15 @@ end
 local sfxGroup = soundGroup("AOT_SFX", Config.SFXVolume)
 local musicGroup = soundGroup("AOT_Music", Config.MusicVolume)
 local uiGroup = soundGroup("AOT_UI", Config.UIVolume)
+
+-- Player volume settings (0-100%) scale the mixer levels above.
+local function applyVolumes()
+	sfxGroup.Volume = Config.SFXVolume * Settings.Get("EffectsVolume") / 100
+	musicGroup.Volume = Config.MusicVolume * Settings.Get("MusicVolume") / 100
+	uiGroup.Volume = Config.UIVolume * Settings.Get("UIVolume") / 100
+end
+applyVolumes()
+Settings.Changed:Connect(applyVolumes)
 
 -- Sound helpers ----------------------------------------------------------------
 
@@ -6188,7 +6465,7 @@ end)
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX00000023">
+			<Item class="LocalScript" referent="RBX00000025">
 				<Properties>
 					<string name="Name">AOT_GamepadClient</string>
 					<ProtectedString name="Source">-- AOT controller extras: rumble and on-screen button hints.
@@ -6207,7 +6484,8 @@ end)
 --   * own ODM_Boosting attribute        -&gt; light buzz while boosting
 --   * own AOT_Grabbed attribute         -&gt; heavy pulsing while grabbed
 --   * walking Titans nearby             -&gt; ground tremor
--- D-pad down turns rumble on and off.
+-- D-pad down turns rumble on and off. Rumble, button hints and aim assist are
+-- player settings (AOT_Settings), saved with the player's data.
 
 local CollectionService = game:GetService("CollectionService")
 local ContextActionService = game:GetService("ContextActionService")
@@ -6222,11 +6500,14 @@ local InputConfig = require(shared:WaitForChild("AOT_InputConfig"))
 local InputMode = require(shared:WaitForChild("AOT_InputMode"))
 local ODMConfig = require(shared:WaitForChild("AOT_ODMConfig"))
 local CombatConfig = require(shared:WaitForChild("AOT_CombatConfig"))
+local Settings = require(shared:WaitForChild("AOT_Settings"))
 
 local player = Players.LocalPlayer
 local Rumble = InputConfig.Rumble
 
-local rumbleOn = InputConfig.RumbleEnabledByDefault
+local function rumbleOn(): boolean
+	return InputConfig.RumbleEnabledByDefault and Settings.Get("Rumble") == true
+end
 local windowFocused = true
 
 -- Rumble ------------------------------------------------------------------------
@@ -6235,7 +6516,7 @@ type Pulse = { motor: Enum.VibrationMotor, strength: number, endsAt: number }
 local pulses: { Pulse } = {}
 
 local function pulse(spec)
-	if not spec or not rumbleOn or not InputMode.IsGamepad() then
+	if not spec or not rumbleOn() or not InputMode.IsGamepad() then
 		return
 	end
 	table.insert(pulses, {
@@ -6345,7 +6626,7 @@ RunService.Heartbeat:Connect(function()
 		levels[large] = math.max(levels[large], titanTremor(root))
 	end
 
-	if not (rumbleOn and windowFocused and InputMode.IsGamepad()) then
+	if not (rumbleOn() and windowFocused and InputMode.IsGamepad() and not Settings.IsMenuOpen()) then
 		table.clear(pulses)
 		levels[Enum.VibrationMotor.Large] = 0
 		levels[Enum.VibrationMotor.Small] = 0
@@ -6425,6 +6706,7 @@ local FALLBACK_NAMES = {
 	[Enum.KeyCode.ButtonL2] = "LT",
 	[Enum.KeyCode.ButtonR2] = "RT",
 	[Enum.KeyCode.ButtonDPadDown] = "D-pad Down",
+	[Enum.KeyCode.ButtonDPadUp] = "D-pad Up",
 }
 
 -- The first gamepad key bound to an action.
@@ -6533,30 +6815,788 @@ hintRow(keysFor("LeftHook", "RightHook"), "Hooks (hold)", 1)
 hintRow(keysFor("Boost"), "Gas", 2)
 hintRow(keysFor("Slash"), "Cut", 3)
 hintRow(keysFor("Reload"), "Reload", 4)
+hintRow(keysFor("Menu"), "Menu", 6)
 local rumbleLabel = hintRow(keysFor("ToggleRumble"), "", 5)
 
 local function refreshHints()
-	hud.Enabled = InputConfig.ShowControllerHints and InputMode.IsGamepad()
+	hud.Enabled = InputConfig.ShowControllerHints
+		and Settings.Get("ControllerHints") == true
+		and InputMode.IsGamepad()
+		and not Settings.IsMenuOpen()
 	if rumbleLabel then
-		rumbleLabel.Text = rumbleOn and "Rumble: on" or "Rumble: off"
+		rumbleLabel.Text = rumbleOn() and "Rumble: on" or "Rumble: off"
 	end
 end
 
 InputMode.Changed:Connect(refreshHints)
+Settings.Changed:Connect(refreshHints)
+player:GetAttributeChangedSignal("AOT_MenuOpen"):Connect(refreshHints)
 refreshHints()
 
 -- Rumble toggle ------------------------------------------------------------------------
 
 ContextActionService:BindAction("AOT_ToggleRumble", function(_, inputState)
-	if inputState == Enum.UserInputState.Begin then
-		rumbleOn = not rumbleOn
-		refreshHints()
-		if rumbleOn then
+	if inputState == Enum.UserInputState.Begin and not Settings.IsMenuOpen() then
+		Settings.Set("Rumble", not Settings.Get("Rumble"))
+		if rumbleOn() then
 			pulse({ motor = "Small", strength = 0.4, duration = 0.12 }) -- confirm it works
 		end
 	end
 	return Enum.ContextActionResult.Sink
 end, false, table.unpack(InputConfig.Bindings.ToggleRumble))
+</ProtectedString>
+				</Properties>
+			</Item>
+			<Item class="LocalScript" referent="RBX00000026">
+				<Properties>
+					<string name="Name">AOT_MenuClient</string>
+					<ProtectedString name="Source">-- AOT main menu, settings and controls screens.
+-- LocalScript: StarterPlayer/StarterPlayerScripts/AOT_MenuClient
+-- Requires: ReplicatedStorage/AOT_Shared/AOT_Settings, AOT_SettingsConfig,
+--           AOT_InputConfig, AOT_InputMode
+--
+-- * Title screen on join: a slow camera flight over the district behind a
+--   blurred backdrop, with PLAY, SETTINGS and CONTROLS.
+-- * Reopen at any time with M, D-pad up or the MENU button (PLAY becomes
+--   RESUME). The game keeps running behind it: it's multiplayer.
+-- * While open, the player's movement, hooks and blades are disabled and the
+--   Player attribute AOT_MenuOpen is true (read by the ODM, combat and
+--   gamepad clients).
+-- * Settings step through fixed choices with &lt; and &gt; (works with mouse,
+--   touch and controller) and save automatically (AOT_Settings).
+-- * Applies the HUD size setting to every AOT HUD.
+-- Controller: the stick or D-pad moves between buttons, A selects, B goes back.
+
+local ContextActionService = game:GetService("ContextActionService")
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local shared = ReplicatedStorage:WaitForChild("AOT_Shared")
+local Settings = require(shared:WaitForChild("AOT_Settings"))
+local SettingsConfig = require(shared:WaitForChild("AOT_SettingsConfig"))
+local InputConfig = require(shared:WaitForChild("AOT_InputConfig"))
+local InputMode = require(shared:WaitForChild("AOT_InputMode"))
+
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+local playerGui = player:WaitForChild("PlayerGui")
+
+local GAME_TITLE = "ATTACK ON TITAN"
+local SUBTITLE = "DISTRICT 01"
+
+-- Title-screen camera: circles the district (centred on the origin).
+local ORBIT_CENTER = Vector3.new(0, 20, 0)
+local ORBIT_RADIUS = 380
+local ORBIT_HEIGHT = 170
+local ORBIT_SPEED = 0.04 -- radians per second
+
+local COLORS = {
+	backdrop = Color3.fromRGB(10, 11, 14),
+	panel = Color3.fromRGB(28, 30, 36),
+	panelHover = Color3.fromRGB(44, 47, 56),
+	text = Color3.fromRGB(238, 236, 230),
+	dim = Color3.fromRGB(150, 150, 150),
+	accent = Color3.fromRGB(205, 172, 108),
+	stroke = Color3.fromRGB(70, 72, 80),
+}
+
+-- Base layout size; the whole menu scales to fit the screen.
+local MENU_WIDTH = 760
+local MENU_HEIGHT = 660
+
+-- State -------------------------------------------------------------------------
+
+local isOpen = false
+local firstTime = true -- the join title screen: PLAY, camera flight, no closing with B
+local currentPage = "Title"
+local ignoreDeselectUntil = 0
+
+local controls = nil
+task.spawn(function()
+	local ok, result = pcall(function()
+		local playerModule = require(player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule") :: ModuleScript)
+		return playerModule:GetControls()
+	end)
+	if ok then
+		controls = result
+		if isOpen then
+			controls:Disable()
+		end
+	else
+		warn("[AOT Menu] Could not reach PlayerModule controls: " .. tostring(result))
+	end
+end)
+
+-- GUI helpers -----------------------------------------------------------------------
+
+local function make(className: string, props: { [string]: any }, parent: Instance?): any
+	local instance = Instance.new(className)
+	for key, value in pairs(props) do
+		(instance :: any)[key] = value
+	end
+	if parent then
+		instance.Parent = parent
+	end
+	return instance
+end
+
+local function corner(parent: Instance, radius: number)
+	make("UICorner", { CornerRadius = UDim.new(0, radius) }, parent)
+end
+
+local function label(parent: Instance, text: string, size: number, color: Color3, font: Enum.Font?, props: { [string]: any }?): TextLabel
+	local l = make("TextLabel", {
+		BackgroundTransparency = 1,
+		Text = text,
+		TextSize = size,
+		TextColor3 = color,
+		Font = font or Enum.Font.GothamMedium,
+		Size = UDim2.new(1, 0, 0, size + 8),
+	}, parent)
+	for key, value in pairs(props or {}) do
+		(l :: any)[key] = value
+	end
+	return l
+end
+
+-- A button that highlights for mouse hover and controller selection alike.
+local function button(parent: Instance, text: string, size: UDim2, order: number?): TextButton
+	local b = make("TextButton", {
+		Size = size,
+		BackgroundColor3 = COLORS.panel,
+		AutoButtonColor = false,
+		Text = text,
+		TextColor3 = COLORS.text,
+		Font = Enum.Font.GothamBold,
+		TextSize = 24,
+		LayoutOrder = order or 0,
+	}, parent)
+	corner(b, 8)
+	local stroke = make("UIStroke", {
+		Color = COLORS.stroke,
+		Thickness = 2,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	}, b)
+	local hovered, selected = false, false
+	local function refresh()
+		local active = hovered or selected
+		b.BackgroundColor3 = active and COLORS.panelHover or COLORS.panel
+		stroke.Color = active and COLORS.accent or COLORS.stroke
+	end
+	b.MouseEnter:Connect(function()
+		hovered = true
+		refresh()
+	end)
+	b.MouseLeave:Connect(function()
+		hovered = false
+		refresh()
+	end)
+	b.SelectionGained:Connect(function()
+		selected = true
+		refresh()
+	end)
+	b.SelectionLost:Connect(function()
+		selected = false
+		refresh()
+	end)
+	-- The stroke is the highlight; hide Roblox's default selection box.
+	b.SelectionImageObject = make("Frame", { BackgroundTransparency = 1 })
+	return b
+end
+
+-- Root ----------------------------------------------------------------------------
+
+local gui = make("ScreenGui", {
+	Name = "AOT_Menu",
+	ResetOnSpawn = false,
+	IgnoreGuiInset = true,
+	DisplayOrder = 50,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+}, playerGui)
+
+local backdrop = make("Frame", {
+	Name = "Backdrop",
+	Size = UDim2.fromScale(1, 1),
+	BackgroundColor3 = COLORS.backdrop,
+	BackgroundTransparency = 0.35,
+	BorderSizePixel = 0,
+}, gui)
+
+-- A visible Modal button frees the mouse cursor (shift-lock, first person).
+make("TextButton", {
+	Name = "FreeMouse",
+	Size = UDim2.fromOffset(0, 0),
+	BackgroundTransparency = 1,
+	Text = "",
+	Modal = true,
+	Selectable = false,
+}, gui)
+
+local root = make("Frame", {
+	Name = "Menu",
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromOffset(MENU_WIDTH, MENU_HEIGHT),
+	BackgroundTransparency = 1,
+}, gui)
+local rootScale = make("UIScale", {}, root)
+
+local function fitToScreen()
+	local viewport = camera.ViewportSize
+	rootScale.Scale = math.clamp(math.min(viewport.X * 0.95 / MENU_WIDTH, viewport.Y * 0.92 / MENU_HEIGHT), 0.45, 1.6)
+end
+camera:GetPropertyChangedSignal("ViewportSize"):Connect(fitToScreen)
+fitToScreen()
+
+local blur = make("BlurEffect", { Name = "AOT_MenuBlur", Size = 0 }, camera)
+
+local pages: { [string]: Frame } = {}
+local defaultButtons: { [string]: GuiObject } = {}
+
+local function page(name: string): Frame
+	local frame = make("Frame", {
+		Name = name,
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Visible = false,
+	}, root)
+	pages[name] = frame
+	return frame
+end
+
+local function pageHeader(parent: Instance, text: string)
+	label(parent, text, 40, COLORS.text, Enum.Font.GothamBlack, {
+		Position = UDim2.fromOffset(0, 0),
+		Size = UDim2.new(1, 0, 0, 56),
+	})
+	make("Frame", {
+		Position = UDim2.new(0.5, -60, 0, 58),
+		Size = UDim2.fromOffset(120, 3),
+		BackgroundColor3 = COLORS.accent,
+		BorderSizePixel = 0,
+	}, parent)
+end
+
+-- Title page -------------------------------------------------------------------------
+
+local titlePage = page("Title")
+
+label(titlePage, GAME_TITLE, 68, COLORS.text, Enum.Font.GothamBlack, {
+	Position = UDim2.fromOffset(0, 70),
+	Size = UDim2.new(1, 0, 0, 80),
+	TextStrokeTransparency = 0.6,
+})
+label(titlePage, SUBTITLE, 24, COLORS.accent, Enum.Font.GothamBold, {
+	Position = UDim2.fromOffset(0, 150),
+})
+label(titlePage, "Fan game", 16, COLORS.dim, Enum.Font.Gotham, {
+	Position = UDim2.fromOffset(0, 180),
+})
+
+local titleButtons = make("Frame", {
+	Position = UDim2.fromOffset(0, 250),
+	Size = UDim2.new(1, 0, 0, 260),
+	BackgroundTransparency = 1,
+}, titlePage)
+make("UIListLayout", {
+	HorizontalAlignment = Enum.HorizontalAlignment.Center,
+	Padding = UDim.new(0, 14),
+	SortOrder = Enum.SortOrder.LayoutOrder,
+}, titleButtons)
+
+local BIG = UDim2.fromOffset(340, 60)
+local playButton = button(titleButtons, "PLAY", BIG, 1)
+playButton.TextSize = 28
+local settingsButton = button(titleButtons, "SETTINGS", BIG, 2)
+local controlsButton = button(titleButtons, "CONTROLS", BIG, 3)
+defaultButtons.Title = playButton
+
+local titleHint = label(titlePage, "", 16, COLORS.dim, Enum.Font.Gotham, {
+	Position = UDim2.new(0, 0, 1, -30),
+})
+
+-- Settings page ------------------------------------------------------------------------
+
+local settingsPage = page("Settings")
+pageHeader(settingsPage, "SETTINGS")
+
+local list = make("ScrollingFrame", {
+	Position = UDim2.fromOffset(20, 80),
+	Size = UDim2.new(1, -40, 1, -170),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	ScrollBarThickness = 6,
+	ScrollBarImageColor3 = COLORS.accent,
+	CanvasSize = UDim2.fromOffset(0, 0),
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	ScrollingDirection = Enum.ScrollingDirection.Y,
+	Selectable = false,
+}, settingsPage)
+make("UIListLayout", {
+	Padding = UDim.new(0, 8),
+	SortOrder = Enum.SortOrder.LayoutOrder,
+	HorizontalAlignment = Enum.HorizontalAlignment.Center,
+}, list)
+make("UIPadding", { PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }, list)
+
+local rowRefreshers: { [string]: () -&gt; () } = {}
+local firstSettingButton: GuiObject? = nil
+local order = 0
+
+local function nextOrder(): number
+	order += 1
+	return order
+end
+
+local function stepSetting(setting, direction: number)
+	local options = setting.Options
+	local index = table.find(options, Settings.Get(setting.Key)) or 1
+	if setting.Format == "onoff" then
+		index = index % #options + 1 -- either arrow flips it
+	else
+		index = math.clamp(index + direction, 1, #options)
+	end
+	Settings.Set(setting.Key, options[index])
+end
+
+for _, section in ipairs(SettingsConfig.Sections) do
+	label(list, string.upper(section), 18, COLORS.accent, Enum.Font.GothamBold, {
+		Size = UDim2.new(1, 0, 0, 30),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		LayoutOrder = nextOrder(),
+	})
+	for _, setting in ipairs(SettingsConfig.List) do
+		if setting.Section ~= section then
+			continue
+		end
+		local row = make("Frame", {
+			Name = setting.Key,
+			Size = UDim2.new(1, 0, 0, 56),
+			BackgroundColor3 = COLORS.panel,
+			BackgroundTransparency = 0.25,
+			LayoutOrder = nextOrder(),
+		}, list)
+		corner(row, 8)
+		label(row, setting.Label, 22, COLORS.text, Enum.Font.GothamMedium, {
+			Position = UDim2.fromOffset(18, 0),
+			Size = UDim2.new(1, -300, 1, 0),
+			TextXAlignment = Enum.TextXAlignment.Left,
+		})
+		local less = button(row, "&lt;", UDim2.fromOffset(52, 44))
+		less.AnchorPoint = Vector2.new(1, 0.5)
+		less.Position = UDim2.new(1, -206, 0.5, 0)
+		local value = label(row, "", 22, COLORS.text, Enum.Font.GothamBold, {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -66, 0.5, 0),
+			Size = UDim2.fromOffset(136, 44),
+		})
+		local more = button(row, "&gt;", UDim2.fromOffset(52, 44))
+		more.AnchorPoint = Vector2.new(1, 0.5)
+		more.Position = UDim2.new(1, -8, 0.5, 0)
+		-- Left/right on the stick moves between &lt; and &gt;; up/down between rows.
+		less.NextSelectionRight = more
+		more.NextSelectionLeft = less
+
+		less.Activated:Connect(function()
+			stepSetting(setting, -1)
+		end)
+		more.Activated:Connect(function()
+			stepSetting(setting, 1)
+		end)
+		rowRefreshers[setting.Key] = function()
+			local current = Settings.Get(setting.Key)
+			value.Text = SettingsConfig.FormatValue(setting, current)
+			if setting.Format ~= "onoff" then
+				local index = table.find(setting.Options, current) or 1
+				less.TextTransparency = index == 1 and 0.7 or 0
+				more.TextTransparency = index == #setting.Options and 0.7 or 0
+			end
+		end
+		rowRefreshers[setting.Key]()
+		firstSettingButton = firstSettingButton or more
+	end
+end
+
+local settingsFooter = make("Frame", {
+	Position = UDim2.new(0, 0, 1, -76),
+	Size = UDim2.new(1, 0, 0, 60),
+	BackgroundTransparency = 1,
+}, settingsPage)
+make("UIListLayout", {
+	FillDirection = Enum.FillDirection.Horizontal,
+	HorizontalAlignment = Enum.HorizontalAlignment.Center,
+	Padding = UDim.new(0, 16),
+	SortOrder = Enum.SortOrder.LayoutOrder,
+}, settingsFooter)
+local resetButton = button(settingsFooter, "RESET ALL", UDim2.fromOffset(220, 54), 1)
+resetButton.TextSize = 20
+local settingsBack = button(settingsFooter, "BACK", UDim2.fromOffset(220, 54), 2)
+defaultButtons.Settings = firstSettingButton or settingsBack
+
+Settings.Changed:Connect(function(key)
+	local refresh = rowRefreshers[key]
+	if refresh then
+		refresh()
+	end
+end)
+
+resetButton.Activated:Connect(function()
+	local tenFoot = GuiService:IsTenFootInterface()
+	for _, setting in ipairs(SettingsConfig.List) do
+		local default = setting.Default
+		if tenFoot and setting.ConsoleDefault ~= nil then
+			default = setting.ConsoleDefault
+		end
+		Settings.Set(setting.Key, default)
+	end
+end)
+
+-- Controls page ---------------------------------------------------------------------------
+
+local controlsPage = page("Controls")
+pageHeader(controlsPage, "CONTROLS")
+
+local PAD_NAMES = {
+	ButtonA = "A",
+	ButtonB = "B",
+	ButtonX = "X",
+	ButtonY = "Y",
+	ButtonL1 = "LB",
+	ButtonR1 = "RB",
+	ButtonL2 = "LT",
+	ButtonR2 = "RT",
+	ButtonDPadUp = "D-pad up",
+	ButtonDPadDown = "D-pad down",
+	ButtonDPadLeft = "D-pad left",
+	ButtonDPadRight = "D-pad right",
+}
+local OTHER_NAMES = {
+	MouseButton1 = "Left click",
+	MouseButton2 = "Right click",
+	Space = "Space",
+}
+
+local ACTION_LABELS = {
+	{ "LeftHook", "Left hook (hold)" },
+	{ "RightHook", "Right hook (hold)" },
+	{ "Boost", "Gas boost (hold)" },
+	{ "Slash", "Slash" },
+	{ "Reload", "Reload blades" },
+	{ "ToggleRumble", "Rumble on / off" },
+	{ "Menu", "Menu" },
+}
+
+local function keyNames(action: string): (string, string)
+	local keyboard, pad = {}, {}
+	for _, key in ipairs(InputConfig.Bindings[action] or {}) do
+		local name = key.Name
+		if PAD_NAMES[name] then
+			table.insert(pad, PAD_NAMES[name])
+		else
+			table.insert(keyboard, OTHER_NAMES[name] or name)
+		end
+	end
+	local function join(names)
+		return #names &gt; 0 and table.concat(names, " / ") or "-"
+	end
+	return join(keyboard), join(pad)
+end
+
+local controlsTable = make("Frame", {
+	Position = UDim2.fromOffset(20, 84),
+	Size = UDim2.new(1, -40, 1, -200),
+	BackgroundTransparency = 1,
+}, controlsPage)
+make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, controlsTable)
+
+local function controlsRow(action: string, keyboard: string, pad: string, header: boolean?)
+	local row = make("Frame", {
+		Size = UDim2.new(1, 0, 0, 34),
+		BackgroundColor3 = COLORS.panel,
+		BackgroundTransparency = header and 1 or 0.35,
+		LayoutOrder = nextOrder(),
+	}, controlsTable)
+	corner(row, 6)
+	local color = header and COLORS.accent or COLORS.text
+	local font = header and Enum.Font.GothamBold or Enum.Font.GothamMedium
+	local columns = { { action, 0, 0.42 }, { keyboard, 0.42, 0.29 }, { pad, 0.71, 0.29 } }
+	for _, column in ipairs(columns) do
+		label(row, column[1], 18, color, font, {
+			Position = UDim2.new(column[2], 14, 0, 0),
+			Size = UDim2.new(column[3], -14, 1, 0),
+			TextXAlignment = Enum.TextXAlignment.Left,
+		})
+	end
+end
+
+controlsRow("ACTION", "KEYBOARD / MOUSE", "CONTROLLER", true)
+controlsRow("Move", "W A S D", "Left stick")
+controlsRow("Camera and aim", "Mouse (right-drag)", "Right stick")
+controlsRow("Jump", "Space", "A")
+for _, entry in ipairs(ACTION_LABELS) do
+	local keyboard, pad = keyNames(entry[1])
+	controlsRow(entry[2], keyboard, pad)
+end
+
+label(controlsPage, "Hooks aim at the crosshair. Cut the nape to kill a titan. Refill gas and blades at SUPPLY wagons.", 16, COLORS.dim, Enum.Font.Gotham, {
+	Position = UDim2.new(0, 30, 1, -112),
+	Size = UDim2.new(1, -60, 0, 36),
+	TextWrapped = true,
+})
+
+local controlsBack = button(controlsPage, "BACK", UDim2.fromOffset(220, 54))
+controlsBack.AnchorPoint = Vector2.new(0.5, 0)
+controlsBack.Position = UDim2.new(0.5, 0, 1, -66)
+defaultButtons.Controls = controlsBack
+
+-- In-game MENU button (mouse and touch) ---------------------------------------------------
+
+local hudGui = make("ScreenGui", {
+	Name = "AOT_MenuButton",
+	ResetOnSpawn = false,
+	IgnoreGuiInset = true,
+}, playerGui)
+local menuButton = button(hudGui, "MENU", UDim2.fromOffset(84, 36))
+menuButton.Name = "MenuButton"
+menuButton.TextSize = 16
+menuButton.AnchorPoint = Vector2.new(0, 0.5)
+menuButton.Position = UDim2.new(0, 12, 0.42, 0)
+menuButton.Selectable = false
+
+-- Title camera flight -------------------------------------------------------------------------
+
+local orbitAngle = 0
+local orbiting = false
+
+local function startOrbit()
+	if orbiting then
+		return
+	end
+	orbiting = true
+	RunService:BindToRenderStep("AOT_MenuCamera", Enum.RenderPriority.Camera.Value + 2, function(dt)
+		orbitAngle += dt * ORBIT_SPEED
+		local position = ORBIT_CENTER + Vector3.new(math.cos(orbitAngle) * ORBIT_RADIUS, ORBIT_HEIGHT, math.sin(orbitAngle) * ORBIT_RADIUS)
+		camera.CameraType = Enum.CameraType.Scriptable
+		camera.CFrame = CFrame.lookAt(position, ORBIT_CENTER)
+	end)
+end
+
+local function stopOrbit()
+	if not orbiting then
+		return
+	end
+	orbiting = false
+	RunService:UnbindFromRenderStep("AOT_MenuCamera")
+	camera.CameraType = Enum.CameraType.Custom
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		camera.CameraSubject = humanoid
+	end
+end
+
+-- Open / close and navigation ----------------------------------------------------------------
+
+local function selectDefault()
+	if isOpen and InputMode.IsGamepad() then
+		GuiService.SelectedObject = defaultButtons[currentPage]
+	end
+end
+
+local function updateHints()
+	if InputMode.IsGamepad() then
+		titleHint.Text = firstTime and "A  select" or "A  select      B  back to game"
+	else
+		titleHint.Text = firstTime and "" or "Press M to return to the game"
+	end
+	menuButton.Visible = not isOpen and not InputMode.IsGamepad()
+end
+
+local function showPage(name: string)
+	ignoreDeselectUntil = os.clock() + 0.3
+	currentPage = name
+	for pageName, frame in pairs(pages) do
+		frame.Visible = pageName == name
+	end
+	selectDefault()
+end
+
+local function closeMenu()
+	if not isOpen then
+		return
+	end
+	isOpen = false
+	ignoreDeselectUntil = os.clock() + 0.3
+	if firstTime then
+		firstTime = false
+		stopOrbit()
+	end
+	GuiService.SelectedObject = nil
+	gui.Enabled = false
+	TweenService:Create(blur, TweenInfo.new(0.25), { Size = 0 }):Play()
+	player:SetAttribute(SettingsConfig.MenuOpenAttribute, false)
+	if controls then
+		controls:Enable()
+	end
+	updateHints()
+end
+
+local function openMenu()
+	if isOpen then
+		return
+	end
+	isOpen = true
+	gui.Enabled = true
+	player:SetAttribute(SettingsConfig.MenuOpenAttribute, true)
+	if controls then
+		controls:Disable()
+	end
+	playButton.Text = firstTime and "PLAY" or "RESUME"
+	backdrop.BackgroundTransparency = firstTime and 0.55 or 0.4
+	TweenService:Create(blur, TweenInfo.new(0.25), { Size = firstTime and 8 or 14 }):Play()
+	if firstTime then
+		startOrbit()
+	end
+	updateHints()
+	showPage("Title")
+end
+
+local function back()
+	if not isOpen then
+		return
+	end
+	if currentPage ~= "Title" then
+		showPage("Title")
+	elseif not firstTime then
+		closeMenu()
+	end
+end
+
+playButton.Activated:Connect(closeMenu)
+settingsButton.Activated:Connect(function()
+	showPage("Settings")
+end)
+controlsButton.Activated:Connect(function()
+	showPage("Controls")
+end)
+settingsBack.Activated:Connect(back)
+controlsBack.Activated:Connect(back)
+menuButton.Activated:Connect(openMenu)
+
+ContextActionService:BindAction("AOT_Menu", function(_, inputState)
+	if inputState ~= Enum.UserInputState.Begin or UserInputService:GetFocusedTextBox() then
+		return Enum.ContextActionResult.Pass
+	end
+	if isOpen then
+		back()
+		if isOpen and currentPage == "Title" and not firstTime then
+			closeMenu()
+		end
+	else
+		openMenu()
+	end
+	return Enum.ContextActionResult.Sink
+end, false, table.unpack(InputConfig.Bindings.Menu))
+
+-- B goes back. Roblox may also use B to leave button selection, so if the
+-- selection is lost while the menu is open on a controller, put it back.
+ContextActionService:BindActionAtPriority("AOT_MenuBack", function(_, inputState)
+	if not isOpen then
+		return Enum.ContextActionResult.Pass
+	end
+	if inputState == Enum.UserInputState.Begin then
+		back()
+	end
+	return Enum.ContextActionResult.Sink
+end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.ButtonB)
+
+GuiService:GetPropertyChangedSignal("SelectedObject"):Connect(function()
+	if isOpen and GuiService.SelectedObject == nil and os.clock() &gt; ignoreDeselectUntil then
+		task.defer(selectDefault)
+	end
+end)
+
+InputMode.Changed:Connect(function()
+	updateHints()
+	if InputMode.IsGamepad() then
+		selectDefault()
+	end
+end)
+
+-- HUD size ------------------------------------------------------------------------------------
+-- Every AOT HUD element gets a UIScale. Named layout elements also have their
+-- pixel offsets from the screen edge scaled, so neighbours don't overlap.
+-- The crosshair is left alone (it is positioned in screen pixels).
+
+local HUD_GUIS = {
+	AOT_ODMHud = true,
+	AOT_CombatHud = true,
+	AOT_MissionHud = true,
+	AOT_ProgressionHud = true,
+	AOT_ControllerHints = true,
+	AOT_MenuButton = true,
+}
+local NOT_SCALED = { Crosshair = true }
+
+type Scaled = { scale: UIScale, basePosition: UDim2? }
+local scaled: { [GuiObject]: Scaled } = setmetatable({}, { __mode = "k" }) :: any
+
+local function applyScale(object: GuiObject, entry: Scaled)
+	local factor = Settings.Get("HudScale") / 100
+	entry.scale.Scale = factor
+	local base = entry.basePosition
+	if base then
+		object.Position = UDim2.new(base.X.Scale, base.X.Offset * factor, base.Y.Scale, base.Y.Offset * factor)
+	end
+end
+
+local function trackHudChild(child: Instance)
+	if not child:IsA("GuiObject") or NOT_SCALED[child.Name] or scaled[child] then
+		return
+	end
+	local uiScale = make("UIScale", { Name = "AOT_HudScale" }, child)
+	-- Unnamed elements are short-lived popups whose position is tweened by
+	-- their own script; they only get the size scale.
+	local isLayout = child.Name ~= child.ClassName
+	local entry = { scale = uiScale, basePosition = isLayout and child.Position or nil }
+	scaled[child] = entry
+	applyScale(child, entry)
+end
+
+local function trackHudGui(screen: Instance)
+	if not (screen:IsA("ScreenGui") and HUD_GUIS[screen.Name]) then
+		return
+	end
+	for _, child in ipairs(screen:GetChildren()) do
+		trackHudChild(child)
+	end
+	screen.ChildAdded:Connect(function(child)
+		-- Wait a frame so the creating script has set its name and position.
+		task.defer(trackHudChild, child)
+	end)
+end
+
+for _, screen in ipairs(playerGui:GetChildren()) do
+	trackHudGui(screen)
+end
+playerGui.ChildAdded:Connect(trackHudGui)
+
+Settings.Changed:Connect(function(key)
+	if key == "HudScale" then
+		for object, entry in pairs(scaled) do
+			applyScale(object, entry)
+		end
+	end
+end)
+
+-- Start on the title screen ---------------------------------------------------------------------
+
+gui.Enabled = false
+openMenu()
 </ProtectedString>
 				</Properties>
 			</Item>
