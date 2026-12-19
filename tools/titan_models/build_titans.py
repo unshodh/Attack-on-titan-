@@ -521,5 +521,16 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=os.path.join(repo, "assets", "titans"))
     ap.add_argument("--lua", default=os.path.join(repo, "roblox", "ReplicatedStorage", "TitanArt.lua"))
+    ap.add_argument("--lua-only", action="store_true",
+                    help="only regenerate TitanArt.lua (the Blender script makes the models)")
     a = ap.parse_args()
-    build(a.out, a.lua)
+    if a.lua_only:
+        heights = {}
+        for style, st in S.STYLES.items():
+            top = S.BODY_HEIGHT_U
+            if st["hair"]:
+                top = max(top, S.PARTS["Head"][1][1] + float(hair_mesh(style)[0][:, 1].max()))
+            heights[style] = top
+        write_lua(a.lua, {s: S.all_art(s) for s in S.STYLES}, heights)
+    else:
+        build(a.out, a.lua)

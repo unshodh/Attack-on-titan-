@@ -1,0 +1,76 @@
+{
+  "Standard": {
+    "height_m": 10.2,
+    "triangles_per_part": {
+      "Torso": 1200,
+      "Head": 1200,
+      "LeftArm": 1200,
+      "RightArm": 1200,
+      "LeftLeg": 1200,
+      "RightLeg": 1200
+    },
+    "triangles_total": 7200,
+    "max_tris_part": 1200,
+    "renders": [
+      "renders/Titan_Standard_front.png",
+      "renders/Titan_Standard_34.png",
+      "renders/Titan_Standard_face.png",
+      "renders/Titan_Standard_face34.png"
+    ],
+    "files": [
+      "Titan_Standard.glb",
+      "Titan_Standard.fbx",
+      "Titan_Standard.blend"
+    ]
+  },
+  "Grinning": {
+    "height_m": 10.6,
+    "triangles_per_part": {
+      "Torso": 1200,
+      "Head": 1200,
+      "LeftArm": 1200,
+      "RightArm": 1200,
+      "LeftLeg": 1200,
+      "RightLeg": 1200,
+      "Hair": 2268
+    },
+    "triangles_total": 9468,
+    "max_tris_part": 2268,
+    "renders": [
+      "renders/Titan_Grinning_front.png",
+      "renders/Titan_Grinning_34.png",
+      "renders/Titan_Grinning_face.png",
+      "renders/Titan_Grinning_face34.png"
+    ],
+    "files": [
+      "Titan_Grinning.glb",
+      "Titan_Grinning.fbx",
+      "Titan_Grinning.blend"
+    ]
+  },
+  "Abnormal": {
+    "height_m": 11.0,
+    "triangles_per_part": {
+      "Torso": 1200,
+      "Head": 1200,
+      "LeftArm": 1200,
+      "RightArm": 1200,
+      "LeftLeg": 1200,
+      "RightLeg": 1200,
+      "Hair": 2268
+    },
+    "triangles_total": 9468,
+    "max_tris_part": 2268,
+    "renders": [
+      "renders/Titan_Abnormal_front.png",
+      "renders/Titan_Abnormal_34.png",
+      "renders/Titan_Abnormal_face.png",
+      "renders/Titan_Abnormal_face34.png"
+    ],
+    "files": [
+      "Titan_Abnormal.glb",
+      "Titan_Abnormal.fbx",
+      "Titan_Abnormal.blend"
+    ]
+  }
+}

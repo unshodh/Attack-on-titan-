@@ -48,7 +48,7 @@ STYLES = {
         "height_m": 10.6,
         "skin": (234, 196, 166),
         "line": (96, 62, 52),
-        "hair": (24, 21, 24),
+        "hair": (36, 31, 36),
     },
     "Abnormal": {
         "display": "Titan Abnormal",
@@ -56,7 +56,7 @@ STYLES = {
         "height_m": 11.0,
         "skin": (180, 100, 70),
         "line": (62, 24, 14),
-        "hair": (58, 30, 22),
+        "hair": (96, 46, 28),
     },
 }
 
