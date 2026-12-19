@@ -160,6 +160,9 @@ local function onSlash(player: Player, part: any)
 	if not state or not isAlive(state) or state.reloading or not hasRequiredGear(state) then
 		return
 	end
+	if state.character:GetAttribute(Config.GrabbedAttribute) then
+		return
+	end
 
 	local now = os.clock()
 	if now - state.lastSlash < Config.SlashCooldown then

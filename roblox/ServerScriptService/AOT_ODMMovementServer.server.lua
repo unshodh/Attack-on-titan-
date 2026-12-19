@@ -225,6 +225,9 @@ local function onFireHook(player: Player, side: any, target: any)
 	if not isAlive(state) or not hasRequiredGear(state) or state.gas <= 0 then
 		return
 	end
+	if state.character:GetAttribute(Config.GrabbedAttribute) then
+		return
+	end
 
 	local sideState = state.sides[side]
 	local now = os.clock()
@@ -348,6 +351,13 @@ local function setupCharacter(player: Player, character: Model)
 
 	humanoid.Died:Connect(function()
 		if states[player] == state then
+			releaseAll(state)
+		end
+	end)
+
+	-- A Titan grabbing the player cuts their cables.
+	character:GetAttributeChangedSignal(Config.GrabbedAttribute):Connect(function()
+		if states[player] == state and character:GetAttribute(Config.GrabbedAttribute) then
 			releaseAll(state)
 		end
 	end)

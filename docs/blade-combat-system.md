@@ -81,9 +81,9 @@ Tag any part with **`AOT_DummySpawn`** in the Tag Editor. A 28-stud wooden train
 - No slash animations, blade models in hand, sound or blade trail. These need imported animation, blade, audio and texture assets. Hit popups and steam stand in for now.
 - The server checks reach but not the facing direction, so a cheating client could claim a nape cut from beside the neck within reach. Add a direction check when real Titan models with a defined "back" exist.
 - Damage uses the server's view of the player's speed, which the player's client controls (normal Roblox character ownership). The ODM speed clamp and server speed warning limit abuse.
-- Players can't hurt each other. Titans can't fight back until Titan AI exists.
+- Players can't hurt each other.
 - None of this has been run in Studio yet. The damage and reach formulas were checked separately, but the full flow needs the playtest above.
 
 ## Next steps
 
-Titan AI: wander, detect, chase and grab, reading `AOT_CrippledUntil` / `AOT_DisarmedUntil` and reacting to `AOT_Dead`.
+[Titan AI](titan-ai-system.md) is done. Next: the first playable district map.

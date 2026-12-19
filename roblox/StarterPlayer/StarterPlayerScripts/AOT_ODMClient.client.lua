@@ -261,6 +261,10 @@ RunService.Heartbeat:Connect(function(dt)
 		setBoost(false)
 		return
 	end
+	if character:GetAttribute(Config.GrabbedAttribute) then
+		setBoost(false) -- held by a Titan: the server moves the character
+		return
+	end
 
 	local anchors = activeAnchors()
 	local hooked = #anchors > 0

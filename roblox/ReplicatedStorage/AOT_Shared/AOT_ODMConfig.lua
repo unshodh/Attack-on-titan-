@@ -69,6 +69,7 @@ local Config = {
 	BoostRemote = "ODM_Boost",
 	StateFolderName = "ODM_State", -- lives under the character
 	GasAttribute = "ODM_Gas",
+	GrabbedAttribute = "AOT_Grabbed", -- set by Titan AI while a Titan holds the player
 }
 
 Config.Sides = { "Left", "Right" }

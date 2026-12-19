@@ -34,6 +34,7 @@ local camera = workspace.CurrentCamera
 local NAPE_PREFERENCE_MARGIN = 2
 
 local lastSlash = 0
+local wasGrabbed = false
 
 -- HUD -------------------------------------------------------------------------
 
@@ -202,6 +203,12 @@ RunService.Heartbeat:Connect(function()
 		bladeLabel.Text = ""
 		return
 	end
+	local grabbed = character:GetAttribute(Config.GrabbedAttribute) == true
+	if grabbed and not wasGrabbed then
+		showPopup("GRABBED! A TEAMMATE MUST CUT THE ARM", RED, 26)
+	end
+	wasGrabbed = grabbed
+
 	local durability = character:GetAttribute(Config.DurabilityAttribute) or 0
 	local spares = character:GetAttribute(Config.SpareBladesAttribute) or 0
 	if character:GetAttribute(Config.ReloadingAttribute) then

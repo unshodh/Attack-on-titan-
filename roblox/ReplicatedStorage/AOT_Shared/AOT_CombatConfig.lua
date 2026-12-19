@@ -63,6 +63,7 @@ local Config = {
 	NapeMaxHealthAttribute = "AOT_NapeMaxHealth",
 	DeadAttribute = "AOT_Dead",
 	TrainingDummyAttribute = "AOT_TrainingDummy",
+	GrabbedAttribute = "AOT_Grabbed", -- set by Titan AI; held players cannot cut
 }
 
 -- Feedback kinds sent to the attacking client.
