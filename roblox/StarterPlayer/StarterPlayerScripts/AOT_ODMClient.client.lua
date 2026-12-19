@@ -1,13 +1,16 @@
 -- AOT ODM movement client.
 -- LocalScript: StarterPlayer/StarterPlayerScripts/AOT_ODMClient
--- Requires: ReplicatedStorage/AOT_Shared/AOT_ODMConfig, AOT_ODMPhysics
+-- Requires: ReplicatedStorage/AOT_Shared/AOT_ODMConfig, AOT_ODMPhysics,
+--           AOT_InputConfig, AOT_InputMode
 --           ServerScriptService/AOT_ODMMovementServer (creates the remotes)
 --
--- Controls (hold a hook to stay attached; let go to detach):
---   Left hook   Q          | gamepad L1 | touch button
---   Right hook  E          | gamepad R1 | touch button
---   Gas boost   Space (in the air or while hooked) | gamepad A | touch button
--- Hooks aim at the mouse cursor, or the screen centre on touch/gamepad.
+-- Controls (hold a hook to stay attached; let go to detach). Keys come from
+-- AOT_InputConfig.Bindings:
+--   Left hook   Q          | gamepad LT        | touch button
+--   Right hook  E          | gamepad RT        | touch button
+--   Gas boost   Space (in the air or while hooked) | gamepad LB or A | touch button
+-- Hooks aim at the mouse cursor, or the screen centre on touch/gamepad. On a
+-- gamepad, aim assist snaps to a valid hook point close to the centre.
 
 local ContextActionService = game:GetService("ContextActionService")
 local CollectionService = game:GetService("CollectionService")
@@ -19,6 +22,8 @@ local UserInputService = game:GetService("UserInputService")
 local shared = ReplicatedStorage:WaitForChild("AOT_Shared")
 local Config = require(shared:WaitForChild("AOT_ODMConfig"))
 local Physics = require(shared:WaitForChild("AOT_ODMPhysics"))
+local InputConfig = require(shared:WaitForChild("AOT_InputConfig"))
+local InputMode = require(shared:WaitForChild("AOT_InputMode"))
 
 local remotes = ReplicatedStorage:WaitForChild(Config.RemotesFolderName)
 local fireHookRemote = remotes:WaitForChild(Config.FireHookRemote)
@@ -35,6 +40,7 @@ local stateFolder: Folder? = nil
 
 local held = { Left = false, Right = false }
 local boostHeld = false
+local boostInputs: { [any]: boolean } = {} -- several keys can boost at once
 local sentBoost = false
 local ropeLengths: { [Attachment]: number } = {}
 
@@ -97,9 +103,10 @@ local OUT_OF_RANGE_COLOR = Color3.fromRGB(200, 70, 60)
 
 local function getAimScreenPoint(): Vector2
 	local viewport = camera.ViewportSize
-	local usesMouse = UserInputService.MouseEnabled
+	-- Go by the input in use, not the devices plugged in: a PC player on a
+	-- controller still has a mouse, but should aim with the screen centre.
+	local usesMouse = InputMode.Get() == "KeyboardMouse"
 		and UserInputService.MouseBehavior ~= Enum.MouseBehavior.LockCenter
-		and not UserInputService.TouchEnabled
 	if usesMouse then
 		return UserInputService:GetMouseLocation()
 	end
@@ -129,6 +136,26 @@ end
 
 -- Mirrors the server's checks so the crosshair only shows "in range" for
 -- hooks the server will accept.
+local function validateAim(rootPart: BasePart, origin: Vector3, direction: Vector3, reach: number, params: RaycastParams): Vector3?
+	local aimHit = workspace:Raycast(origin, direction * reach, params)
+	if not aimHit or hasNoHookTag(aimHit.Instance) then
+		return nil
+	end
+
+	local offset = aimHit.Position - rootPart.Position
+	local distance = offset.Magnitude
+	if distance < Config.MinHookRange or distance > Config.MaxHookRange then
+		return nil
+	end
+
+	-- The server casts from the character, not the camera: check the same line.
+	local lineHit = workspace:Raycast(rootPart.Position, offset.Unit * math.min(distance + 1, Config.MaxHookRange), params)
+	if not lineHit or (lineHit.Position - aimHit.Position).Magnitude > Config.HookServerTolerance * 0.5 then
+		return nil
+	end
+	return aimHit.Position
+end
+
 local function findHookTarget(): Vector3?
 	if not root then
 		return nil
@@ -141,23 +168,26 @@ local function findHookTarget(): Vector3?
 	local screenPoint = getAimScreenPoint()
 	local ray = camera:ViewportPointToRay(screenPoint.X, screenPoint.Y)
 	local reach = Config.MaxHookRange + (camera.CFrame.Position - root.Position).Magnitude
-	local aimHit = workspace:Raycast(ray.Origin, ray.Direction * reach, params)
-	if not aimHit or hasNoHookTag(aimHit.Instance) then
-		return nil
+	local target = validateAim(root :: BasePart, ray.Origin, ray.Direction, reach, params)
+	if target or not (InputConfig.AimAssistEnabled and InputMode.IsGamepad()) then
+		return target
 	end
 
-	local offset = aimHit.Position - root.Position
-	local distance = offset.Magnitude
-	if distance < Config.MinHookRange or distance > Config.MaxHookRange then
-		return nil
+	-- Aim assist: try rings of directions around the crosshair, nearest first.
+	local base = CFrame.lookAt(ray.Origin, ray.Origin + ray.Direction)
+	local samples = InputConfig.AimAssistSamplesPerRing
+	for _, ringDegrees in ipairs(InputConfig.AimAssistRingsDegrees) do
+		local radius = math.rad(ringDegrees)
+		for index = 0, samples - 1 do
+			local angle = index / samples * 2 * math.pi
+			local direction = (base * CFrame.Angles(math.sin(angle) * radius, math.cos(angle) * radius, 0)).LookVector
+			target = validateAim(root :: BasePart, ray.Origin, direction, reach, params)
+			if target then
+				return target
+			end
+		end
 	end
-
-	-- The server casts from the character, not the camera: check the same line.
-	local lineHit = workspace:Raycast(root.Position, offset.Unit * math.min(distance + 1, Config.MaxHookRange), params)
-	if not lineHit or (lineHit.Position - aimHit.Position).Magnitude > Config.HookServerTolerance * 0.5 then
-		return nil
-	end
-	return aimHit.Position
+	return nil
 end
 
 -- Input -----------------------------------------------------------------------
@@ -178,19 +208,23 @@ local function handleHook(side: string, inputState: Enum.UserInputState)
 	return Enum.ContextActionResult.Sink
 end
 
+local Bindings = InputConfig.Bindings
+
 ContextActionService:BindAction("ODM_LeftHook", function(_, inputState)
 	return handleHook("Left", inputState)
-end, true, Enum.KeyCode.Q, Enum.KeyCode.ButtonL1)
+end, true, table.unpack(Bindings.LeftHook))
 
 ContextActionService:BindAction("ODM_RightHook", function(_, inputState)
 	return handleHook("Right", inputState)
-end, true, Enum.KeyCode.E, Enum.KeyCode.ButtonR1)
+end, true, table.unpack(Bindings.RightHook))
 
-ContextActionService:BindAction("ODM_Boost", function(_, inputState)
-	boostHeld = inputState == Enum.UserInputState.Begin
+ContextActionService:BindAction("ODM_Boost", function(_, inputState, input)
+	local key = input.KeyCode ~= Enum.KeyCode.Unknown and input.KeyCode or input.UserInputType
+	boostInputs[key] = inputState == Enum.UserInputState.Begin or nil
+	boostHeld = next(boostInputs) ~= nil
 	-- Pass so Space / A still jump when standing on the ground.
 	return Enum.ContextActionResult.Pass
-end, true, Enum.KeyCode.Space, Enum.KeyCode.ButtonA)
+end, true, table.unpack(Bindings.Boost))
 
 ContextActionService:SetTitle("ODM_LeftHook", "L")
 ContextActionService:SetTitle("ODM_RightHook", "R")
@@ -215,6 +249,7 @@ local function onCharacterAdded(newCharacter: Model)
 	stateFolder = newCharacter:WaitForChild(Config.StateFolderName, 10) :: Folder?
 	held.Left, held.Right = false, false
 	boostHeld = false
+	table.clear(boostInputs)
 	sentBoost = false
 	table.clear(ropeLengths)
 	if not stateFolder then
@@ -254,9 +289,17 @@ RunService.Heartbeat:Connect(function(dt)
 	gasFill.Size = UDim2.fromScale(gasFraction, 1)
 	gasFill.BackgroundColor3 = gasFraction > 0.2 and Color3.fromRGB(225, 230, 235) or Color3.fromRGB(220, 90, 70)
 
+	local target = findHookTarget()
 	local aimPoint = getAimScreenPoint()
+	if target and InputMode.IsGamepad() then
+		-- Show where aim assist will actually hook.
+		local screen, onScreen = camera:WorldToViewportPoint(target)
+		if onScreen then
+			aimPoint = Vector2.new(screen.X, screen.Y)
+		end
+	end
 	crosshair.Position = UDim2.fromOffset(aimPoint.X, aimPoint.Y)
-	crosshair.BackgroundColor3 = findHookTarget() and IN_RANGE_COLOR or OUT_OF_RANGE_COLOR
+	crosshair.BackgroundColor3 = target and IN_RANGE_COLOR or OUT_OF_RANGE_COLOR
 
 	if not (character and humanoid and root) or humanoid.Health <= 0 then
 		setBoost(false)

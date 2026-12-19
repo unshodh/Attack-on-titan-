@@ -1,11 +1,11 @@
 -- AOT blade combat client.
 -- LocalScript: StarterPlayer/StarterPlayerScripts/AOT_CombatClient
--- Requires: ReplicatedStorage/AOT_Shared/AOT_CombatConfig, AOT_CombatMath
+-- Requires: ReplicatedStorage/AOT_Shared/AOT_CombatConfig, AOT_CombatMath, AOT_InputConfig
 --           ServerScriptService/AOT_CombatServer (creates the remotes)
 --
--- Controls:
---   Slash   Left mouse button | gamepad X | touch "CUT"
---   Reload  R                 | gamepad Y | touch "RLD"
+-- Controls (keys come from AOT_InputConfig.Bindings):
+--   Slash   Left mouse button | gamepad RB or X | touch "CUT"
+--   Reload  R                 | gamepad Y       | touch "RLD"
 -- The client picks the nearest Titan part in reach (preferring the nape) and
 -- asks the server to cut it. The server decides whether it hit and how hard.
 
@@ -19,6 +19,7 @@ local TweenService = game:GetService("TweenService")
 local shared = ReplicatedStorage:WaitForChild("AOT_Shared")
 local Config = require(shared:WaitForChild("AOT_CombatConfig"))
 local CombatMath = require(shared:WaitForChild("AOT_CombatMath"))
+local InputConfig = require(shared:WaitForChild("AOT_InputConfig"))
 local Feedback = Config.Feedback
 
 local remotes = ReplicatedStorage:WaitForChild(Config.RemotesFolderName)
@@ -183,14 +184,14 @@ ContextActionService:BindAction("Combat_Slash", function(_, inputState)
 	slashRemote:FireServer(pickTarget(root))
 	camera.FieldOfView += 1.5 -- small swing punch; the ODM client eases it back
 	return Enum.ContextActionResult.Sink
-end, true, Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonX)
+end, true, table.unpack(InputConfig.Bindings.Slash))
 
 ContextActionService:BindAction("Combat_Reload", function(_, inputState)
 	if inputState == Enum.UserInputState.Begin and getAliveRoot() then
 		reloadRemote:FireServer()
 	end
 	return Enum.ContextActionResult.Sink
-end, true, Enum.KeyCode.R, Enum.KeyCode.ButtonY)
+end, true, table.unpack(InputConfig.Bindings.Reload))
 
 ContextActionService:SetTitle("Combat_Slash", "CUT")
 ContextActionService:SetTitle("Combat_Reload", "RLD")

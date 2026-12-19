@@ -828,13 +828,156 @@ return Config
 </ProtectedString>
 				</Properties>
 			</Item>
+			<Item class="ModuleScript" referent="RBX0000000F">
+				<Properties>
+					<string name="Name">AOT_InputConfig</string>
+					<ProtectedString name="Source">-- AOT input bindings, controller aim assist and rumble settings.
+-- ModuleScript: ReplicatedStorage/AOT_Shared/AOT_InputConfig
+--
+-- Every gameplay action reads its keys from here, so the layout is changed in
+-- one place. Gamepad names follow Roblox: ButtonL2/R2 are the triggers
+-- (Xbox LT/RT), ButtonL1/R1 the bumpers (LB/RB).
+--
+-- Xbox layout: the actions used while flying sit on the triggers and bumpers,
+-- so the right thumb never has to leave the camera stick.
+--   LT  left hook (hold)        RT  right hook (hold)
+--   LB  gas boost (hold)        RB  slash
+--   A   jump, gas boost         X   slash
+--   Y   reload blades           D-pad down  rumble on/off
+
+local InputConfig = {}
+
+InputConfig.Bindings = {
+	LeftHook = { Enum.KeyCode.Q, Enum.KeyCode.ButtonL2 },
+	RightHook = { Enum.KeyCode.E, Enum.KeyCode.ButtonR2 },
+	Boost = { Enum.KeyCode.Space, Enum.KeyCode.ButtonL1, Enum.KeyCode.ButtonA },
+	Slash = { Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR1, Enum.KeyCode.ButtonX },
+	Reload = { Enum.KeyCode.R, Enum.KeyCode.ButtonY },
+	ToggleRumble = { Enum.KeyCode.ButtonDPadDown },
+}
+
+-- Hook aim assist (gamepad only). When the crosshair itself isn't on a valid
+-- hook point, nearby directions are tried in rings around it and the crosshair
+-- moves to the first one the server would accept.
+InputConfig.AimAssistEnabled = true
+InputConfig.AimAssistRingsDegrees = { 1.5, 3, 4.5 }
+InputConfig.AimAssistSamplesPerRing = 8
+
+-- Controller rumble. Strengths are 0-1, durations in seconds.
+InputConfig.RumbleEnabledByDefault = true
+InputConfig.Rumble = {
+	HookAttach = { motor = "Small", strength = 0.35, duration = 0.08 },
+	Slash = { motor = "Small", strength = 0.2, duration = 0.05 },
+	BodyHit = { motor = "Small", strength = 0.3, duration = 0.07 },
+	LimbHit = { motor = "Large", strength = 0.35, duration = 0.1 },
+	NapeHit = { motor = "Large", strength = 0.55, duration = 0.15 },
+	NapeKill = { motor = "Large", strength = 0.9, duration = 0.35 },
+	BladeBroken = { motor = "Large", strength = 0.4, duration = 0.2 },
+}
+InputConfig.RumbleBoostStrength = 0.08 -- small motor, held while boosting
+InputConfig.RumbleGrabbedStrength = 0.45 -- large motor, pulsing while grabbed
+InputConfig.RumbleTitanRange = 70 -- walking Titans closer than this shake the pad
+InputConfig.RumbleTitanStrength = 0.3 -- at point-blank, for a 30-stud Titan
+
+-- Button hints shown at the bottom left while a controller is in use.
+InputConfig.ShowControllerHints = true
+
+return InputConfig
+</ProtectedString>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBX00000010">
+				<Properties>
+					<string name="Name">AOT_InputMode</string>
+					<ProtectedString name="Source">-- Tracks which kind of input the local player is using right now.
+-- ModuleScript: ReplicatedStorage/AOT_Shared/AOT_InputMode (client only)
+--
+-- InputMode.Get() returns "KeyboardMouse", "Gamepad" or "Touch".
+-- InputMode.LastGamepad() returns the Enum.UserInputType of the last pad used.
+-- InputMode.Changed fires with the new mode.
+-- Every LocalScript that requires this shares the same state.
+
+local GuiService = game:GetService("GuiService")
+local UserInputService = game:GetService("UserInputService")
+
+local InputMode = {}
+
+local changed = Instance.new("BindableEvent")
+InputMode.Changed = changed.Event
+
+local function classify(inputType: Enum.UserInputType): string?
+	if inputType.Name:sub(1, 7) == "Gamepad" then
+		return "Gamepad"
+	elseif inputType == Enum.UserInputType.Touch then
+		return "Touch"
+	elseif inputType == Enum.UserInputType.Keyboard
+		or inputType == Enum.UserInputType.MouseButton1
+		or inputType == Enum.UserInputType.MouseButton2
+		or inputType == Enum.UserInputType.MouseButton3
+		or inputType == Enum.UserInputType.MouseWheel
+		or inputType == Enum.UserInputType.MouseMovement
+	then
+		return "KeyboardMouse"
+	end
+	return nil -- Focus, Accelerometer, etc. don't change the mode
+end
+
+local current = "KeyboardMouse"
+local lastGamepad = Enum.UserInputType.Gamepad1
+
+local function startingMode(): string
+	if GuiService:IsTenFootInterface() then
+		return "Gamepad" -- console
+	end
+	local fromLast = classify(UserInputService:GetLastInputType())
+	if fromLast then
+		return fromLast
+	end
+	if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
+		return "Touch"
+	end
+	if UserInputService.GamepadEnabled and not UserInputService.KeyboardEnabled then
+		return "Gamepad"
+	end
+	return "KeyboardMouse"
+end
+
+current = startingMode()
+
+UserInputService.LastInputTypeChanged:Connect(function(inputType)
+	local mode = classify(inputType)
+	if mode == "Gamepad" then
+		lastGamepad = inputType
+	end
+	if mode and mode ~= current then
+		current = mode
+		changed:Fire(mode)
+	end
+end)
+
+function InputMode.Get(): string
+	return current
+end
+
+function InputMode.IsGamepad(): boolean
+	return current == "Gamepad"
+end
+
+function InputMode.LastGamepad(): Enum.UserInputType
+	return lastGamepad
+end
+
+return InputMode
+</ProtectedString>
+				</Properties>
+			</Item>
 		</Item>
 	</Item>
 	<Item class="ServerScriptService" referent="RBX00000002">
 		<Properties>
 			<string name="Name">ServerScriptService</string>
 		</Properties>
-		<Item class="Script" referent="RBX0000000F">
+		<Item class="Script" referent="RBX00000011">
 			<Properties>
 				<string name="Name">AOT_ODMMovementServer</string>
 				<ProtectedString name="Source">-- AOT ODM movement server.
@@ -1279,7 +1422,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000010">
+		<Item class="Script" referent="RBX00000012">
 			<Properties>
 				<string name="Name">AOT_CombatServer</string>
 				<ProtectedString name="Source">-- AOT blade combat server.
@@ -1657,7 +1800,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000011">
+		<Item class="Script" referent="RBX00000013">
 			<Properties>
 				<string name="Name">AOT_TrainingDummyService</string>
 				<ProtectedString name="Source">-- AOT training dummies.
@@ -1799,7 +1942,7 @@ end
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000012">
+		<Item class="ModuleScript" referent="RBX00000014">
 			<Properties>
 				<string name="Name">AOT_TitanBuilder</string>
 				<ProtectedString name="Source">-- AOT Titan builder.
@@ -1967,7 +2110,7 @@ return Builder
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000013">
+		<Item class="ModuleScript" referent="RBX00000015">
 			<Properties>
 				<string name="Name">AOT_TitanController</string>
 				<ProtectedString name="Source">-- AOT Titan AI controller.
@@ -2520,7 +2663,7 @@ return Controller
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000014">
+		<Item class="Script" referent="RBX00000016">
 			<Properties>
 				<string name="Name">AOT_TitanService</string>
 				<ProtectedString name="Source">-- AOT Titan service.
@@ -2697,7 +2840,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000015">
+		<Item class="ModuleScript" referent="RBX00000017">
 			<Properties>
 				<string name="Name">AOT_DistrictBuilder</string>
 				<ProtectedString name="Source">-- AOT District 01 builder: the first playable map, built from Parts.
@@ -3194,7 +3337,7 @@ return Builder
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000016">
+		<Item class="Script" referent="RBX00000018">
 			<Properties>
 				<string name="Name">AOT_DistrictSetup</string>
 				<ProtectedString name="Source">-- AOT district setup.
@@ -3214,7 +3357,7 @@ end
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000017">
+		<Item class="ModuleScript" referent="RBX00000019">
 			<Properties>
 				<string name="Name">AOT_Missions</string>
 				<ProtectedString name="Source">-- AOT mission objectives.
@@ -3561,7 +3704,7 @@ return Missions
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000018">
+		<Item class="Script" referent="RBX0000001A">
 			<Properties>
 				<string name="Name">AOT_MissionService</string>
 				<ProtectedString name="Source">-- AOT mission service: round flow.
@@ -3879,7 +4022,7 @@ end
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000019">
+		<Item class="Script" referent="RBX0000001B">
 			<Properties>
 				<string name="Name">AOT_ProgressionService</string>
 				<ProtectedString name="Source">-- AOT progression service: saved stats, XP, ranks and perks.
@@ -4176,23 +4319,26 @@ end)
 			<string name="Name">StarterPlayer</string>
 			<token name="GameSettingsAvatar">1</token>
 		</Properties>
-		<Item class="StarterPlayerScripts" referent="RBX0000001A">
+		<Item class="StarterPlayerScripts" referent="RBX0000001C">
 			<Properties>
 				<string name="Name">StarterPlayerScripts</string>
 			</Properties>
-			<Item class="LocalScript" referent="RBX0000001B">
+			<Item class="LocalScript" referent="RBX0000001D">
 				<Properties>
 					<string name="Name">AOT_ODMClient</string>
 					<ProtectedString name="Source">-- AOT ODM movement client.
 -- LocalScript: StarterPlayer/StarterPlayerScripts/AOT_ODMClient
--- Requires: ReplicatedStorage/AOT_Shared/AOT_ODMConfig, AOT_ODMPhysics
+-- Requires: ReplicatedStorage/AOT_Shared/AOT_ODMConfig, AOT_ODMPhysics,
+--           AOT_InputConfig, AOT_InputMode
 --           ServerScriptService/AOT_ODMMovementServer (creates the remotes)
 --
--- Controls (hold a hook to stay attached; let go to detach):
---   Left hook   Q          | gamepad L1 | touch button
---   Right hook  E          | gamepad R1 | touch button
---   Gas boost   Space (in the air or while hooked) | gamepad A | touch button
--- Hooks aim at the mouse cursor, or the screen centre on touch/gamepad.
+-- Controls (hold a hook to stay attached; let go to detach). Keys come from
+-- AOT_InputConfig.Bindings:
+--   Left hook   Q          | gamepad LT        | touch button
+--   Right hook  E          | gamepad RT        | touch button
+--   Gas boost   Space (in the air or while hooked) | gamepad LB or A | touch button
+-- Hooks aim at the mouse cursor, or the screen centre on touch/gamepad. On a
+-- gamepad, aim assist snaps to a valid hook point close to the centre.
 
 local ContextActionService = game:GetService("ContextActionService")
 local CollectionService = game:GetService("CollectionService")
@@ -4204,6 +4350,8 @@ local UserInputService = game:GetService("UserInputService")
 local shared = ReplicatedStorage:WaitForChild("AOT_Shared")
 local Config = require(shared:WaitForChild("AOT_ODMConfig"))
 local Physics = require(shared:WaitForChild("AOT_ODMPhysics"))
+local InputConfig = require(shared:WaitForChild("AOT_InputConfig"))
+local InputMode = require(shared:WaitForChild("AOT_InputMode"))
 
 local remotes = ReplicatedStorage:WaitForChild(Config.RemotesFolderName)
 local fireHookRemote = remotes:WaitForChild(Config.FireHookRemote)
@@ -4220,6 +4368,7 @@ local stateFolder: Folder? = nil
 
 local held = { Left = false, Right = false }
 local boostHeld = false
+local boostInputs: { [any]: boolean } = {} -- several keys can boost at once
 local sentBoost = false
 local ropeLengths: { [Attachment]: number } = {}
 
@@ -4282,9 +4431,10 @@ local OUT_OF_RANGE_COLOR = Color3.fromRGB(200, 70, 60)
 
 local function getAimScreenPoint(): Vector2
 	local viewport = camera.ViewportSize
-	local usesMouse = UserInputService.MouseEnabled
+	-- Go by the input in use, not the devices plugged in: a PC player on a
+	-- controller still has a mouse, but should aim with the screen centre.
+	local usesMouse = InputMode.Get() == "KeyboardMouse"
 		and UserInputService.MouseBehavior ~= Enum.MouseBehavior.LockCenter
-		and not UserInputService.TouchEnabled
 	if usesMouse then
 		return UserInputService:GetMouseLocation()
 	end
@@ -4314,6 +4464,26 @@ end
 
 -- Mirrors the server's checks so the crosshair only shows "in range" for
 -- hooks the server will accept.
+local function validateAim(rootPart: BasePart, origin: Vector3, direction: Vector3, reach: number, params: RaycastParams): Vector3?
+	local aimHit = workspace:Raycast(origin, direction * reach, params)
+	if not aimHit or hasNoHookTag(aimHit.Instance) then
+		return nil
+	end
+
+	local offset = aimHit.Position - rootPart.Position
+	local distance = offset.Magnitude
+	if distance &lt; Config.MinHookRange or distance &gt; Config.MaxHookRange then
+		return nil
+	end
+
+	-- The server casts from the character, not the camera: check the same line.
+	local lineHit = workspace:Raycast(rootPart.Position, offset.Unit * math.min(distance + 1, Config.MaxHookRange), params)
+	if not lineHit or (lineHit.Position - aimHit.Position).Magnitude &gt; Config.HookServerTolerance * 0.5 then
+		return nil
+	end
+	return aimHit.Position
+end
+
 local function findHookTarget(): Vector3?
 	if not root then
 		return nil
@@ -4326,23 +4496,26 @@ local function findHookTarget(): Vector3?
 	local screenPoint = getAimScreenPoint()
 	local ray = camera:ViewportPointToRay(screenPoint.X, screenPoint.Y)
 	local reach = Config.MaxHookRange + (camera.CFrame.Position - root.Position).Magnitude
-	local aimHit = workspace:Raycast(ray.Origin, ray.Direction * reach, params)
-	if not aimHit or hasNoHookTag(aimHit.Instance) then
-		return nil
+	local target = validateAim(root :: BasePart, ray.Origin, ray.Direction, reach, params)
+	if target or not (InputConfig.AimAssistEnabled and InputMode.IsGamepad()) then
+		return target
 	end
 
-	local offset = aimHit.Position - root.Position
-	local distance = offset.Magnitude
-	if distance &lt; Config.MinHookRange or distance &gt; Config.MaxHookRange then
-		return nil
+	-- Aim assist: try rings of directions around the crosshair, nearest first.
+	local base = CFrame.lookAt(ray.Origin, ray.Origin + ray.Direction)
+	local samples = InputConfig.AimAssistSamplesPerRing
+	for _, ringDegrees in ipairs(InputConfig.AimAssistRingsDegrees) do
+		local radius = math.rad(ringDegrees)
+		for index = 0, samples - 1 do
+			local angle = index / samples * 2 * math.pi
+			local direction = (base * CFrame.Angles(math.sin(angle) * radius, math.cos(angle) * radius, 0)).LookVector
+			target = validateAim(root :: BasePart, ray.Origin, direction, reach, params)
+			if target then
+				return target
+			end
+		end
 	end
-
-	-- The server casts from the character, not the camera: check the same line.
-	local lineHit = workspace:Raycast(root.Position, offset.Unit * math.min(distance + 1, Config.MaxHookRange), params)
-	if not lineHit or (lineHit.Position - aimHit.Position).Magnitude &gt; Config.HookServerTolerance * 0.5 then
-		return nil
-	end
-	return aimHit.Position
+	return nil
 end
 
 -- Input -----------------------------------------------------------------------
@@ -4363,19 +4536,23 @@ local function handleHook(side: string, inputState: Enum.UserInputState)
 	return Enum.ContextActionResult.Sink
 end
 
+local Bindings = InputConfig.Bindings
+
 ContextActionService:BindAction("ODM_LeftHook", function(_, inputState)
 	return handleHook("Left", inputState)
-end, true, Enum.KeyCode.Q, Enum.KeyCode.ButtonL1)
+end, true, table.unpack(Bindings.LeftHook))
 
 ContextActionService:BindAction("ODM_RightHook", function(_, inputState)
 	return handleHook("Right", inputState)
-end, true, Enum.KeyCode.E, Enum.KeyCode.ButtonR1)
+end, true, table.unpack(Bindings.RightHook))
 
-ContextActionService:BindAction("ODM_Boost", function(_, inputState)
-	boostHeld = inputState == Enum.UserInputState.Begin
+ContextActionService:BindAction("ODM_Boost", function(_, inputState, input)
+	local key = input.KeyCode ~= Enum.KeyCode.Unknown and input.KeyCode or input.UserInputType
+	boostInputs[key] = inputState == Enum.UserInputState.Begin or nil
+	boostHeld = next(boostInputs) ~= nil
 	-- Pass so Space / A still jump when standing on the ground.
 	return Enum.ContextActionResult.Pass
-end, true, Enum.KeyCode.Space, Enum.KeyCode.ButtonA)
+end, true, table.unpack(Bindings.Boost))
 
 ContextActionService:SetTitle("ODM_LeftHook", "L")
 ContextActionService:SetTitle("ODM_RightHook", "R")
@@ -4400,6 +4577,7 @@ local function onCharacterAdded(newCharacter: Model)
 	stateFolder = newCharacter:WaitForChild(Config.StateFolderName, 10) :: Folder?
 	held.Left, held.Right = false, false
 	boostHeld = false
+	table.clear(boostInputs)
 	sentBoost = false
 	table.clear(ropeLengths)
 	if not stateFolder then
@@ -4439,9 +4617,17 @@ RunService.Heartbeat:Connect(function(dt)
 	gasFill.Size = UDim2.fromScale(gasFraction, 1)
 	gasFill.BackgroundColor3 = gasFraction &gt; 0.2 and Color3.fromRGB(225, 230, 235) or Color3.fromRGB(220, 90, 70)
 
+	local target = findHookTarget()
 	local aimPoint = getAimScreenPoint()
+	if target and InputMode.IsGamepad() then
+		-- Show where aim assist will actually hook.
+		local screen, onScreen = camera:WorldToViewportPoint(target)
+		if onScreen then
+			aimPoint = Vector2.new(screen.X, screen.Y)
+		end
+	end
 	crosshair.Position = UDim2.fromOffset(aimPoint.X, aimPoint.Y)
-	crosshair.BackgroundColor3 = findHookTarget() and IN_RANGE_COLOR or OUT_OF_RANGE_COLOR
+	crosshair.BackgroundColor3 = target and IN_RANGE_COLOR or OUT_OF_RANGE_COLOR
 
 	if not (character and humanoid and root) or humanoid.Health &lt;= 0 then
 		setBoost(false)
@@ -4504,17 +4690,17 @@ end)
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX0000001C">
+			<Item class="LocalScript" referent="RBX0000001E">
 				<Properties>
 					<string name="Name">AOT_CombatClient</string>
 					<ProtectedString name="Source">-- AOT blade combat client.
 -- LocalScript: StarterPlayer/StarterPlayerScripts/AOT_CombatClient
--- Requires: ReplicatedStorage/AOT_Shared/AOT_CombatConfig, AOT_CombatMath
+-- Requires: ReplicatedStorage/AOT_Shared/AOT_CombatConfig, AOT_CombatMath, AOT_InputConfig
 --           ServerScriptService/AOT_CombatServer (creates the remotes)
 --
--- Controls:
---   Slash   Left mouse button | gamepad X | touch "CUT"
---   Reload  R                 | gamepad Y | touch "RLD"
+-- Controls (keys come from AOT_InputConfig.Bindings):
+--   Slash   Left mouse button | gamepad RB or X | touch "CUT"
+--   Reload  R                 | gamepad Y       | touch "RLD"
 -- The client picks the nearest Titan part in reach (preferring the nape) and
 -- asks the server to cut it. The server decides whether it hit and how hard.
 
@@ -4528,6 +4714,7 @@ local TweenService = game:GetService("TweenService")
 local shared = ReplicatedStorage:WaitForChild("AOT_Shared")
 local Config = require(shared:WaitForChild("AOT_CombatConfig"))
 local CombatMath = require(shared:WaitForChild("AOT_CombatMath"))
+local InputConfig = require(shared:WaitForChild("AOT_InputConfig"))
 local Feedback = Config.Feedback
 
 local remotes = ReplicatedStorage:WaitForChild(Config.RemotesFolderName)
@@ -4692,14 +4879,14 @@ ContextActionService:BindAction("Combat_Slash", function(_, inputState)
 	slashRemote:FireServer(pickTarget(root))
 	camera.FieldOfView += 1.5 -- small swing punch; the ODM client eases it back
 	return Enum.ContextActionResult.Sink
-end, true, Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonX)
+end, true, table.unpack(InputConfig.Bindings.Slash))
 
 ContextActionService:BindAction("Combat_Reload", function(_, inputState)
 	if inputState == Enum.UserInputState.Begin and getAliveRoot() then
 		reloadRemote:FireServer()
 	end
 	return Enum.ContextActionResult.Sink
-end, true, Enum.KeyCode.R, Enum.KeyCode.ButtonY)
+end, true, table.unpack(InputConfig.Bindings.Reload))
 
 ContextActionService:SetTitle("Combat_Slash", "CUT")
 ContextActionService:SetTitle("Combat_Reload", "RLD")
@@ -4735,7 +4922,7 @@ end)
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX0000001D">
+			<Item class="LocalScript" referent="RBX0000001F">
 				<Properties>
 					<string name="Name">AOT_MissionClient</string>
 					<ProtectedString name="Source">-- AOT mission HUD.
@@ -4925,7 +5112,7 @@ end)
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX0000001E">
+			<Item class="LocalScript" referent="RBX00000020">
 				<Properties>
 					<string name="Name">AOT_ProgressionClient</string>
 					<ProtectedString name="Source">-- AOT progression HUD.
@@ -5122,7 +5309,7 @@ refresh()
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX0000001F">
+			<Item class="LocalScript" referent="RBX00000021">
 				<Properties>
 					<string name="Name">AOT_VFXClient</string>
 					<ProtectedString name="Source">-- AOT visual effects.
@@ -5632,13 +5819,13 @@ end)
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX00000020">
+			<Item class="LocalScript" referent="RBX00000022">
 				<Properties>
 					<string name="Name">AOT_SoundClient</string>
 					<ProtectedString name="Source">-- AOT sound.
 -- LocalScript: StarterPlayer/StarterPlayerScripts/AOT_SoundClient
 -- Requires: ReplicatedStorage/AOT_Shared/AOT_SoundConfig, AOT_ODMConfig,
---           AOT_CombatConfig, AOT_MissionConfig, AOT_Progression
+--           AOT_CombatConfig, AOT_MissionConfig, AOT_Progression, AOT_InputConfig
 --
 -- Cosmetic and local to each client. Listens to state other systems already
 -- replicate (the same signals AOT_VFXClient uses) and plays the matching
@@ -5659,6 +5846,7 @@ local ODMConfig = require(shared:WaitForChild("AOT_ODMConfig"))
 local CombatConfig = require(shared:WaitForChild("AOT_CombatConfig"))
 local MissionConfig = require(shared:WaitForChild("AOT_MissionConfig"))
 local Progression = require(shared:WaitForChild("AOT_Progression"))
+local InputConfig = require(shared:WaitForChild("AOT_InputConfig"))
 local Sounds = Config.Sounds
 
 local player = Players.LocalPlayer
@@ -5817,17 +6005,18 @@ end
 
 -- Own hook launches (input only; the server may still reject the hook) ------------
 
-local HOOK_KEYS = {
-	[Enum.KeyCode.Q] = true,
-	[Enum.KeyCode.E] = true,
-	[Enum.KeyCode.ButtonL1] = true,
-	[Enum.KeyCode.ButtonR1] = true,
-}
+local HOOK_KEYS = {}
+for _, key in ipairs(InputConfig.Bindings.LeftHook) do
+	HOOK_KEYS[key] = true
+end
+for _, key in ipairs(InputConfig.Bindings.RightHook) do
+	HOOK_KEYS[key] = true
+end
 
 -- gameProcessed is always true for these keys (AOT_ODMClient binds them with
 -- ContextActionService), so only skip while typing in a TextBox.
 UserInputService.InputBegan:Connect(function(input)
-	if not HOOK_KEYS[input.KeyCode] or UserInputService:GetFocusedTextBox() then
+	if not (HOOK_KEYS[input.KeyCode] or HOOK_KEYS[input.UserInputType]) or UserInputService:GetFocusedTextBox() then
 		return
 	end
 	local character = player.Character
@@ -5996,6 +6185,378 @@ RunService.Heartbeat:Connect(function(dt)
 		wind.PlaybackSpeed += (pitch - wind.PlaybackSpeed) * blend
 	end
 end)
+</ProtectedString>
+				</Properties>
+			</Item>
+			<Item class="LocalScript" referent="RBX00000023">
+				<Properties>
+					<string name="Name">AOT_GamepadClient</string>
+					<ProtectedString name="Source">-- AOT controller extras: rumble and on-screen button hints.
+-- LocalScript: StarterPlayer/StarterPlayerScripts/AOT_GamepadClient
+-- Requires: ReplicatedStorage/AOT_Shared/AOT_InputConfig, AOT_InputMode,
+--           AOT_ODMConfig, AOT_CombatConfig
+--
+-- Only active while the player is using a controller (AOT_InputMode). The
+-- button layout itself lives in AOT_InputConfig.Bindings and is bound by the
+-- ODM and combat clients; this script only adds feedback.
+--
+-- Rumble is driven by state other systems already replicate:
+--   * own ODM_State anchors set         -&gt; hook attach pulse
+--   * own AOT_SlashAt attribute         -&gt; slash pulse
+--   * Combat_Feedback remote (own hits) -&gt; hit / nape kill / broken blade pulses
+--   * own ODM_Boosting attribute        -&gt; light buzz while boosting
+--   * own AOT_Grabbed attribute         -&gt; heavy pulsing while grabbed
+--   * walking Titans nearby             -&gt; ground tremor
+-- D-pad down turns rumble on and off.
+
+local CollectionService = game:GetService("CollectionService")
+local ContextActionService = game:GetService("ContextActionService")
+local HapticService = game:GetService("HapticService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local shared = ReplicatedStorage:WaitForChild("AOT_Shared")
+local InputConfig = require(shared:WaitForChild("AOT_InputConfig"))
+local InputMode = require(shared:WaitForChild("AOT_InputMode"))
+local ODMConfig = require(shared:WaitForChild("AOT_ODMConfig"))
+local CombatConfig = require(shared:WaitForChild("AOT_CombatConfig"))
+
+local player = Players.LocalPlayer
+local Rumble = InputConfig.Rumble
+
+local rumbleOn = InputConfig.RumbleEnabledByDefault
+local windowFocused = true
+
+-- Rumble ------------------------------------------------------------------------
+
+type Pulse = { motor: Enum.VibrationMotor, strength: number, endsAt: number }
+local pulses: { Pulse } = {}
+
+local function pulse(spec)
+	if not spec or not rumbleOn or not InputMode.IsGamepad() then
+		return
+	end
+	table.insert(pulses, {
+		motor = (Enum.VibrationMotor :: any)[spec.motor],
+		strength = spec.strength,
+		endsAt = os.clock() + spec.duration,
+	})
+end
+
+local MOTORS = { Enum.VibrationMotor.Large, Enum.VibrationMotor.Small }
+local sent: { [Enum.VibrationMotor]: number } = {}
+local motorPad: Enum.UserInputType? = nil
+local supported: { [Enum.VibrationMotor]: boolean } = {}
+
+local function setPad(pad: Enum.UserInputType)
+	if pad == motorPad then
+		return
+	end
+	-- Silence the old pad before switching.
+	if motorPad then
+		for _, motor in ipairs(MOTORS) do
+			if supported[motor] then
+				HapticService:SetMotor(motorPad, motor, 0)
+			end
+		end
+	end
+	motorPad = pad
+	table.clear(sent)
+	local vibrates = HapticService:IsVibrationSupported(pad)
+	for _, motor in ipairs(MOTORS) do
+		supported[motor] = vibrates and HapticService:IsMotorSupported(pad, motor)
+	end
+end
+
+local function applyMotors(levels: { [Enum.VibrationMotor]: number })
+	setPad(InputMode.LastGamepad())
+	for _, motor in ipairs(MOTORS) do
+		local level = math.clamp(levels[motor] or 0, 0, 1)
+		local previous = sent[motor] or 0
+		if supported[motor] and (math.abs(level - previous) &gt; 0.02 or (level == 0 and previous ~= 0)) then
+			HapticService:SetMotor(motorPad :: Enum.UserInputType, motor, level)
+			sent[motor] = level
+		end
+	end
+end
+
+-- Titan tremor: the nearest walking Titan sets the strength.
+local titanHeights: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+local function titanTremor(root: BasePart): number
+	local strongest = 0
+	for _, titan in ipairs(CollectionService:GetTagged(CombatConfig.TitanTag)) do
+		if not titan:IsA("Model")
+			or titan:GetAttribute(CombatConfig.DeadAttribute) == true
+			or titan:GetAttribute(CombatConfig.TrainingDummyAttribute) == true
+			or not titan:IsDescendantOf(workspace)
+		then
+			continue
+		end
+		local titanRoot = titan:FindFirstChild("HumanoidRootPart")
+		if not titanRoot or not titanRoot:IsA("BasePart") then
+			continue
+		end
+		local velocity = titanRoot.AssemblyLinearVelocity
+		if Vector3.new(velocity.X, 0, velocity.Z).Magnitude &lt; 2 then
+			continue
+		end
+		local distance = (titanRoot.Position - root.Position).Magnitude
+		if distance &lt; InputConfig.RumbleTitanRange then
+			local height = titanHeights[titan]
+			if not height then
+				height = titan:GetExtentsSize().Y
+				titanHeights[titan] = height
+			end
+			local falloff = 1 - distance / InputConfig.RumbleTitanRange
+			strongest = math.max(strongest, InputConfig.RumbleTitanStrength * (height / 30) * falloff * falloff)
+		end
+	end
+	return strongest
+end
+
+RunService.Heartbeat:Connect(function()
+	local now = os.clock()
+	local levels = { [Enum.VibrationMotor.Large] = 0, [Enum.VibrationMotor.Small] = 0 }
+
+	for index = #pulses, 1, -1 do
+		local active = pulses[index]
+		if now &gt;= active.endsAt then
+			table.remove(pulses, index)
+		else
+			levels[active.motor] = math.max(levels[active.motor], active.strength)
+		end
+	end
+
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if character and humanoid and humanoid.Health &gt; 0 and root and root:IsA("BasePart") then
+		local large = Enum.VibrationMotor.Large
+		local small = Enum.VibrationMotor.Small
+		if character:GetAttribute(ODMConfig.GrabbedAttribute) then
+			levels[large] = math.max(levels[large], InputConfig.RumbleGrabbedStrength * (0.6 + 0.4 * math.sin(now * 9)))
+		end
+		if character:GetAttribute(ODMConfig.BoostingAttribute) then
+			levels[small] = math.max(levels[small], InputConfig.RumbleBoostStrength)
+		end
+		levels[large] = math.max(levels[large], titanTremor(root))
+	end
+
+	if not (rumbleOn and windowFocused and InputMode.IsGamepad()) then
+		table.clear(pulses)
+		levels[Enum.VibrationMotor.Large] = 0
+		levels[Enum.VibrationMotor.Small] = 0
+	end
+	applyMotors(levels)
+end)
+
+UserInputService.WindowFocusReleased:Connect(function()
+	windowFocused = false
+end)
+UserInputService.WindowFocused:Connect(function()
+	windowFocused = true
+end)
+
+-- Own hooks and slashes --------------------------------------------------------------
+
+local function setupCharacter(character: Model)
+	local connections = {}
+	table.insert(connections, character:GetAttributeChangedSignal(CombatConfig.SlashAttribute):Connect(function()
+		pulse(Rumble.Slash)
+	end))
+	task.spawn(function()
+		local stateFolder = character:WaitForChild(ODMConfig.StateFolderName, 15)
+		if not stateFolder then
+			return
+		end
+		for _, side in ipairs(ODMConfig.Sides) do
+			local value = stateFolder:WaitForChild(side .. "Anchor", 5)
+			if value and value:IsA("ObjectValue") then
+				table.insert(connections, value.Changed:Connect(function(anchor)
+					if anchor then
+						pulse(Rumble.HookAttach)
+					end
+				end))
+			end
+		end
+	end)
+	character.AncestryChanged:Connect(function(_, parent)
+		if parent == nil then
+			for _, connection in ipairs(connections) do
+				connection:Disconnect()
+			end
+		end
+	end)
+end
+
+player.CharacterAdded:Connect(setupCharacter)
+if player.Character then
+	setupCharacter(player.Character)
+end
+
+task.spawn(function()
+	local remotes = ReplicatedStorage:WaitForChild(CombatConfig.RemotesFolderName)
+	local feedback = remotes:WaitForChild(CombatConfig.FeedbackRemote)
+	local Feedback = CombatConfig.Feedback
+	local specs = {
+		[Feedback.NapeKill] = Rumble.NapeKill,
+		[Feedback.NapeHit] = Rumble.NapeHit,
+		[Feedback.LimbHit] = Rumble.LimbHit,
+		[Feedback.BodyHit] = Rumble.BodyHit,
+		[Feedback.BladeBroken] = Rumble.BladeBroken,
+	}
+	feedback.OnClientEvent:Connect(function(kind: string)
+		pulse(specs[kind])
+	end)
+end)
+
+-- Button hints ---------------------------------------------------------------------------
+
+local FALLBACK_NAMES = {
+	[Enum.KeyCode.ButtonA] = "A",
+	[Enum.KeyCode.ButtonB] = "B",
+	[Enum.KeyCode.ButtonX] = "X",
+	[Enum.KeyCode.ButtonY] = "Y",
+	[Enum.KeyCode.ButtonL1] = "LB",
+	[Enum.KeyCode.ButtonR1] = "RB",
+	[Enum.KeyCode.ButtonL2] = "LT",
+	[Enum.KeyCode.ButtonR2] = "RT",
+	[Enum.KeyCode.ButtonDPadDown] = "D-pad Down",
+}
+
+-- The first gamepad key bound to an action.
+local function padKey(action: string): Enum.KeyCode?
+	for _, key in ipairs(InputConfig.Bindings[action] or {}) do
+		if typeof(key) == "EnumItem" and key.EnumType == Enum.KeyCode and key.Name:sub(1, 6) == "Button" then
+			return key
+		end
+	end
+	return nil
+end
+
+local hud = Instance.new("ScreenGui")
+hud.Name = "AOT_ControllerHints"
+hud.ResetOnSpawn = false
+hud.IgnoreGuiInset = true
+hud.Parent = player:WaitForChild("PlayerGui")
+
+local list = Instance.new("Frame")
+list.Name = "Hints"
+list.AnchorPoint = Vector2.new(1, 1)
+list.Position = UDim2.new(1, -24, 1, -24)
+list.Size = UDim2.fromOffset(240, 0)
+list.AutomaticSize = Enum.AutomaticSize.Y
+list.BackgroundTransparency = 1
+list.Parent = hud
+
+local layout = Instance.new("UIListLayout")
+layout.FillDirection = Enum.FillDirection.Vertical
+layout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+layout.Padding = UDim.new(0, 6)
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+layout.Parent = list
+
+local function glyph(key: Enum.KeyCode, parent: Instance, order: number)
+	local ok, image = pcall(function()
+		return UserInputService:GetImageForKeyCode(key)
+	end)
+	if ok and typeof(image) == "string" and image ~= "" then
+		local icon = Instance.new("ImageLabel")
+		icon.Size = UDim2.fromOffset(30, 30)
+		icon.BackgroundTransparency = 1
+		icon.Image = image
+		icon.LayoutOrder = order
+		icon.Parent = parent
+	else
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromOffset(0, 30)
+		label.AutomaticSize = Enum.AutomaticSize.X
+		label.BackgroundColor3 = Color3.fromRGB(235, 235, 235)
+		label.TextColor3 = Color3.fromRGB(20, 20, 22)
+		label.Font = Enum.Font.GothamBold
+		label.TextSize = 16
+		label.Text = " " .. (FALLBACK_NAMES[key] or key.Name) .. " "
+		label.LayoutOrder = order
+		label.Parent = parent
+		Instance.new("UICorner", label).CornerRadius = UDim.new(0, 6)
+	end
+end
+
+local function hintRow(keys: { Enum.KeyCode }, text: string, order: number): TextLabel?
+	if #keys == 0 then
+		return nil
+	end
+	local row = Instance.new("Frame")
+	row.Size = UDim2.fromOffset(0, 30)
+	row.AutomaticSize = Enum.AutomaticSize.X
+	row.BackgroundTransparency = 1
+	row.LayoutOrder = order
+	row.Parent = list
+	local rowLayout = Instance.new("UIListLayout")
+	rowLayout.FillDirection = Enum.FillDirection.Horizontal
+	rowLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	rowLayout.Padding = UDim.new(0, 6)
+	rowLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	rowLayout.Parent = row
+	for index, key in ipairs(keys) do
+		glyph(key, row, index)
+	end
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromOffset(0, 30)
+	label.AutomaticSize = Enum.AutomaticSize.X
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamMedium
+	label.TextSize = 18
+	label.TextColor3 = Color3.fromRGB(240, 240, 240)
+	label.TextStrokeTransparency = 0.5
+	label.Text = text
+	label.LayoutOrder = 100
+	label.Parent = row
+	return label
+end
+
+local function keysFor(...: string): { Enum.KeyCode }
+	local keys = {}
+	for _, action in ipairs({ ... }) do
+		local key = padKey(action)
+		if key then
+			table.insert(keys, key)
+		end
+	end
+	return keys
+end
+
+hintRow(keysFor("LeftHook", "RightHook"), "Hooks (hold)", 1)
+hintRow(keysFor("Boost"), "Gas", 2)
+hintRow(keysFor("Slash"), "Cut", 3)
+hintRow(keysFor("Reload"), "Reload", 4)
+local rumbleLabel = hintRow(keysFor("ToggleRumble"), "", 5)
+
+local function refreshHints()
+	hud.Enabled = InputConfig.ShowControllerHints and InputMode.IsGamepad()
+	if rumbleLabel then
+		rumbleLabel.Text = rumbleOn and "Rumble: on" or "Rumble: off"
+	end
+end
+
+InputMode.Changed:Connect(refreshHints)
+refreshHints()
+
+-- Rumble toggle ------------------------------------------------------------------------
+
+ContextActionService:BindAction("AOT_ToggleRumble", function(_, inputState)
+	if inputState == Enum.UserInputState.Begin then
+		rumbleOn = not rumbleOn
+		refreshHints()
+		if rumbleOn then
+			pulse({ motor = "Small", strength = 0.4, duration = 0.12 }) -- confirm it works
+		end
+	end
+	return Enum.ContextActionResult.Sink
+end, false, table.unpack(InputConfig.Bindings.ToggleRumble))
 </ProtectedString>
 				</Properties>
 			</Item>

@@ -1,7 +1,7 @@
 -- AOT sound.
 -- LocalScript: StarterPlayer/StarterPlayerScripts/AOT_SoundClient
 -- Requires: ReplicatedStorage/AOT_Shared/AOT_SoundConfig, AOT_ODMConfig,
---           AOT_CombatConfig, AOT_MissionConfig, AOT_Progression
+--           AOT_CombatConfig, AOT_MissionConfig, AOT_Progression, AOT_InputConfig
 --
 -- Cosmetic and local to each client. Listens to state other systems already
 -- replicate (the same signals AOT_VFXClient uses) and plays the matching
@@ -22,6 +22,7 @@ local ODMConfig = require(shared:WaitForChild("AOT_ODMConfig"))
 local CombatConfig = require(shared:WaitForChild("AOT_CombatConfig"))
 local MissionConfig = require(shared:WaitForChild("AOT_MissionConfig"))
 local Progression = require(shared:WaitForChild("AOT_Progression"))
+local InputConfig = require(shared:WaitForChild("AOT_InputConfig"))
 local Sounds = Config.Sounds
 
 local player = Players.LocalPlayer
@@ -180,17 +181,18 @@ end
 
 -- Own hook launches (input only; the server may still reject the hook) ------------
 
-local HOOK_KEYS = {
-	[Enum.KeyCode.Q] = true,
-	[Enum.KeyCode.E] = true,
-	[Enum.KeyCode.ButtonL1] = true,
-	[Enum.KeyCode.ButtonR1] = true,
-}
+local HOOK_KEYS = {}
+for _, key in ipairs(InputConfig.Bindings.LeftHook) do
+	HOOK_KEYS[key] = true
+end
+for _, key in ipairs(InputConfig.Bindings.RightHook) do
+	HOOK_KEYS[key] = true
+end
 
 -- gameProcessed is always true for these keys (AOT_ODMClient binds them with
 -- ContextActionService), so only skip while typing in a TextBox.
 UserInputService.InputBegan:Connect(function(input)
-	if not HOOK_KEYS[input.KeyCode] or UserInputService:GetFocusedTextBox() then
+	if not (HOOK_KEYS[input.KeyCode] or HOOK_KEYS[input.UserInputType]) or UserInputService:GetFocusedTextBox() then
 		return
 	end
 	local character = player.Character

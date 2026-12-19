@@ -17,11 +17,13 @@ The server script creates `ReplicatedStorage/AOT_Remotes` and its three RemoteEv
 
 | Action | Keyboard / mouse | Gamepad | Touch |
 | --- | --- | --- | --- |
-| Left hook (hold) | Q | L1 | "L" button |
-| Right hook (hold) | E | R1 | "R" button |
-| Gas boost (hold, in the air or hooked) | Space | A | "GAS" button |
+| Left hook (hold) | Q | LT | "L" button |
+| Right hook (hold) | E | RT | "R" button |
+| Gas boost (hold, in the air or hooked) | Space | LB or A | "GAS" button |
 
-Hooks aim at the mouse cursor, or at the centre of the screen on touch, gamepad or shift-lock. Holding a hook keeps it attached and reels you in. Letting go detaches it. The crosshair is white when the target is in range and the server would accept it, and red otherwise.
+Keys are set in `AOT_InputConfig.Bindings` (see [Xbox controller support](xbox-controller-support.md)).
+
+Hooks aim at the mouse cursor, or at the centre of the screen on touch, gamepad or shift-lock. On a gamepad, aim assist snaps the crosshair to a nearby valid hook point. Holding a hook keeps it attached and reels you in. Letting go detaches it. The crosshair is white when the target is in range and the server would accept it, and red otherwise.
 
 ## How it works
 

@@ -18,7 +18,7 @@ The combat server creates the `Combat_Slash`, `Combat_Reload` and `Combat_Feedba
 
 | Action | Keyboard / mouse | Gamepad | Touch |
 | --- | --- | --- | --- |
-| Slash | Left mouse button | X | "CUT" button |
+| Slash | Left mouse button | RB or X | "CUT" button |
 | Reload blades | R | Y | "RLD" button |
 
 ## Rules

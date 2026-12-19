@@ -9,18 +9,21 @@ Everything built so far, in one place file, with one checklist.
 3. Open **View → Output** so you can see errors.
 4. Press **Play** (F5).
 
-The place already has all 27 gameplay scripts in the right services, and the avatar type is set to R15. The district builds itself when the game starts. There is no Baseplate, on purpose.
+The place already has all 30 gameplay scripts in the right services, and the avatar type is set to R15. The district builds itself when the game starts. There is no Baseplate, on purpose.
 
 If the scripts change later, rebuild the file with `python3 tools/build_playtest_place.py`, or ask Claude to.
 
 ## 2. Controls
 
-| Action | Keyboard / mouse | Gamepad |
+| Action | Keyboard / mouse | Xbox controller |
 | --- | --- | --- |
-| Left / right hook (hold) | Q / E | L1 / R1 |
-| Gas boost (in the air) | Space | A |
-| Slash | Left click | X |
+| Left / right hook (hold) | Q / E | LT / RT |
+| Gas boost (in the air) | Space | LB (or A) |
+| Slash | Left click | RB (or X) |
 | Reload blades | R | Y |
+| Rumble on / off | | D-pad down |
+
+A controller plugged into your PC works in Studio too. See [Xbox controller support](xbox-controller-support.md).
 
 Stand at a **SUPPLY** wagon to refill gas and blades.
 
@@ -70,6 +73,13 @@ Mark each one ✅ or ❌ and add a few words.
 - [ ] Hooks thunk when they hit; titan footsteps thud when nearby.
 - [ ] A ping at mission start, complete and fail, and on rank-up.
 - [ ] Output has no "Failed to load sound" warnings (if it does, copy them).
+
+**Xbox controller** (plug one into your PC)
+- [ ] Button hints appear at the bottom right as soon as you touch the controller, and vanish when you use the mouse.
+- [ ] LT/RT fire hooks at the screen centre; when you're just off an edge, the crosshair snaps onto it (aim assist).
+- [ ] You can hold LB to boost and press RB to cut while still steering the camera with the right stick.
+- [ ] The controller rumbles on hook hits, cuts and nape kills, buzzes while boosting, shakes near walking titans, and pulses hard while grabbed.
+- [ ] D-pad down turns rumble off and on.
 
 **Performance**
 - [ ] Frame rate stays smooth with titans around. Press **Shift+F5** to see FPS.
