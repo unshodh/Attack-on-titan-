@@ -34,8 +34,9 @@ local Config = {
 
 	-- Blades ----------------------------------------------------------------
 	BladeDurability = 8, -- successful hits per blade pair
-	SpareBladeSets = 4, -- reloads carried; refilled on respawn
+	SpareBladeSets = 4, -- reloads carried; refilled on respawn and at supply stations
 	ReloadSeconds = 1.1,
+	SupplyRefillSeconds = 1.5, -- time standing at a supply station to restock blades
 
 	-- Equipment ---------------------------------------------------------------
 	-- When true, cutting requires the ODM_Belt accessory (see AOT_ODMConfig).
@@ -75,6 +76,7 @@ Config.Feedback = {
 	BladeBroken = "BladeBroken",
 	NoBlades = "NoBlades",
 	Reloaded = "Reloaded",
+	Resupplied = "Resupplied",
 }
 
 return Config

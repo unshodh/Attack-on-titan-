@@ -27,6 +27,15 @@ local Config = {
 	StuckSeconds = 2.5, -- no progress for this long while chasing = stuck
 	DespawnSeconds = 8, -- steam-and-fade time after death
 
+	-- Pathfinding through streets. Titans walk straight at goals closer than
+	-- PathDirectRange, or when no path exists (e.g. target on a rooftop).
+	UsePathfinding = true,
+	PathDirectRange = 35,
+	PathRecomputeSeconds = 1.5,
+	PathGoalMoveThreshold = 20, -- recompute early if the goal moved this far
+	PathAgentRadiusFraction = 0.2, -- × Height; streets must be wider than 2× this
+	PathWaypointReach = 6, -- studs; advance to the next waypoint inside this
+
 	-- Default R15 animations (Roblox's standard ones) until Titan animations
 	-- exist. Replace the ids with custom Titan animations later.
 	IdleAnimationId = "rbxassetid://507766388",

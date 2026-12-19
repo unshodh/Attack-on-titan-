@@ -29,9 +29,11 @@ local Config = {
 	GasPerSecondPerHook = 4, -- drain while each hook is attached and reeling
 	BoostGasPerSecond = 18, -- extra drain while boosting
 	BoostAcceleration = 120, -- thrust along the camera's look direction
-	-- Gas recovery while standing on the ground. Useful for playtesting; set to
-	-- 0 once resupply stations exist so gas becomes a real resource.
-	GroundGasRegenPerSecond = 6,
+	-- Gas recovery while standing on the ground. 0 makes gas a real resource:
+	-- refill at supply stations (AOT_SupplyStations). Raise it for testing in
+	-- places without stations.
+	GroundGasRegenPerSecond = 0,
+	SupplyGasPerSecond = 35, -- refill rate near a supply station
 
 	-- Movement limits -------------------------------------------------------
 	MaxSpeed = 165, -- client clamps total speed to this

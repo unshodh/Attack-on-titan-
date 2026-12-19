@@ -13,9 +13,10 @@
 --             (AOT_DisarmedUntil) frees them, otherwise they are eaten
 --   limbs   - leg cuts (AOT_CrippledUntil) stop it walking; arm cuts stop grabs
 --   death   - when AOT_Dead is set (nape cut) it topples, steams and fades
--- Movement uses Humanoid:MoveTo in straight lines. Pathfinding around
--- buildings comes with the district map.
+-- Movement follows PathfindingService paths through the streets, and goes
+-- straight at nearby goals or when no path exists.
 
+local PathfindingService = game:GetService("PathfindingService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -86,7 +87,24 @@ function Controller.new(model: Model, spawnPosition: Vector3, wanderRadius: numb
 		neckPitch = 0,
 		armRaise = 0,
 		animations = {},
+
+		path = nil :: Path?,
+		pathPending = false,
+		waypoints = nil :: { Vector3 }?,
+		waypointIndex = 0,
+		pathGoal = nil :: Vector3?,
+		pathExpiresAt = 0,
 	}, Controller)
+
+	if Config.UsePathfinding then
+		self.path = PathfindingService:CreatePath({
+			AgentRadius = typeConfig.Height * Config.PathAgentRadiusFraction,
+			AgentHeight = typeConfig.Height,
+			AgentCanJump = false,
+			AgentCanClimb = false,
+			WaypointSpacing = 12,
+		})
+	end
 
 	self.neckC0 = self.neck and self.neck.C0
 	self.shoulderC0 = self.shoulder and self.shoulder.C0
@@ -305,6 +323,64 @@ function Controller:_checkStuck(now: number, tryingToMove: boolean)
 	end
 end
 
+-- Pathfinding -------------------------------------------------------------------
+
+function Controller:_requestPath(goal: Vector3, now: number)
+	self.pathPending = true
+	local start = self.root.Position
+	-- ComputeAsync yields, so it runs off the shared AI loop.
+	task.spawn(function()
+		local ok = pcall(function()
+			self.path:ComputeAsync(start, goal)
+		end)
+		if self.dead then
+			return
+		end
+		self.pathPending = false
+		self.pathGoal = goal
+		if ok and self.path.Status == Enum.PathStatus.Success then
+			self.waypoints = {}
+			for _, waypoint in ipairs(self.path:GetWaypoints()) do
+				table.insert(self.waypoints, waypoint.Position)
+			end
+			self.waypointIndex = 2 -- the first waypoint is the start position
+			self.pathExpiresAt = os.clock() + Config.PathRecomputeSeconds
+		else
+			-- No route (often a target on a rooftop): walk straight and let the
+			-- stuck handling take over; retry less often.
+			self.waypoints = nil
+			self.pathExpiresAt = os.clock() + Config.PathRecomputeSeconds * 2
+		end
+	end)
+end
+
+function Controller:_moveToward(goal: Vector3, now: number)
+	if not self.path or flat(goal - self.root.Position).Magnitude <= Config.PathDirectRange then
+		self.humanoid:MoveTo(goal)
+		return
+	end
+
+	local goalMoved = not self.pathGoal or flat(goal - self.pathGoal).Magnitude > Config.PathGoalMoveThreshold
+	if not self.pathPending and (goalMoved or now >= self.pathExpiresAt) then
+		self:_requestPath(goal, now)
+	end
+
+	local waypoints = self.waypoints
+	if not waypoints or goalMoved then
+		self.humanoid:MoveTo(goal) -- until a fresh path arrives
+		return
+	end
+	while self.waypointIndex <= #waypoints
+		and flat(waypoints[self.waypointIndex] - self.root.Position).Magnitude <= Config.PathWaypointReach do
+		self.waypointIndex += 1
+	end
+	if self.waypointIndex > #waypoints then
+		self.humanoid:MoveTo(goal)
+	else
+		self.humanoid:MoveTo(waypoints[self.waypointIndex])
+	end
+end
+
 -- Head and arm poses --------------------------------------------------------------
 
 function Controller:_updatePose(dt: number, lookAt: Vector3?, armTarget: number)
@@ -416,7 +492,7 @@ function Controller:Update(now: number, dt: number)
 	end
 	self.humanoid.WalkSpeed = speed
 	if moveGoal and speed > 0 then
-		self.humanoid:MoveTo(moveGoal)
+		self:_moveToward(moveGoal, now)
 	else
 		self.humanoid:MoveTo(self.root.Position)
 	end

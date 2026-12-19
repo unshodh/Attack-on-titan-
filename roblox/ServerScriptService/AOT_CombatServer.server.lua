@@ -20,6 +20,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local shared = ReplicatedStorage:WaitForChild("AOT_Shared")
 local Config = require(shared:WaitForChild("AOT_CombatConfig"))
 local CombatMath = require(shared:WaitForChild("AOT_CombatMath"))
+local SupplyStations = require(shared:WaitForChild("AOT_SupplyStations"))
 local Feedback = Config.Feedback
 
 -- Remotes and server events -------------------------------------------------------
@@ -53,6 +54,7 @@ type CombatState = {
 	spares: number,
 	reloading: boolean,
 	lastSlash: number,
+	nearSupplySince: number?,
 }
 
 local states: { [Player]: CombatState } = {}
@@ -270,6 +272,7 @@ local function setupCharacter(player: Player, character: Model)
 		spares = Config.SpareBladeSets,
 		reloading = false,
 		lastSlash = 0,
+		nearSupplySince = nil,
 	}
 	states[player] = state
 	publish(state)
@@ -303,6 +306,30 @@ end)
 for _, player in ipairs(Players:GetPlayers()) do
 	bindPlayer(player)
 end
+
+-- Supply stations: restock blades after standing at one briefly ----------------
+
+task.spawn(function()
+	while true do
+		task.wait(0.25)
+		local now = os.clock()
+		for player, state in pairs(states) do
+			if not isAlive(state) or state.reloading or not SupplyStations.IsNear(state.root.Position) then
+				state.nearSupplySince = nil
+			elseif not state.nearSupplySince then
+				state.nearSupplySince = now
+			elseif now - state.nearSupplySince >= Config.SupplyRefillSeconds then
+				state.nearSupplySince = now
+				if state.durability < Config.BladeDurability or state.spares < Config.SpareBladeSets then
+					state.durability = Config.BladeDurability
+					state.spares = Config.SpareBladeSets
+					publish(state)
+					feedbackRemote:FireClient(player, Feedback.Resupplied, state.spares)
+				end
+			end
+		end
+	end
+end)
 
 -- Nape regeneration -----------------------------------------------------------
 

@@ -110,6 +110,8 @@ feedbackRemote.OnClientEvent:Connect(function(kind: string, value: any, extra: a
 		showPopup(value > 0 and "BLADES DULL: RELOAD" or "NO SPARE BLADES", RED, 24)
 	elseif kind == Feedback.Reloaded then
 		showPopup(("BLADES READY  (%d spare)"):format(value), WHITE, 22)
+	elseif kind == Feedback.Resupplied then
+		showPopup(("RESUPPLIED  (%d spare)"):format(value), GOLD, 22)
 	end
 end)
 

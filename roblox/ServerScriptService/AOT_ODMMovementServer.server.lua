@@ -18,6 +18,7 @@ local RunService = game:GetService("RunService")
 local shared = ReplicatedStorage:WaitForChild("AOT_Shared")
 local Config = require(shared:WaitForChild("AOT_ODMConfig"))
 local Physics = require(shared:WaitForChild("AOT_ODMPhysics"))
+local SupplyStations = require(shared:WaitForChild("AOT_SupplyStations"))
 
 -- Remotes ---------------------------------------------------------------------
 
@@ -394,6 +395,9 @@ RunService.Heartbeat:Connect(function(dt)
 		local hooks = attachedHookCount(state)
 		local grounded = state.humanoid.FloorMaterial ~= Enum.Material.Air
 		local rate = Physics.GasRate(hooks, state.boosting, grounded, Config)
+		if hooks == 0 and not state.boosting and SupplyStations.IsNear(state.root.Position) then
+			rate = Config.SupplyGasPerSecond
+		end
 		if rate ~= 0 then
 			local before = state.gas
 			setGas(state, before + rate * dt)

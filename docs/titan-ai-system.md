@@ -88,7 +88,7 @@ The builder applies the type's stats, attributes and the `AOT_Titan` tag itself.
 
 ## Known limitations (v1)
 
-- **No pathfinding:** titans walk in straight lines and use the stuck behaviour to get around obstacles. Proper pathfinding through streets comes with the district map.
+- **Pathfinding added:** titans now path through streets (see [District 01](district-01-playable-map.md#titan-pathfinding)).
 - **Placeholder look:** placeholder titans are plain scaled R15 bodies using default player animations. Real titan models, animations, faces, sounds and footstep shake are still to come.
 - **Simple grab and death poses:** the grab is a raised arm on the shoulder joint (no hand-closing or eating animation), and death is a stiff topple.
 - **Only the right hand grabs.**
@@ -97,4 +97,4 @@ The builder applies the type's stats, attributes and the `AOT_Titan` tag itself.
 
 ## Next steps
 
-First playable district: Wall section, streets and rooftops, titan spawns, a resupply station for gas and blades, and pathfinding for titans.
+[District 01](district-01-playable-map.md) is done, including titan pathfinding. Next: missions and progression.
