@@ -62,6 +62,7 @@ type PlayerState = {
 	boosting: boolean,
 	gas: number,
 	publishedGas: number,
+	maxGas: number, -- MaxGas × the player's rank perk, fixed for this life
 	overSpeedTime: number,
 	lastSpeedWarn: number,
 }
@@ -110,8 +111,8 @@ end
 -- Gas changes every frame; only replicate it in half-unit steps (and always at
 -- empty/full) to keep network traffic low.
 local function setGas(state: PlayerState, gas: number)
-	state.gas = math.clamp(gas, 0, Config.MaxGas)
-	local atLimit = state.gas == 0 or state.gas == Config.MaxGas
+	state.gas = math.clamp(gas, 0, state.maxGas)
+	local atLimit = state.gas == 0 or state.gas == state.maxGas
 	if math.abs(state.gas - state.publishedGas) >= 0.5 or (atLimit and state.gas ~= state.publishedGas) then
 		state.publishedGas = state.gas
 		state.character:SetAttribute(Config.GasAttribute, state.gas)
@@ -342,13 +343,22 @@ local function setupCharacter(player: Player, character: Model)
 		root = root,
 		sides = sides,
 		boosting = false,
-		gas = Config.MaxGas,
-		publishedGas = Config.MaxGas,
+		gas = 0,
+		publishedGas = 0,
+		maxGas = Config.MaxGas,
 		overSpeedTime = 0,
 		lastSpeedWarn = -math.huge,
 	}
+	-- Rank perk (set by AOT_ProgressionService); applies from this spawn on.
+	local perk = player:GetAttribute(Config.GasPerkAttribute)
+	if typeof(perk) == "number" and perk > 0 then
+		state.maxGas = Config.MaxGas * perk
+	end
+	state.gas = state.maxGas
+	state.publishedGas = state.maxGas
 	states[player] = state
-	character:SetAttribute(Config.GasAttribute, Config.MaxGas)
+	character:SetAttribute(Config.MaxGasAttribute, state.maxGas)
+	character:SetAttribute(Config.GasAttribute, state.maxGas)
 
 	humanoid.Died:Connect(function()
 		if states[player] == state then

@@ -24,6 +24,8 @@ local DUMMY_ATTRIBUTE = "AOT_TrainingDummy"
 local TITANS_ENABLED_ATTRIBUTE = "AOT_TitansEnabled"
 local TITAN_MULTIPLIER_ATTRIBUTE = "AOT_TitanCountMultiplier"
 
+local getProgressEvent -- defined with the server events below
+
 -- Shared state ----------------------------------------------------------------
 
 local state = ReplicatedStorage:FindFirstChild(Config.StateFolderName) or Instance.new("Folder")
@@ -59,15 +61,6 @@ end
 -- Players ---------------------------------------------------------------------
 
 local function bindPlayer(player: Player)
-	local leaderstats = player:FindFirstChild("leaderstats") or Instance.new("Folder")
-	leaderstats.Name = "leaderstats"
-	leaderstats.Parent = player
-	if not leaderstats:FindFirstChild("Missions") then
-		local missions = Instance.new("IntValue")
-		missions.Name = "Missions"
-		missions.Parent = leaderstats
-	end
-
 	player.CharacterAdded:Connect(function(character)
 		local humanoid = character:WaitForChild("Humanoid", 10)
 		if not humanoid then
@@ -87,7 +80,26 @@ for _, player in ipairs(Players:GetPlayers()) do
 	task.spawn(bindPlayer, player)
 end
 
--- Titan kills -----------------------------------------------------------------
+-- Server events -----------------------------------------------------------------
+
+-- ProgressEvent(player, kind) is consumed by AOT_ProgressionService. Created
+-- here too so missions work even before that service is installed.
+function getProgressEvent(): BindableEvent
+	local events = ServerStorage:FindFirstChild("AOT_ServerEvents")
+	if not events then
+		events = Instance.new("Folder")
+		events.Name = "AOT_ServerEvents"
+		events.Parent = ServerStorage
+	end
+	local event = events:FindFirstChild("ProgressEvent")
+	if not event then
+		event = Instance.new("BindableEvent")
+		event.Name = "ProgressEvent"
+		event.Parent = events
+	end
+	return event
+end
+
 
 task.spawn(function()
 	local titanKilled = ServerStorage:WaitForChild("AOT_ServerEvents"):WaitForChild("TitanKilled")
@@ -261,14 +273,10 @@ end
 local function runResult(success: boolean, reason: string)
 	phase = Phases.Result
 	setTitans(false)
-	if success then
-		for _, player in ipairs(Players:GetPlayers()) do
-			local leaderstats = player:FindFirstChild("leaderstats")
-			local missions = leaderstats and leaderstats:FindFirstChild("Missions")
-			if missions then
-				missions.Value += 1
-			end
-		end
+	-- XP and mission stats for everyone present (AOT_ProgressionService).
+	local progressEvent = getProgressEvent()
+	for _, player in ipairs(Players:GetPlayers()) do
+		progressEvent:Fire(player, success and "MissionSuccess" or "MissionFailed")
 	end
 	publish({
 		Phase = phase,

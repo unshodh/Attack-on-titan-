@@ -77,6 +77,7 @@ Keep source files, implementation notes, setup instructions, and decisions in th
 - [Titan AI system (v1)](docs/titan-ai-system.md): Pure and Abnormal Titans that wander, chase, grab and eat players, react to limb cuts and die from nape cuts. Includes spawning and placeholder giants until Titan models are imported.
 - [District 01 playable map (v1)](docs/district-01-playable-map.md): walled district with a breached gate, streets, rooftops, supply stations, training yard, Titan spawns and pathfinding.
 - [Missions and rounds (v1)](docs/missions-and-rounds.md): intermission → mission → result loop with Titan Extermination, Seal the Breach and Rooftop Rescue, squad lives and a mission HUD.
+- [Progression (v1)](docs/progression-system.md): saved stats (DataStore), XP, seven ranks from Trainee to Captain, and stacking rank perks.
 
 ## Current ODM modeling handoff
 

@@ -13,6 +13,7 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("AOT_Shared"):WaitForChild("AOT_MissionConfig"))
 
@@ -24,6 +25,16 @@ local GRABBED_ATTRIBUTE = "AOT_Grabbed"
 local Missions = {}
 
 -- Shared helpers ------------------------------------------------------------------
+
+-- Credits one player with a progress event (XP and stats in
+-- AOT_ProgressionService). Silent when that service isn't installed.
+local function creditPlayer(player: Player, kind: string)
+	local events = ServerStorage:FindFirstChild("AOT_ServerEvents")
+	local event = events and events:FindFirstChild("ProgressEvent")
+	if event then
+		event:Fire(player, kind)
+	end
+end
 
 local function flatDistance(a: Vector3, b: Vector3): number
 	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
@@ -306,11 +317,12 @@ Missions.Rescue = {
 		for index = #soldiers, 1, -1 do
 			local soldier = soldiers[index]
 			local position = soldier:GetPivot().Position
-			for _, root in pairs(roots) do
+			for player, root in pairs(roots) do
 				if (root.Position - position).Magnitude <= ctx.def.RescueRadius then
 					soldier:Destroy()
 					table.remove(soldiers, index)
 					ctx.progress += 1
+					creditPlayer(player, "SoldierRescued")
 					break
 				end
 			end

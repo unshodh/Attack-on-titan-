@@ -71,6 +71,8 @@ local Config = {
 	BoostRemote = "ODM_Boost",
 	StateFolderName = "ODM_State", -- lives under the character
 	GasAttribute = "ODM_Gas",
+	MaxGasAttribute = "ODM_MaxGas", -- per character: MaxGas × rank perk
+	GasPerkAttribute = "AOT_PerkGasMultiplier", -- on the Player, set by AOT_ProgressionService
 	GrabbedAttribute = "AOT_Grabbed", -- set by Titan AI while a Titan holds the player
 }
 

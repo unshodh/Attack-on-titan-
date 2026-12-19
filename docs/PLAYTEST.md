@@ -9,7 +9,7 @@ Everything built so far, in one place file, with one checklist.
 3. Open **View → Output** so you can see errors.
 4. Press **Play** (F5).
 
-The place already has all 20 gameplay scripts in the right services, and the avatar type is set to R15. The district builds itself when the game starts. There is no Baseplate, on purpose.
+The place already has all 23 gameplay scripts in the right services, and the avatar type is set to R15. The district builds itself when the game starts. There is no Baseplate, on purpose.
 
 If the scripts change later, rebuild the file with `python3 tools/build_playtest_place.py`, or ask Claude to.
 
@@ -51,6 +51,11 @@ Mark each one ✅ or ❌ and add a few words.
 **Missions**
 - [ ] The top panel counts down; at zero a mission banner appears.
 - [ ] The mission can be completed, or failed, and the result banner shows.
+
+**Progression**
+- [ ] Bottom-left shows your rank (Trainee) and an XP bar. Titan kills and mission results show "+XP".
+- [ ] It says "Progress is not being saved". That's expected in an unpublished test file.
+- [ ] Reaching 300 XP shows "PROMOTED: CADET", and your gas bar holds more after your next spawn.
 
 **Performance**
 - [ ] Frame rate stays smooth with titans around. Press **Shift+F5** to see FPS.

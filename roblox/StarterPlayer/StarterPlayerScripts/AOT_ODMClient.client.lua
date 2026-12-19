@@ -249,7 +249,8 @@ end
 RunService.Heartbeat:Connect(function(dt)
 	-- HUD updates run even when the character is missing.
 	local gas = character and character:GetAttribute(Config.GasAttribute) or 0
-	local gasFraction = math.clamp(gas / Config.MaxGas, 0, 1)
+	local maxGas = character and character:GetAttribute(Config.MaxGasAttribute) or Config.MaxGas
+	local gasFraction = math.clamp(gas / maxGas, 0, 1)
 	gasFill.Size = UDim2.fromScale(gasFraction, 1)
 	gasFill.BackgroundColor3 = gasFraction > 0.2 and Color3.fromRGB(225, 230, 235) or Color3.fromRGB(220, 90, 70)
 

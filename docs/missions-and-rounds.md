@@ -15,7 +15,7 @@ This step also updated these earlier files. Re-copy them if you installed them b
 - `AOT_TitanConfig` and `AOT_TitanService`: spawning can now be paused and scaled by missions. Spawns keep topping up to their count instead of only replacing deaths.
 - `AOT_DistrictBuilder`: adds the `Mission_Breach` marker. If you baked the district into your place, run `.Clear()` then `.Build()` again.
 
-The mission service creates `ReplicatedStorage/AOT_MissionState`, a folder whose attributes hold the live mission state, and adds `leaderstats/Missions` (missions won).
+The mission service creates `ReplicatedStorage/AOT_MissionState`, a folder whose attributes hold the live mission state, and reports mission results to the [progression system](progression-system.md), which owns `leaderstats`.
 
 ## Round flow
 
@@ -25,7 +25,7 @@ The mission service creates `ReplicatedStorage/AOT_MissionState`, a folder whose
    - Titans switch on, with the mission's count multiplier: for example ×1.5 means a spawn with `MaxAlive = 2` keeps 3 alive.
    - The squad shares a pool of **lives**: 3, plus 1 per extra player. Each death costs one, including being eaten.
    - **Win:** complete the objective. **Lose:** the timer runs out, or lives reach 0.
-3. **Result** (8 s): "MISSION COMPLETE" or "MISSION FAILED" with the reason. Titans stop. On a win, everyone in the server gets +1 `Missions`.
+3. **Result** (8 s): "MISSION COMPLETE" or "MISSION FAILED" with the reason. Titans stop. Everyone in the server gets mission XP, and on a win +1 `Missions` (see [progression](progression-system.md)).
 
 The next mission is chosen at random and never repeats the last one. Set `Rotation = "InOrder"` to cycle through them instead.
 
@@ -88,8 +88,7 @@ All numbers are in `AOT_MissionConfig`.
 
 ## Known limitations (v1)
 
-- **No saving yet:** Kills and Missions reset when you leave. Saving stats and ranks is the next step.
-- **No rewards beyond the counter**, such as ranks or gear upgrades.
+- **Saving:** stats, XP and ranks are covered by the [progression system](progression-system.md).
 - **No mid-round joining limits:** players who join mid-mission just play, and the goals don't rescale.
 - **No spectating:** dead players simply respawn on the Wall while lives remain.
 - **No mission audio or music.**

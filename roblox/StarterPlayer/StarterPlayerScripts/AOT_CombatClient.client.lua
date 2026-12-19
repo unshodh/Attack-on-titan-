@@ -218,7 +218,8 @@ RunService.Heartbeat:Connect(function()
 		bladeLabel.TextColor3 = GREY
 		return
 	end
-	local bar = string.rep("|", durability) .. string.rep(".", math.max(0, Config.BladeDurability - durability))
+	local bladeMax = character:GetAttribute(Config.BladeMaxAttribute) or Config.BladeDurability
+	local bar = string.rep("|", durability) .. string.rep(".", math.max(0, bladeMax - durability))
 	bladeLabel.Text = ("BLADES  %s   x%d"):format(bar, spares)
 	bladeLabel.TextColor3 = durability > 0 and WHITE or RED
 end)

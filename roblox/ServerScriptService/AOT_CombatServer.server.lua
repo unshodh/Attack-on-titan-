@@ -7,8 +7,10 @@
 --     and the part is within reach of the server's view of the player
 --   * computes damage from the server's view of relative speed
 --   * owns blade durability, spare blades, reloads, nape health and kills
---   * fires ServerStorage/AOT_ServerEvents/TitanKilled(killer, titan) and
---     counts kills on leaderstats for later progression systems
+--   * fires ServerStorage/AOT_ServerEvents/TitanKilled(killer, titan); kill
+--     counts and XP are handled by AOT_ProgressionService
+--   * applies rank perks (blade durability, spares, reload time, damage)
+--     from Player attributes when a character spawns
 -- The client only proposes which part it is cutting.
 
 local CollectionService = game:GetService("CollectionService")
@@ -55,6 +57,11 @@ type CombatState = {
 	reloading: boolean,
 	lastSlash: number,
 	nearSupplySince: number?,
+	-- Per-life values including rank perks.
+	maxDurability: number,
+	maxSpares: number,
+	reloadSeconds: number,
+	damageMultiplier: number,
 }
 
 local states: { [Player]: CombatState } = {}
@@ -63,6 +70,7 @@ local states: { [Player]: CombatState } = {}
 local damagedNapes: { [Model]: number } = {}
 
 local function publish(state: CombatState)
+	state.character:SetAttribute(Config.BladeMaxAttribute, state.maxDurability)
 	state.character:SetAttribute(Config.DurabilityAttribute, state.durability)
 	state.character:SetAttribute(Config.SpareBladesAttribute, state.spares)
 	state.character:SetAttribute(Config.ReloadingAttribute, state.reloading)
@@ -134,12 +142,6 @@ local function spawnCutEffect(position: Vector3, isNape: boolean)
 	Debris:AddItem(attachment, 2)
 end
 
-local function getKillsStat(player: Player): IntValue?
-	local leaderstats = player:FindFirstChild("leaderstats")
-	local kills = leaderstats and leaderstats:FindFirstChild("Kills")
-	return kills and kills:IsA("IntValue") and kills or nil
-end
-
 local function killTitan(titan: Model, killer: Player)
 	titan:SetAttribute(Config.NapeHealthAttribute, 0)
 	titan:SetAttribute(Config.DeadAttribute, true)
@@ -147,10 +149,6 @@ local function killTitan(titan: Model, killer: Player)
 	local humanoid = titan:FindFirstChildOfClass("Humanoid")
 	if humanoid then
 		humanoid.Health = 0
-	end
-	local kills = getKillsStat(killer)
-	if kills then
-		kills.Value += 1
 	end
 	titanKilledEvent:Fire(killer, titan)
 end
@@ -194,7 +192,7 @@ local function onSlash(player: Player, part: any)
 		return
 	end
 
-	local damage = CombatMath.Damage(relativeSpeed, Config)
+	local damage = CombatMath.Damage(relativeSpeed, Config) * state.damageMultiplier
 	local kind = CombatMath.ClassifyPart(part.Name, Config.NapePartName)
 
 	if kind == "Nape" then
@@ -228,7 +226,7 @@ local function onReload(player: Player)
 	if not state or not isAlive(state) or state.reloading then
 		return
 	end
-	if state.durability >= Config.BladeDurability then
+	if state.durability >= state.maxDurability then
 		return
 	end
 	if state.spares <= 0 then
@@ -238,13 +236,13 @@ local function onReload(player: Player)
 
 	state.reloading = true
 	publish(state)
-	task.delay(Config.ReloadSeconds, function()
+	task.delay(state.reloadSeconds, function()
 		if states[player] ~= state then
 			return -- died or respawned mid-reload
 		end
 		state.reloading = false
 		if isAlive(state) then
-			state.durability = Config.BladeDurability
+			state.durability = state.maxDurability
 			state.spares -= 1
 			feedbackRemote:FireClient(player, Feedback.Reloaded, state.spares)
 		end
@@ -264,30 +262,32 @@ local function setupCharacter(player: Player, character: Model)
 	if not humanoid or not root or player.Character ~= character then
 		return
 	end
+	-- Rank perks (set by AOT_ProgressionService); fixed for this life.
+	local function perk(attribute: string, default: number): number
+		local value = player:GetAttribute(attribute)
+		return typeof(value) == "number" and value or default
+	end
+	local maxDurability = Config.BladeDurability + math.max(0, perk(Config.Perks.ExtraBladeDurability, 0))
+	local maxSpares = Config.SpareBladeSets + math.max(0, perk(Config.Perks.ExtraSpareBlades, 0))
 	local state: CombatState = {
 		character = character,
 		humanoid = humanoid,
 		root = root,
-		durability = Config.BladeDurability,
-		spares = Config.SpareBladeSets,
+		durability = maxDurability,
+		spares = maxSpares,
 		reloading = false,
 		lastSlash = 0,
 		nearSupplySince = nil,
+		maxDurability = maxDurability,
+		maxSpares = maxSpares,
+		reloadSeconds = Config.ReloadSeconds * math.clamp(perk(Config.Perks.ReloadMultiplier, 1), 0.2, 2),
+		damageMultiplier = math.clamp(perk(Config.Perks.DamageMultiplier, 1), 0.5, 2),
 	}
 	states[player] = state
 	publish(state)
 end
 
 local function bindPlayer(player: Player)
-	local leaderstats = player:FindFirstChild("leaderstats") or Instance.new("Folder")
-	leaderstats.Name = "leaderstats"
-	leaderstats.Parent = player
-	if not leaderstats:FindFirstChild("Kills") then
-		local kills = Instance.new("IntValue")
-		kills.Name = "Kills"
-		kills.Parent = leaderstats
-	end
-
 	player.CharacterAdded:Connect(function(character)
 		setupCharacter(player, character)
 	end)
@@ -320,9 +320,9 @@ task.spawn(function()
 				state.nearSupplySince = now
 			elseif now - state.nearSupplySince >= Config.SupplyRefillSeconds then
 				state.nearSupplySince = now
-				if state.durability < Config.BladeDurability or state.spares < Config.SpareBladeSets then
-					state.durability = Config.BladeDurability
-					state.spares = Config.SpareBladeSets
+				if state.durability < state.maxDurability or state.spares < state.maxSpares then
+					state.durability = state.maxDurability
+					state.spares = state.maxSpares
 					publish(state)
 					feedbackRemote:FireClient(player, Feedback.Resupplied, state.spares)
 				end

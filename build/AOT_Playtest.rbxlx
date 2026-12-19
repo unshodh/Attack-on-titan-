@@ -83,6 +83,8 @@ local Config = {
 	BoostRemote = "ODM_Boost",
 	StateFolderName = "ODM_State", -- lives under the character
 	GasAttribute = "ODM_Gas",
+	MaxGasAttribute = "ODM_MaxGas", -- per character: MaxGas × rank perk
+	GasPerkAttribute = "AOT_PerkGasMultiplier", -- on the Player, set by AOT_ProgressionService
 	GrabbedAttribute = "AOT_Grabbed", -- set by Titan AI while a Titan holds the player
 }
 
@@ -249,6 +251,7 @@ local Config = {
 	TitanKilledEvent = "TitanKilled", -- BindableEvent(killer: Player, titan: Model)
 
 	DurabilityAttribute = "AOT_BladeDurability", -- on the character
+	BladeMaxAttribute = "AOT_BladeMax", -- on the character: durability including rank perk
 	SpareBladesAttribute = "AOT_SpareBlades",
 	ReloadingAttribute = "AOT_Reloading",
 	NapeHealthAttribute = "AOT_NapeHealth", -- on the Titan model
@@ -256,6 +259,14 @@ local Config = {
 	DeadAttribute = "AOT_Dead",
 	TrainingDummyAttribute = "AOT_TrainingDummy",
 	GrabbedAttribute = "AOT_Grabbed", -- set by Titan AI; held players cannot cut
+}
+
+-- Rank perk attributes on the Player, set by AOT_ProgressionService.
+Config.Perks = {
+	ExtraBladeDurability = "AOT_PerkExtraBladeDurability",
+	ExtraSpareBlades = "AOT_PerkExtraSpareBlades",
+	ReloadMultiplier = "AOT_PerkReloadMultiplier",
+	DamageMultiplier = "AOT_PerkDamageMultiplier",
 }
 
 -- Feedback kinds sent to the attacking client.
@@ -550,13 +561,122 @@ return Config
 </ProtectedString>
 				</Properties>
 			</Item>
+			<Item class="ModuleScript" referent="RBX0000000C">
+				<Properties>
+					<string name="Name">AOT_Progression</string>
+					<ProtectedString name="Source">-- AOT progression: ranks, XP rewards and perks.
+-- ModuleScript: ReplicatedStorage/AOT_Shared/AOT_Progression
+-- Shared by AOT_ProgressionService (server: saving, XP, perks) and
+-- AOT_ProgressionClient (rank HUD). Pure data and helpers.
+
+local Progression = {}
+
+-- XP rewards ------------------------------------------------------------------
+
+Progression.XP = {
+	KillByType = { Pure = 40, Abnormal = 75 }, -- training dummies give nothing
+	KillDefault = 40, -- any other titan type
+	MissionSuccess = 150, -- everyone in the server when a mission is won
+	MissionFailed = 30, -- everyone in the server, for taking part
+	SoldierRescued = 30, -- the player who reached the soldier
+}
+
+-- Ranks -----------------------------------------------------------------------
+-- Each rank's perks are added on top of every lower rank's perks.
+-- Perk keys:
+--   GasMultiplier        × max gas (multiplies with lower ranks)
+--   ExtraSpareBlades     + spare blade sets
+--   ExtraBladeDurability + hits per blade pair
+--   ReloadMultiplier     × reload time (multiplies)
+--   DamageMultiplier     × slash damage (multiplies)
+
+Progression.Ranks = {
+	{ Name = "Trainee", XP = 0, Perks = {}, Description = "Basic training complete." },
+	{ Name = "Cadet", XP = 300, Perks = { GasMultiplier = 1.1 }, Description = "+10% gas capacity" },
+	{ Name = "Soldier", XP = 900, Perks = { ExtraSpareBlades = 1 }, Description = "+1 spare blade set" },
+	{ Name = "Veteran", XP = 2000, Perks = { ExtraBladeDurability = 2 }, Description = "+2 hits per blade pair" },
+	{ Name = "Squad Leader", XP = 3800, Perks = { GasMultiplier = 1.1, ReloadMultiplier = 0.8 }, Description = "+10% gas, 20% faster reload" },
+	{ Name = "Section Commander", XP = 6500, Perks = { ExtraSpareBlades = 1 }, Description = "+1 spare blade set" },
+	{ Name = "Captain", XP = 10000, Perks = { DamageMultiplier = 1.1 }, Description = "+10% slash damage" },
+}
+
+-- Player attributes the server sets; other systems read the perk ones when
+-- a character spawns (so perks apply from the next spawn).
+Progression.Attributes = {
+	XP = "AOT_XP",
+	RankIndex = "AOT_RankIndex",
+	RankName = "AOT_RankName",
+	Saving = "AOT_ProgressSaving", -- false when DataStores are unavailable
+	Loaded = "AOT_ProgressLoaded", -- true once saved data has been applied
+	GasMultiplier = "AOT_PerkGasMultiplier",
+	ExtraSpareBlades = "AOT_PerkExtraSpareBlades",
+	ExtraBladeDurability = "AOT_PerkExtraBladeDurability",
+	ReloadMultiplier = "AOT_PerkReloadMultiplier",
+	DamageMultiplier = "AOT_PerkDamageMultiplier",
+}
+
+-- Index into Ranks for an XP total.
+function Progression.RankIndexForXP(xp: number): number
+	local index = 1
+	for i, rank in ipairs(Progression.Ranks) do
+		if xp &gt;= rank.XP then
+			index = i
+		end
+	end
+	return index
+end
+
+-- Combined perks for everything up to and including rankIndex.
+function Progression.PerksForRank(rankIndex: number)
+	local perks = {
+		GasMultiplier = 1,
+		ExtraSpareBlades = 0,
+		ExtraBladeDurability = 0,
+		ReloadMultiplier = 1,
+		DamageMultiplier = 1,
+	}
+	for i = 1, math.min(rankIndex, #Progression.Ranks) do
+		local rankPerks = Progression.Ranks[i].Perks
+		perks.GasMultiplier *= rankPerks.GasMultiplier or 1
+		perks.ExtraSpareBlades += rankPerks.ExtraSpareBlades or 0
+		perks.ExtraBladeDurability += rankPerks.ExtraBladeDurability or 0
+		perks.ReloadMultiplier *= rankPerks.ReloadMultiplier or 1
+		perks.DamageMultiplier *= rankPerks.DamageMultiplier or 1
+	end
+	return perks
+end
+
+-- Progress toward the next rank: (fraction 0-1, xpIntoRank, xpNeeded).
+-- At max rank: (1, 0, 0).
+function Progression.RankProgress(xp: number): (number, number, number)
+	local index = Progression.RankIndexForXP(xp)
+	local current = Progression.Ranks[index]
+	local nextRank = Progression.Ranks[index + 1]
+	if not nextRank then
+		return 1, 0, 0
+	end
+	local span = nextRank.XP - current.XP
+	local into = xp - current.XP
+	return math.clamp(into / span, 0, 1), into, span
+end
+
+-- Reads a perk attribute from a player with a safe default.
+function Progression.GetPerk(player: Player, key: string, default: number): number
+	local value = player:GetAttribute(Progression.Attributes[key])
+	return typeof(value) == "number" and value or default
+end
+
+return Progression
+</ProtectedString>
+				</Properties>
+			</Item>
 		</Item>
 	</Item>
 	<Item class="ServerScriptService" referent="RBX00000002">
 		<Properties>
 			<string name="Name">ServerScriptService</string>
 		</Properties>
-		<Item class="Script" referent="RBX0000000C">
+		<Item class="Script" referent="RBX0000000D">
 			<Properties>
 				<string name="Name">AOT_ODMMovementServer</string>
 				<ProtectedString name="Source">-- AOT ODM movement server.
@@ -623,6 +743,7 @@ type PlayerState = {
 	boosting: boolean,
 	gas: number,
 	publishedGas: number,
+	maxGas: number, -- MaxGas × the player's rank perk, fixed for this life
 	overSpeedTime: number,
 	lastSpeedWarn: number,
 }
@@ -671,8 +792,8 @@ end
 -- Gas changes every frame; only replicate it in half-unit steps (and always at
 -- empty/full) to keep network traffic low.
 local function setGas(state: PlayerState, gas: number)
-	state.gas = math.clamp(gas, 0, Config.MaxGas)
-	local atLimit = state.gas == 0 or state.gas == Config.MaxGas
+	state.gas = math.clamp(gas, 0, state.maxGas)
+	local atLimit = state.gas == 0 or state.gas == state.maxGas
 	if math.abs(state.gas - state.publishedGas) &gt;= 0.5 or (atLimit and state.gas ~= state.publishedGas) then
 		state.publishedGas = state.gas
 		state.character:SetAttribute(Config.GasAttribute, state.gas)
@@ -903,13 +1024,22 @@ local function setupCharacter(player: Player, character: Model)
 		root = root,
 		sides = sides,
 		boosting = false,
-		gas = Config.MaxGas,
-		publishedGas = Config.MaxGas,
+		gas = 0,
+		publishedGas = 0,
+		maxGas = Config.MaxGas,
 		overSpeedTime = 0,
 		lastSpeedWarn = -math.huge,
 	}
+	-- Rank perk (set by AOT_ProgressionService); applies from this spawn on.
+	local perk = player:GetAttribute(Config.GasPerkAttribute)
+	if typeof(perk) == "number" and perk &gt; 0 then
+		state.maxGas = Config.MaxGas * perk
+	end
+	state.gas = state.maxGas
+	state.publishedGas = state.maxGas
 	states[player] = state
-	character:SetAttribute(Config.GasAttribute, Config.MaxGas)
+	character:SetAttribute(Config.MaxGasAttribute, state.maxGas)
+	character:SetAttribute(Config.GasAttribute, state.maxGas)
 
 	humanoid.Died:Connect(function()
 		if states[player] == state then
@@ -986,7 +1116,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX0000000D">
+		<Item class="Script" referent="RBX0000000E">
 			<Properties>
 				<string name="Name">AOT_CombatServer</string>
 				<ProtectedString name="Source">-- AOT blade combat server.
@@ -998,8 +1128,10 @@ end)
 --     and the part is within reach of the server's view of the player
 --   * computes damage from the server's view of relative speed
 --   * owns blade durability, spare blades, reloads, nape health and kills
---   * fires ServerStorage/AOT_ServerEvents/TitanKilled(killer, titan) and
---     counts kills on leaderstats for later progression systems
+--   * fires ServerStorage/AOT_ServerEvents/TitanKilled(killer, titan); kill
+--     counts and XP are handled by AOT_ProgressionService
+--   * applies rank perks (blade durability, spares, reload time, damage)
+--     from Player attributes when a character spawns
 -- The client only proposes which part it is cutting.
 
 local CollectionService = game:GetService("CollectionService")
@@ -1046,6 +1178,11 @@ type CombatState = {
 	reloading: boolean,
 	lastSlash: number,
 	nearSupplySince: number?,
+	-- Per-life values including rank perks.
+	maxDurability: number,
+	maxSpares: number,
+	reloadSeconds: number,
+	damageMultiplier: number,
 }
 
 local states: { [Player]: CombatState } = {}
@@ -1054,6 +1191,7 @@ local states: { [Player]: CombatState } = {}
 local damagedNapes: { [Model]: number } = {}
 
 local function publish(state: CombatState)
+	state.character:SetAttribute(Config.BladeMaxAttribute, state.maxDurability)
 	state.character:SetAttribute(Config.DurabilityAttribute, state.durability)
 	state.character:SetAttribute(Config.SpareBladesAttribute, state.spares)
 	state.character:SetAttribute(Config.ReloadingAttribute, state.reloading)
@@ -1125,12 +1263,6 @@ local function spawnCutEffect(position: Vector3, isNape: boolean)
 	Debris:AddItem(attachment, 2)
 end
 
-local function getKillsStat(player: Player): IntValue?
-	local leaderstats = player:FindFirstChild("leaderstats")
-	local kills = leaderstats and leaderstats:FindFirstChild("Kills")
-	return kills and kills:IsA("IntValue") and kills or nil
-end
-
 local function killTitan(titan: Model, killer: Player)
 	titan:SetAttribute(Config.NapeHealthAttribute, 0)
 	titan:SetAttribute(Config.DeadAttribute, true)
@@ -1138,10 +1270,6 @@ local function killTitan(titan: Model, killer: Player)
 	local humanoid = titan:FindFirstChildOfClass("Humanoid")
 	if humanoid then
 		humanoid.Health = 0
-	end
-	local kills = getKillsStat(killer)
-	if kills then
-		kills.Value += 1
 	end
 	titanKilledEvent:Fire(killer, titan)
 end
@@ -1185,7 +1313,7 @@ local function onSlash(player: Player, part: any)
 		return
 	end
 
-	local damage = CombatMath.Damage(relativeSpeed, Config)
+	local damage = CombatMath.Damage(relativeSpeed, Config) * state.damageMultiplier
 	local kind = CombatMath.ClassifyPart(part.Name, Config.NapePartName)
 
 	if kind == "Nape" then
@@ -1219,7 +1347,7 @@ local function onReload(player: Player)
 	if not state or not isAlive(state) or state.reloading then
 		return
 	end
-	if state.durability &gt;= Config.BladeDurability then
+	if state.durability &gt;= state.maxDurability then
 		return
 	end
 	if state.spares &lt;= 0 then
@@ -1229,13 +1357,13 @@ local function onReload(player: Player)
 
 	state.reloading = true
 	publish(state)
-	task.delay(Config.ReloadSeconds, function()
+	task.delay(state.reloadSeconds, function()
 		if states[player] ~= state then
 			return -- died or respawned mid-reload
 		end
 		state.reloading = false
 		if isAlive(state) then
-			state.durability = Config.BladeDurability
+			state.durability = state.maxDurability
 			state.spares -= 1
 			feedbackRemote:FireClient(player, Feedback.Reloaded, state.spares)
 		end
@@ -1255,30 +1383,32 @@ local function setupCharacter(player: Player, character: Model)
 	if not humanoid or not root or player.Character ~= character then
 		return
 	end
+	-- Rank perks (set by AOT_ProgressionService); fixed for this life.
+	local function perk(attribute: string, default: number): number
+		local value = player:GetAttribute(attribute)
+		return typeof(value) == "number" and value or default
+	end
+	local maxDurability = Config.BladeDurability + math.max(0, perk(Config.Perks.ExtraBladeDurability, 0))
+	local maxSpares = Config.SpareBladeSets + math.max(0, perk(Config.Perks.ExtraSpareBlades, 0))
 	local state: CombatState = {
 		character = character,
 		humanoid = humanoid,
 		root = root,
-		durability = Config.BladeDurability,
-		spares = Config.SpareBladeSets,
+		durability = maxDurability,
+		spares = maxSpares,
 		reloading = false,
 		lastSlash = 0,
 		nearSupplySince = nil,
+		maxDurability = maxDurability,
+		maxSpares = maxSpares,
+		reloadSeconds = Config.ReloadSeconds * math.clamp(perk(Config.Perks.ReloadMultiplier, 1), 0.2, 2),
+		damageMultiplier = math.clamp(perk(Config.Perks.DamageMultiplier, 1), 0.5, 2),
 	}
 	states[player] = state
 	publish(state)
 end
 
 local function bindPlayer(player: Player)
-	local leaderstats = player:FindFirstChild("leaderstats") or Instance.new("Folder")
-	leaderstats.Name = "leaderstats"
-	leaderstats.Parent = player
-	if not leaderstats:FindFirstChild("Kills") then
-		local kills = Instance.new("IntValue")
-		kills.Name = "Kills"
-		kills.Parent = leaderstats
-	end
-
 	player.CharacterAdded:Connect(function(character)
 		setupCharacter(player, character)
 	end)
@@ -1311,9 +1441,9 @@ task.spawn(function()
 				state.nearSupplySince = now
 			elseif now - state.nearSupplySince &gt;= Config.SupplyRefillSeconds then
 				state.nearSupplySince = now
-				if state.durability &lt; Config.BladeDurability or state.spares &lt; Config.SpareBladeSets then
-					state.durability = Config.BladeDurability
-					state.spares = Config.SpareBladeSets
+				if state.durability &lt; state.maxDurability or state.spares &lt; state.maxSpares then
+					state.durability = state.maxDurability
+					state.spares = state.maxSpares
 					publish(state)
 					feedbackRemote:FireClient(player, Feedback.Resupplied, state.spares)
 				end
@@ -1346,7 +1476,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX0000000E">
+		<Item class="Script" referent="RBX0000000F">
 			<Properties>
 				<string name="Name">AOT_TrainingDummyService</string>
 				<ProtectedString name="Source">-- AOT training dummies.
@@ -1488,7 +1618,7 @@ end
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX0000000F">
+		<Item class="ModuleScript" referent="RBX00000010">
 			<Properties>
 				<string name="Name">AOT_TitanBuilder</string>
 				<ProtectedString name="Source">-- AOT Titan builder.
@@ -1651,7 +1781,7 @@ return Builder
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000010">
+		<Item class="ModuleScript" referent="RBX00000011">
 			<Properties>
 				<string name="Name">AOT_TitanController</string>
 				<ProtectedString name="Source">-- AOT Titan AI controller.
@@ -2204,7 +2334,7 @@ return Controller
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000011">
+		<Item class="Script" referent="RBX00000012">
 			<Properties>
 				<string name="Name">AOT_TitanService</string>
 				<ProtectedString name="Source">-- AOT Titan service.
@@ -2371,7 +2501,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000012">
+		<Item class="ModuleScript" referent="RBX00000013">
 			<Properties>
 				<string name="Name">AOT_DistrictBuilder</string>
 				<ProtectedString name="Source">-- AOT District 01 builder: the first playable map, built from Parts.
@@ -2868,7 +2998,7 @@ return Builder
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000013">
+		<Item class="Script" referent="RBX00000014">
 			<Properties>
 				<string name="Name">AOT_DistrictSetup</string>
 				<ProtectedString name="Source">-- AOT district setup.
@@ -2888,7 +3018,7 @@ end
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000014">
+		<Item class="ModuleScript" referent="RBX00000015">
 			<Properties>
 				<string name="Name">AOT_Missions</string>
 				<ProtectedString name="Source">-- AOT mission objectives.
@@ -2906,6 +3036,7 @@ end
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("AOT_Shared"):WaitForChild("AOT_MissionConfig"))
 
@@ -2917,6 +3048,16 @@ local GRABBED_ATTRIBUTE = "AOT_Grabbed"
 local Missions = {}
 
 -- Shared helpers ------------------------------------------------------------------
+
+-- Credits one player with a progress event (XP and stats in
+-- AOT_ProgressionService). Silent when that service isn't installed.
+local function creditPlayer(player: Player, kind: string)
+	local events = ServerStorage:FindFirstChild("AOT_ServerEvents")
+	local event = events and events:FindFirstChild("ProgressEvent")
+	if event then
+		event:Fire(player, kind)
+	end
+end
 
 local function flatDistance(a: Vector3, b: Vector3): number
 	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
@@ -3199,11 +3340,12 @@ Missions.Rescue = {
 		for index = #soldiers, 1, -1 do
 			local soldier = soldiers[index]
 			local position = soldier:GetPivot().Position
-			for _, root in pairs(roots) do
+			for player, root in pairs(roots) do
 				if (root.Position - position).Magnitude &lt;= ctx.def.RescueRadius then
 					soldier:Destroy()
 					table.remove(soldiers, index)
 					ctx.progress += 1
+					creditPlayer(player, "SoldierRescued")
 					break
 				end
 			end
@@ -3223,7 +3365,7 @@ return Missions
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000015">
+		<Item class="Script" referent="RBX00000016">
 			<Properties>
 				<string name="Name">AOT_MissionService</string>
 				<ProtectedString name="Source">-- AOT mission service: round flow.
@@ -3251,6 +3393,8 @@ local DEAD_ATTRIBUTE = "AOT_Dead"
 local DUMMY_ATTRIBUTE = "AOT_TrainingDummy"
 local TITANS_ENABLED_ATTRIBUTE = "AOT_TitansEnabled"
 local TITAN_MULTIPLIER_ATTRIBUTE = "AOT_TitanCountMultiplier"
+
+local getProgressEvent -- defined with the server events below
 
 -- Shared state ----------------------------------------------------------------
 
@@ -3287,15 +3431,6 @@ end
 -- Players ---------------------------------------------------------------------
 
 local function bindPlayer(player: Player)
-	local leaderstats = player:FindFirstChild("leaderstats") or Instance.new("Folder")
-	leaderstats.Name = "leaderstats"
-	leaderstats.Parent = player
-	if not leaderstats:FindFirstChild("Missions") then
-		local missions = Instance.new("IntValue")
-		missions.Name = "Missions"
-		missions.Parent = leaderstats
-	end
-
 	player.CharacterAdded:Connect(function(character)
 		local humanoid = character:WaitForChild("Humanoid", 10)
 		if not humanoid then
@@ -3315,7 +3450,26 @@ for _, player in ipairs(Players:GetPlayers()) do
 	task.spawn(bindPlayer, player)
 end
 
--- Titan kills -----------------------------------------------------------------
+-- Server events -----------------------------------------------------------------
+
+-- ProgressEvent(player, kind) is consumed by AOT_ProgressionService. Created
+-- here too so missions work even before that service is installed.
+function getProgressEvent(): BindableEvent
+	local events = ServerStorage:FindFirstChild("AOT_ServerEvents")
+	if not events then
+		events = Instance.new("Folder")
+		events.Name = "AOT_ServerEvents"
+		events.Parent = ServerStorage
+	end
+	local event = events:FindFirstChild("ProgressEvent")
+	if not event then
+		event = Instance.new("BindableEvent")
+		event.Name = "ProgressEvent"
+		event.Parent = events
+	end
+	return event
+end
+
 
 task.spawn(function()
 	local titanKilled = ServerStorage:WaitForChild("AOT_ServerEvents"):WaitForChild("TitanKilled")
@@ -3489,14 +3643,10 @@ end
 local function runResult(success: boolean, reason: string)
 	phase = Phases.Result
 	setTitans(false)
-	if success then
-		for _, player in ipairs(Players:GetPlayers()) do
-			local leaderstats = player:FindFirstChild("leaderstats")
-			local missions = leaderstats and leaderstats:FindFirstChild("Missions")
-			if missions then
-				missions.Value += 1
-			end
-		end
+	-- XP and mission stats for everyone present (AOT_ProgressionService).
+	local progressEvent = getProgressEvent()
+	for _, player in ipairs(Players:GetPlayers()) do
+		progressEvent:Fire(player, success and "MissionSuccess" or "MissionFailed")
 	end
 	publish({
 		Phase = phase,
@@ -3526,17 +3676,306 @@ end
 </ProtectedString>
 			</Properties>
 		</Item>
+		<Item class="Script" referent="RBX00000017">
+			<Properties>
+				<string name="Name">AOT_ProgressionService</string>
+				<ProtectedString name="Source">-- AOT progression service: saved stats, XP, ranks and perks.
+-- Script: ServerScriptService/AOT_ProgressionService
+-- Requires: ReplicatedStorage/AOT_Shared/AOT_Progression
+--
+-- * Loads each player's saved data from a DataStore, saves on leave, every
+--   AUTOSAVE_SECONDS and on server shutdown.
+-- * Awards XP for titan kills (ServerStorage/AOT_ServerEvents/TitanKilled) and
+--   for mission events (AOT_ServerEvents/ProgressEvent(player, kind)), where
+--   kind is "MissionSuccess", "MissionFailed" or "SoldierRescued".
+-- * Publishes XP, rank and perks as Player attributes, and owns leaderstats
+--   (Rank, Kills, Missions).
+-- In places that can't use DataStores (unpublished, or Studio without API
+-- access) progress works for the session but is not saved; the player's
+-- AOT_ProgressSaving attribute is false and the HUD says so.
+
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Progression = require(ReplicatedStorage:WaitForChild("AOT_Shared"):WaitForChild("AOT_Progression"))
+local Attributes = Progression.Attributes
+
+local DATASTORE_NAME = "AOT_PlayerData_v1"
+local AUTOSAVE_SECONDS = 120
+local LOAD_ATTEMPTS = 3
+
+local DEFAULT_DATA = {
+	Version = 1,
+	XP = 0,
+	Kills = 0,
+	AbnormalKills = 0,
+	MissionsPlayed = 0,
+	MissionsWon = 0,
+	SoldiersRescued = 0,
+}
+
+-- Server events ------------------------------------------------------------------
+
+local function getOrCreate(parent: Instance, className: string, name: string): Instance
+	local existing = parent:FindFirstChild(name)
+	if existing then
+		return existing
+	end
+	local created = Instance.new(className)
+	created.Name = name
+	created.Parent = parent
+	return created
+end
+
+local serverEvents = getOrCreate(ServerStorage, "Folder", "AOT_ServerEvents")
+local titanKilledEvent = getOrCreate(serverEvents, "BindableEvent", "TitanKilled") :: BindableEvent
+local progressEvent = getOrCreate(serverEvents, "BindableEvent", "ProgressEvent") :: BindableEvent
+
+-- DataStore -------------------------------------------------------------------
+
+-- PlaceId 0 means an unpublished place: DataStores can't work, so don't wait
+-- on failing calls.
+local store: DataStore? = nil
+if game.PlaceId ~= 0 then
+	local ok, result = pcall(function()
+		return DataStoreService:GetDataStore(DATASTORE_NAME)
+	end)
+	if ok then
+		store = result
+	else
+		warn("[AOT Progression] DataStores unavailable; progress will not be saved: " .. tostring(result))
+	end
+else
+	warn("[AOT Progression] Unpublished place: progress works this session but is not saved.")
+end
+
+local function keyFor(player: Player): string
+	return "player_" .. player.UserId
+end
+
+local function withDefaults(saved: any)
+	local data = table.clone(DEFAULT_DATA)
+	if typeof(saved) == "table" then
+		for key, default in pairs(DEFAULT_DATA) do
+			if typeof(saved[key]) == typeof(default) then
+				data[key] = saved[key]
+			end
+		end
+	end
+	return data
+end
+
+-- Profiles --------------------------------------------------------------------
+
+type Profile = {
+	data: { [string]: number },
+	ready: boolean, -- data loaded (or given up loading)
+	saving: boolean, -- false: never write (load failed or no DataStore)
+	dirty: boolean,
+	pending: { () -&gt; () }, -- rewards that arrived while loading
+}
+
+local profiles: { [Player]: Profile } = {}
+
+local function leaderstat(player: Player, className: string, name: string): ValueBase
+	local leaderstats = getOrCreate(player, "Folder", "leaderstats")
+	return getOrCreate(leaderstats, className, name) :: ValueBase
+end
+
+local function publish(player: Player, profile: Profile)
+	local data = profile.data
+	local rankIndex = Progression.RankIndexForXP(data.XP)
+	local rank = Progression.Ranks[rankIndex]
+	local perks = Progression.PerksForRank(rankIndex)
+
+	player:SetAttribute(Attributes.XP, data.XP)
+	player:SetAttribute(Attributes.RankIndex, rankIndex)
+	player:SetAttribute(Attributes.RankName, rank.Name)
+	player:SetAttribute(Attributes.Saving, profile.saving)
+	for key, value in pairs(perks) do
+		player:SetAttribute(Attributes[key], value)
+	end
+
+	local rankStat = leaderstat(player, "StringValue", "Rank") :: StringValue
+	local killsStat = leaderstat(player, "IntValue", "Kills") :: IntValue
+	local missionsStat = leaderstat(player, "IntValue", "Missions") :: IntValue
+	rankStat.Value = rank.Name
+	killsStat.Value = data.Kills
+	missionsStat.Value = data.MissionsWon
+	-- Set last, so clients see the loaded values before the flag.
+	player:SetAttribute(Attributes.Loaded, profile.ready)
+end
+
+-- Runs `change` on the player's data now, or once loading finishes.
+local function modify(player: Player, change: (data: { [string]: number }) -&gt; ())
+	local profile = profiles[player]
+	if not profile then
+		return
+	end
+	local function apply()
+		change(profile.data)
+		profile.dirty = true
+		publish(player, profile)
+	end
+	if profile.ready then
+		apply()
+	else
+		table.insert(profile.pending, apply)
+	end
+end
+
+local function save(player: Player, profile: Profile)
+	if not store or not profile.saving or not profile.dirty then
+		return
+	end
+	local snapshot = table.clone(profile.data)
+	local ok, err = pcall(function()
+		store:UpdateAsync(keyFor(player), function()
+			return snapshot
+		end)
+	end)
+	if ok then
+		profile.dirty = false
+	else
+		warn(("[AOT Progression] Save failed for %s: %s"):format(player.Name, tostring(err)))
+	end
+end
+
+local function load(player: Player)
+	local profile: Profile = { data = withDefaults(nil), ready = false, saving = false, dirty = false, pending = {} }
+	profiles[player] = profile
+	publish(player, profile) -- leaderstats appear immediately as Trainee
+
+	if store then
+		for attempt = 1, LOAD_ATTEMPTS do
+			local ok, result = pcall(function()
+				return store:GetAsync(keyFor(player))
+			end)
+			if ok then
+				profile.data = withDefaults(result)
+				profile.saving = true
+				break
+			end
+			warn(("[AOT Progression] Load attempt %d failed for %s: %s"):format(attempt, player.Name, tostring(result)))
+			if attempt &lt; LOAD_ATTEMPTS then
+				task.wait(2 ^ attempt)
+			end
+		end
+		if not profile.saving then
+			-- Never overwrite saved progress we couldn't read.
+			warn(("[AOT Progression] %s plays this session without saving."):format(player.Name))
+		end
+	end
+
+	if profiles[player] ~= profile then
+		return -- left while loading
+	end
+	profile.ready = true
+	publish(player, profile)
+	for _, apply in ipairs(profile.pending) do
+		apply()
+	end
+	table.clear(profile.pending)
+end
+
+Players.PlayerAdded:Connect(load)
+for _, player in ipairs(Players:GetPlayers()) do
+	task.spawn(load, player)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	local profile = profiles[player]
+	profiles[player] = nil
+	if profile and profile.ready then
+		save(player, profile)
+	end
+end)
+
+game:BindToClose(function()
+	local remaining = 0
+	for player, profile in pairs(profiles) do
+		if profile.ready then
+			remaining += 1
+			task.spawn(function()
+				save(player, profile)
+				remaining -= 1
+			end)
+		end
+	end
+	local deadline = os.clock() + 25
+	while remaining &gt; 0 and os.clock() &lt; deadline do
+		task.wait(0.1)
+	end
+end)
+
+task.spawn(function()
+	while true do
+		task.wait(AUTOSAVE_SECONDS)
+		for player, profile in pairs(profiles) do
+			if profile.ready then
+				task.spawn(save, player, profile)
+			end
+		end
+	end
+end)
+
+-- Rewards ---------------------------------------------------------------------
+
+titanKilledEvent.Event:Connect(function(killer: Player, titan: Model)
+	if typeof(killer) ~= "Instance" or not killer:IsA("Player") or titan:GetAttribute("AOT_TrainingDummy") == true then
+		return
+	end
+	local typeName = titan:GetAttribute("AOT_TitanType")
+	local xp = Progression.XP.KillByType[typeName] or Progression.XP.KillDefault
+	modify(killer, function(data)
+		data.XP += xp
+		data.Kills += 1
+		if typeName == "Abnormal" then
+			data.AbnormalKills += 1
+		end
+	end)
+end)
+
+local PROGRESS_KINDS = {
+	MissionSuccess = function(data)
+		data.XP += Progression.XP.MissionSuccess
+		data.MissionsPlayed += 1
+		data.MissionsWon += 1
+	end,
+	MissionFailed = function(data)
+		data.XP += Progression.XP.MissionFailed
+		data.MissionsPlayed += 1
+	end,
+	SoldierRescued = function(data)
+		data.XP += Progression.XP.SoldierRescued
+		data.SoldiersRescued += 1
+	end,
+}
+
+progressEvent.Event:Connect(function(player: Player, kind: string)
+	local change = PROGRESS_KINDS[kind]
+	if change and typeof(player) == "Instance" and player:IsA("Player") then
+		modify(player, change)
+	else
+		warn("[AOT Progression] Unknown progress event: " .. tostring(kind))
+	end
+end)
+</ProtectedString>
+			</Properties>
+		</Item>
 	</Item>
 	<Item class="StarterPlayer" referent="RBX00000003">
 		<Properties>
 			<string name="Name">StarterPlayer</string>
 			<token name="GameSettingsAvatar">1</token>
 		</Properties>
-		<Item class="StarterPlayerScripts" referent="RBX00000016">
+		<Item class="StarterPlayerScripts" referent="RBX00000018">
 			<Properties>
 				<string name="Name">StarterPlayerScripts</string>
 			</Properties>
-			<Item class="LocalScript" referent="RBX00000017">
+			<Item class="LocalScript" referent="RBX00000019">
 				<Properties>
 					<string name="Name">AOT_ODMClient</string>
 					<ProtectedString name="Source">-- AOT ODM movement client.
@@ -3790,7 +4229,8 @@ end
 RunService.Heartbeat:Connect(function(dt)
 	-- HUD updates run even when the character is missing.
 	local gas = character and character:GetAttribute(Config.GasAttribute) or 0
-	local gasFraction = math.clamp(gas / Config.MaxGas, 0, 1)
+	local maxGas = character and character:GetAttribute(Config.MaxGasAttribute) or Config.MaxGas
+	local gasFraction = math.clamp(gas / maxGas, 0, 1)
 	gasFill.Size = UDim2.fromScale(gasFraction, 1)
 	gasFill.BackgroundColor3 = gasFraction &gt; 0.2 and Color3.fromRGB(225, 230, 235) or Color3.fromRGB(220, 90, 70)
 
@@ -3859,7 +4299,7 @@ end)
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX00000018">
+			<Item class="LocalScript" referent="RBX0000001A">
 				<Properties>
 					<string name="Name">AOT_CombatClient</string>
 					<ProtectedString name="Source">-- AOT blade combat client.
@@ -4082,14 +4522,15 @@ RunService.Heartbeat:Connect(function()
 		bladeLabel.TextColor3 = GREY
 		return
 	end
-	local bar = string.rep("|", durability) .. string.rep(".", math.max(0, Config.BladeDurability - durability))
+	local bladeMax = character:GetAttribute(Config.BladeMaxAttribute) or Config.BladeDurability
+	local bar = string.rep("|", durability) .. string.rep(".", math.max(0, bladeMax - durability))
 	bladeLabel.Text = ("BLADES  %s   x%d"):format(bar, spares)
 	bladeLabel.TextColor3 = durability &gt; 0 and WHITE or RED
 end)
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX00000019">
+			<Item class="LocalScript" referent="RBX0000001B">
 				<Properties>
 					<string name="Name">AOT_MissionClient</string>
 					<ProtectedString name="Source">-- AOT mission HUD.
@@ -4276,6 +4717,203 @@ RunService.Heartbeat:Connect(function()
 	end
 	statusLabel.Text = status
 end)
+</ProtectedString>
+				</Properties>
+			</Item>
+			<Item class="LocalScript" referent="RBX0000001C">
+				<Properties>
+					<string name="Name">AOT_ProgressionClient</string>
+					<ProtectedString name="Source">-- AOT progression HUD.
+-- LocalScript: StarterPlayer/StarterPlayerScripts/AOT_ProgressionClient
+-- Requires: ReplicatedStorage/AOT_Shared/AOT_Progression
+-- Shows rank and XP progress (bottom-left), "+XP" popups, and a promotion
+-- banner with the new perk. Display only: all values come from Player
+-- attributes set by AOT_ProgressionService.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Progression = require(ReplicatedStorage:WaitForChild("AOT_Shared"):WaitForChild("AOT_Progression"))
+local Attributes = Progression.Attributes
+local player = Players.LocalPlayer
+
+local WHITE = Color3.fromRGB(240, 240, 240)
+local GOLD = Color3.fromRGB(255, 205, 90)
+local MUTED = Color3.fromRGB(180, 180, 180)
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "AOT_ProgressionHud"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+-- Rank panel ------------------------------------------------------------------
+
+local panel = Instance.new("Frame")
+panel.Name = "RankPanel"
+panel.AnchorPoint = Vector2.new(0, 1)
+panel.Position = UDim2.new(0, 12, 1, -12)
+panel.Size = UDim2.fromOffset(230, 52)
+panel.BackgroundColor3 = Color3.fromRGB(18, 18, 20)
+panel.BackgroundTransparency = 0.35
+panel.BorderSizePixel = 0
+panel.Parent = gui
+Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 8)
+
+local rankLabel = Instance.new("TextLabel")
+rankLabel.Position = UDim2.fromOffset(10, 5)
+rankLabel.Size = UDim2.new(1, -20, 0, 18)
+rankLabel.BackgroundTransparency = 1
+rankLabel.Font = Enum.Font.GothamBold
+rankLabel.TextSize = 15
+rankLabel.TextColor3 = GOLD
+rankLabel.TextXAlignment = Enum.TextXAlignment.Left
+rankLabel.Parent = panel
+
+local xpLabel = rankLabel:Clone()
+xpLabel.Position = UDim2.fromOffset(10, 22)
+xpLabel.Font = Enum.Font.Gotham
+xpLabel.TextSize = 12
+xpLabel.TextColor3 = MUTED
+xpLabel.Parent = panel
+
+local barBack = Instance.new("Frame")
+barBack.Position = UDim2.new(0, 10, 1, -11)
+barBack.Size = UDim2.new(1, -20, 0, 5)
+barBack.BackgroundColor3 = Color3.fromRGB(50, 50, 54)
+barBack.BorderSizePixel = 0
+barBack.Parent = panel
+Instance.new("UICorner", barBack).CornerRadius = UDim.new(1, 0)
+local barFill = Instance.new("Frame")
+barFill.Size = UDim2.fromScale(0, 1)
+barFill.BackgroundColor3 = GOLD
+barFill.BorderSizePixel = 0
+barFill.Parent = barBack
+Instance.new("UICorner", barFill).CornerRadius = UDim.new(1, 0)
+
+local savingLabel = rankLabel:Clone()
+savingLabel.Position = UDim2.new(0, 0, 0, -16)
+savingLabel.Size = UDim2.new(1, 0, 0, 14)
+savingLabel.Font = Enum.Font.Gotham
+savingLabel.TextSize = 11
+savingLabel.TextColor3 = Color3.fromRGB(230, 140, 110)
+savingLabel.Text = "Progress is not being saved in this server"
+savingLabel.Visible = false
+savingLabel.Parent = panel
+
+local function refresh()
+	local xp = player:GetAttribute(Attributes.XP) or 0
+	local rankIndex = Progression.RankIndexForXP(xp)
+	local nextRank = Progression.Ranks[rankIndex + 1]
+	local fraction, into, needed = Progression.RankProgress(xp)
+	rankLabel.Text = Progression.Ranks[rankIndex].Name
+	if nextRank then
+		xpLabel.Text = ("%d / %d XP to %s"):format(into, needed, nextRank.Name)
+	else
+		xpLabel.Text = ("%d XP: highest rank"):format(xp)
+	end
+	barFill.Size = UDim2.fromScale(fraction, 1)
+	savingLabel.Visible = player:GetAttribute(Attributes.Saving) == false
+end
+
+-- Popups ----------------------------------------------------------------------
+
+local function floatText(text: string)
+	local label = Instance.new("TextLabel")
+	label.AnchorPoint = Vector2.new(0, 1)
+	label.Position = UDim2.new(0, 16, 1, -72)
+	label.Size = UDim2.fromOffset(200, 22)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBold
+	label.TextSize = 18
+	label.TextColor3 = GOLD
+	label.TextStrokeTransparency = 0.4
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.Text = text
+	label.Parent = gui
+	local tween = TweenService:Create(label, TweenInfo.new(1.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Position = UDim2.new(0, 16, 1, -120),
+		TextTransparency = 1,
+		TextStrokeTransparency = 1,
+	})
+	tween.Completed:Connect(function()
+		label:Destroy()
+	end)
+	tween:Play()
+end
+
+local function promotionBanner(rank)
+	local frame = Instance.new("Frame")
+	frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	frame.Position = UDim2.fromScale(0.5, 0.62)
+	frame.Size = UDim2.fromOffset(600, 70)
+	frame.BackgroundTransparency = 1
+	frame.Parent = gui
+
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.new(1, 0, 0, 40)
+	title.BackgroundTransparency = 1
+	title.Font = Enum.Font.GothamBlack
+	title.TextSize = 32
+	title.TextColor3 = GOLD
+	title.TextStrokeTransparency = 0.3
+	title.Text = "PROMOTED: " .. string.upper(rank.Name)
+	title.Parent = frame
+
+	local perk = title:Clone()
+	perk.Position = UDim2.fromOffset(0, 40)
+	perk.Size = UDim2.new(1, 0, 0, 24)
+	perk.Font = Enum.Font.GothamMedium
+	perk.TextSize = 18
+	perk.TextColor3 = WHITE
+	perk.Text = rank.Description .. " (from your next deployment)"
+	perk.Parent = frame
+
+	task.delay(4, function()
+		local info = TweenInfo.new(1)
+		for _, label in ipairs({ title, perk }) do
+			TweenService:Create(label, info, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		end
+		task.wait(1)
+		frame:Destroy()
+	end)
+end
+
+-- Watch attributes --------------------------------------------------------------
+
+-- Until saved data has loaded, XP/rank changes are the saved totals
+-- arriving, not rewards: track them silently as the baseline.
+local function isLoaded(): boolean
+	return player:GetAttribute(Attributes.Loaded) == true
+end
+
+local lastXP = player:GetAttribute(Attributes.XP) or 0
+local lastRank = player:GetAttribute(Attributes.RankIndex) or 1
+
+player:GetAttributeChangedSignal(Attributes.XP):Connect(function()
+	local xp = player:GetAttribute(Attributes.XP) or 0
+	if isLoaded() and xp &gt; lastXP then
+		floatText(("+%d XP"):format(xp - lastXP))
+	end
+	lastXP = xp
+	refresh()
+end)
+
+player:GetAttributeChangedSignal(Attributes.RankIndex):Connect(function()
+	local rankIndex = player:GetAttribute(Attributes.RankIndex) or 1
+	if isLoaded() and rankIndex &gt; lastRank and Progression.Ranks[rankIndex] then
+		promotionBanner(Progression.Ranks[rankIndex])
+	end
+	lastRank = rankIndex
+end)
+
+player:GetAttributeChangedSignal(Attributes.Loaded):Connect(function()
+	lastXP = player:GetAttribute(Attributes.XP) or 0
+	lastRank = player:GetAttribute(Attributes.RankIndex) or 1
+	refresh()
+end)
+player:GetAttributeChangedSignal(Attributes.Saving):Connect(refresh)
+refresh()
 </ProtectedString>
 				</Properties>
 			</Item>

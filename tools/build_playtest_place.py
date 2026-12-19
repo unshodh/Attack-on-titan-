@@ -32,6 +32,7 @@ INCLUDE = [
     "ReplicatedStorage/AOT_Shared/AOT_TitanConfig.lua",
     "ReplicatedStorage/AOT_Shared/AOT_SupplyStations.lua",
     "ReplicatedStorage/AOT_Shared/AOT_MissionConfig.lua",
+    "ReplicatedStorage/AOT_Shared/AOT_Progression.lua",
     "ServerScriptService/AOT_ODMMovementServer.server.lua",
     "ServerScriptService/AOT_CombatServer.server.lua",
     "ServerScriptService/AOT_TrainingDummyService.server.lua",
@@ -42,9 +43,11 @@ INCLUDE = [
     "ServerScriptService/AOT_DistrictSetup.server.lua",
     "ServerScriptService/AOT_Missions.lua",
     "ServerScriptService/AOT_MissionService.server.lua",
+    "ServerScriptService/AOT_ProgressionService.server.lua",
     "StarterPlayer/StarterPlayerScripts/AOT_ODMClient.client.lua",
     "StarterPlayer/StarterPlayerScripts/AOT_CombatClient.client.lua",
     "StarterPlayer/StarterPlayerScripts/AOT_MissionClient.client.lua",
+    "StarterPlayer/StarterPlayerScripts/AOT_ProgressionClient.client.lua",
 ]
 
 # Container classes for path segments that are services or special folders.

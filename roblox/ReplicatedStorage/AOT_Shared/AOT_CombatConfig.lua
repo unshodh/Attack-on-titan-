@@ -58,6 +58,7 @@ local Config = {
 	TitanKilledEvent = "TitanKilled", -- BindableEvent(killer: Player, titan: Model)
 
 	DurabilityAttribute = "AOT_BladeDurability", -- on the character
+	BladeMaxAttribute = "AOT_BladeMax", -- on the character: durability including rank perk
 	SpareBladesAttribute = "AOT_SpareBlades",
 	ReloadingAttribute = "AOT_Reloading",
 	NapeHealthAttribute = "AOT_NapeHealth", -- on the Titan model
@@ -65,6 +66,14 @@ local Config = {
 	DeadAttribute = "AOT_Dead",
 	TrainingDummyAttribute = "AOT_TrainingDummy",
 	GrabbedAttribute = "AOT_Grabbed", -- set by Titan AI; held players cannot cut
+}
+
+-- Rank perk attributes on the Player, set by AOT_ProgressionService.
+Config.Perks = {
+	ExtraBladeDurability = "AOT_PerkExtraBladeDurability",
+	ExtraSpareBlades = "AOT_PerkExtraSpareBlades",
+	ReloadMultiplier = "AOT_PerkReloadMultiplier",
+	DamageMultiplier = "AOT_PerkDamageMultiplier",
 }
 
 -- Feedback kinds sent to the attacking client.
