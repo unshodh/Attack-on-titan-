@@ -1,0 +1,324 @@
+-- AOT blade combat server.
+-- Script: ServerScriptService/AOT_CombatServer
+-- Requires: ReplicatedStorage/AOT_Shared/AOT_CombatConfig, AOT_CombatMath
+--
+-- Server responsibilities:
+--   * validates every slash: cooldown, blades, target is a living Titan part,
+--     and the part is within reach of the server's view of the player
+--   * computes damage from the server's view of relative speed
+--   * owns blade durability, spare blades, reloads, nape health and kills
+--   * fires ServerStorage/AOT_ServerEvents/TitanKilled(killer, titan) and
+--     counts kills on leaderstats for later progression systems
+-- The client only proposes which part it is cutting.
+
+local CollectionService = game:GetService("CollectionService")
+local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local shared = ReplicatedStorage:WaitForChild("AOT_Shared")
+local Config = require(shared:WaitForChild("AOT_CombatConfig"))
+local CombatMath = require(shared:WaitForChild("AOT_CombatMath"))
+local Feedback = Config.Feedback
+
+-- Remotes and server events -------------------------------------------------------
+
+local function getOrCreate(parent: Instance, className: string, name: string): Instance
+	local existing = parent:FindFirstChild(name)
+	if existing then
+		return existing
+	end
+	local created = Instance.new(className)
+	created.Name = name
+	created.Parent = parent
+	return created
+end
+
+local remotes = getOrCreate(ReplicatedStorage, "Folder", Config.RemotesFolderName)
+local slashRemote = getOrCreate(remotes, "RemoteEvent", Config.SlashRemote) :: RemoteEvent
+local reloadRemote = getOrCreate(remotes, "RemoteEvent", Config.ReloadRemote) :: RemoteEvent
+local feedbackRemote = getOrCreate(remotes, "RemoteEvent", Config.FeedbackRemote) :: RemoteEvent
+
+local serverEvents = getOrCreate(ServerStorage, "Folder", Config.ServerEventsFolderName)
+local titanKilledEvent = getOrCreate(serverEvents, "BindableEvent", Config.TitanKilledEvent) :: BindableEvent
+
+-- Per-character combat state ---------------------------------------------------------
+
+type CombatState = {
+	character: Model,
+	humanoid: Humanoid,
+	root: BasePart,
+	durability: number,
+	spares: number,
+	reloading: boolean,
+	lastSlash: number,
+}
+
+local states: { [Player]: CombatState } = {}
+
+-- Titans with a damaged nape, for regeneration: titan -> last nape hit time.
+local damagedNapes: { [Model]: number } = {}
+
+local function publish(state: CombatState)
+	state.character:SetAttribute(Config.DurabilityAttribute, state.durability)
+	state.character:SetAttribute(Config.SpareBladesAttribute, state.spares)
+	state.character:SetAttribute(Config.ReloadingAttribute, state.reloading)
+end
+
+local function isAlive(state: CombatState): boolean
+	return state.humanoid.Health > 0 and state.character.Parent ~= nil
+end
+
+local function hasRequiredGear(state: CombatState): boolean
+	if not Config.RequireEquippedGear then
+		return true
+	end
+	local gear = state.character:FindFirstChild(Config.RequiredGearAccessoryName)
+	return gear ~= nil and gear:IsA("Accessory")
+end
+
+local function findTitan(part: Instance): Model?
+	local current: Instance? = part.Parent
+	while current and current ~= workspace do
+		if current:IsA("Model") and CollectionService:HasTag(current, Config.TitanTag) then
+			return current
+		end
+		current = current.Parent
+	end
+	return nil
+end
+
+local function isTitanAlive(titan: Model): boolean
+	if titan:GetAttribute(Config.DeadAttribute) == true or not titan:IsDescendantOf(workspace) then
+		return false
+	end
+	local humanoid = titan:FindFirstChildOfClass("Humanoid")
+	return humanoid == nil or humanoid.Health > 0
+end
+
+local function napeMaxHealth(titan: Model): number
+	local max = titan:GetAttribute(Config.NapeMaxHealthAttribute)
+	return typeof(max) == "number" and max > 0 and max or Config.DefaultNapeHealth
+end
+
+local function napeHealth(titan: Model): number
+	local health = titan:GetAttribute(Config.NapeHealthAttribute)
+	return typeof(health) == "number" and health or napeMaxHealth(titan)
+end
+
+-- Titan steam bursting from the cut. Uses the default particle texture until
+-- a production steam texture is imported.
+local function spawnCutEffect(position: Vector3, isNape: boolean)
+	local attachment = Instance.new("Attachment")
+	attachment.WorldPosition = position
+	attachment.Parent = workspace.Terrain
+
+	local steam = Instance.new("ParticleEmitter")
+	steam.Color = ColorSequence.new(Color3.fromRGB(235, 225, 225), Color3.fromRGB(150, 40, 35))
+	steam.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, isNape and 2.5 or 1.5),
+		NumberSequenceKeypoint.new(1, isNape and 7 or 4),
+	})
+	steam.Transparency = NumberSequence.new(0.2, 1)
+	steam.Lifetime = NumberRange.new(0.6, 1.2)
+	steam.Speed = NumberRange.new(10, 22)
+	steam.SpreadAngle = Vector2.new(60, 60)
+	steam.Drag = 4
+	steam.Enabled = false
+	steam.Parent = attachment
+	steam:Emit(isNape and 40 or 16)
+
+	Debris:AddItem(attachment, 2)
+end
+
+local function getKillsStat(player: Player): IntValue?
+	local leaderstats = player:FindFirstChild("leaderstats")
+	local kills = leaderstats and leaderstats:FindFirstChild("Kills")
+	return kills and kills:IsA("IntValue") and kills or nil
+end
+
+local function killTitan(titan: Model, killer: Player)
+	titan:SetAttribute(Config.NapeHealthAttribute, 0)
+	titan:SetAttribute(Config.DeadAttribute, true)
+	damagedNapes[titan] = nil
+	local humanoid = titan:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.Health = 0
+	end
+	local kills = getKillsStat(killer)
+	if kills then
+		kills.Value += 1
+	end
+	titanKilledEvent:Fire(killer, titan)
+end
+
+-- Slash -----------------------------------------------------------------------
+
+local function onSlash(player: Player, part: any)
+	local state = states[player]
+	if not state or not isAlive(state) or state.reloading or not hasRequiredGear(state) then
+		return
+	end
+
+	local now = os.clock()
+	if now - state.lastSlash < Config.SlashCooldown then
+		return
+	end
+	state.lastSlash = now
+
+	if state.durability <= 0 then
+		feedbackRemote:FireClient(player, Feedback.NoBlades, state.spares)
+		return
+	end
+
+	-- A swing at nothing is allowed (the cooldown still applies).
+	if typeof(part) ~= "Instance" or not part:IsA("BasePart") then
+		return
+	end
+	local titan = findTitan(part)
+	if not titan or not isTitanAlive(titan) then
+		return
+	end
+
+	local relativeSpeed = (state.root.AssemblyLinearVelocity - part.AssemblyLinearVelocity).Magnitude
+	local countedSpeed = math.min(relativeSpeed, Config.SpeedCap)
+	local reach = Config.SlashRange + Config.SlashServerTolerance + countedSpeed * Config.SlashServerSpeedTolerance
+	local hitPoint = CombatMath.ClosestPointOnBox(state.root.Position, part.CFrame, part.Size)
+	if (hitPoint - state.root.Position).Magnitude > reach then
+		return
+	end
+
+	local damage = CombatMath.Damage(relativeSpeed, Config)
+	local kind = CombatMath.ClassifyPart(part.Name, Config.NapePartName)
+
+	if kind == "Nape" then
+		local health = napeHealth(titan) - damage
+		if health <= 0 then
+			killTitan(titan, player)
+			feedbackRemote:FireClient(player, Feedback.NapeKill, math.floor(damage + 0.5))
+		else
+			titan:SetAttribute(Config.NapeHealthAttribute, health)
+			damagedNapes[titan] = now
+			feedbackRemote:FireClient(player, Feedback.NapeHit, math.floor(damage + 0.5), health / napeMaxHealth(titan))
+		end
+	elseif kind == "Leg" or kind == "Arm" then
+		local attribute = kind == "Leg" and Config.CrippledUntilAttribute or Config.DisarmedUntilAttribute
+		titan:SetAttribute(attribute, workspace:GetServerTimeNow() + Config.LimbEffectSeconds)
+		feedbackRemote:FireClient(player, Feedback.LimbHit, math.floor(damage + 0.5), kind)
+	else
+		feedbackRemote:FireClient(player, Feedback.BodyHit, math.floor(damage + 0.5))
+	end
+	spawnCutEffect(hitPoint, kind == "Nape")
+
+	state.durability -= 1
+	publish(state)
+	if state.durability <= 0 then
+		feedbackRemote:FireClient(player, Feedback.BladeBroken, state.spares)
+	end
+end
+
+local function onReload(player: Player)
+	local state = states[player]
+	if not state or not isAlive(state) or state.reloading then
+		return
+	end
+	if state.durability >= Config.BladeDurability then
+		return
+	end
+	if state.spares <= 0 then
+		feedbackRemote:FireClient(player, Feedback.NoBlades, 0)
+		return
+	end
+
+	state.reloading = true
+	publish(state)
+	task.delay(Config.ReloadSeconds, function()
+		if states[player] ~= state then
+			return -- died or respawned mid-reload
+		end
+		state.reloading = false
+		if isAlive(state) then
+			state.durability = Config.BladeDurability
+			state.spares -= 1
+			feedbackRemote:FireClient(player, Feedback.Reloaded, state.spares)
+		end
+		publish(state)
+	end)
+end
+
+slashRemote.OnServerEvent:Connect(onSlash)
+reloadRemote.OnServerEvent:Connect(onReload)
+
+-- Player lifecycle ------------------------------------------------------------
+
+local function setupCharacter(player: Player, character: Model)
+	states[player] = nil
+	local humanoid = character:WaitForChild("Humanoid", 10)
+	local root = character:WaitForChild("HumanoidRootPart", 10)
+	if not humanoid or not root or player.Character ~= character then
+		return
+	end
+	local state: CombatState = {
+		character = character,
+		humanoid = humanoid,
+		root = root,
+		durability = Config.BladeDurability,
+		spares = Config.SpareBladeSets,
+		reloading = false,
+		lastSlash = 0,
+	}
+	states[player] = state
+	publish(state)
+end
+
+local function bindPlayer(player: Player)
+	local leaderstats = player:FindFirstChild("leaderstats") or Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	leaderstats.Parent = player
+	if not leaderstats:FindFirstChild("Kills") then
+		local kills = Instance.new("IntValue")
+		kills.Name = "Kills"
+		kills.Parent = leaderstats
+	end
+
+	player.CharacterAdded:Connect(function(character)
+		setupCharacter(player, character)
+	end)
+	player.CharacterRemoving:Connect(function()
+		states[player] = nil
+	end)
+	if player.Character then
+		task.spawn(setupCharacter, player, player.Character)
+	end
+end
+
+Players.PlayerAdded:Connect(bindPlayer)
+Players.PlayerRemoving:Connect(function(player)
+	states[player] = nil
+end)
+for _, player in ipairs(Players:GetPlayers()) do
+	bindPlayer(player)
+end
+
+-- Nape regeneration -----------------------------------------------------------
+
+local REGEN_TICK = 0.25
+task.spawn(function()
+	while true do
+		task.wait(REGEN_TICK)
+		local now = os.clock()
+		for titan, lastHit in pairs(damagedNapes) do
+			if not isTitanAlive(titan) then
+				damagedNapes[titan] = nil
+			elseif now - lastHit >= Config.NapeRegenDelay then
+				local max = napeMaxHealth(titan)
+				local health = math.min(max, napeHealth(titan) + Config.NapeRegenPerSecond * REGEN_TICK)
+				titan:SetAttribute(Config.NapeHealthAttribute, health)
+				if health >= max then
+					damagedNapes[titan] = nil
+				end
+			end
+		end
+	end
+end)

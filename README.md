@@ -71,6 +71,7 @@ Keep source files, implementation notes, setup instructions, and decisions in th
 ## Gameplay systems
 
 - [ODM movement system (v1)](docs/odm-movement-system.md): grapple hooks, reeling, swinging, gas and boost. Includes Studio install and test steps.
+- [Blade combat system (v1)](docs/blade-combat-system.md): nape cuts with speed-based damage, limb hits, blade durability and reloads, training dummies, and the Titan model convention.
 
 ## Current ODM modeling handoff
 

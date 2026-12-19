@@ -69,4 +69,4 @@ To make it faster, raise `ReelSpeed`, `ReelPullAcceleration` and `MaxSpeed` toge
 
 ## Next steps
 
-Blade combat (nape slash), then Titan AI, then a first playable district map.
+[Blade combat](blade-combat-system.md) is done. Next: Titan AI, then a first playable district map.
