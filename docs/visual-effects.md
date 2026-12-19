@@ -61,5 +61,5 @@ Everything is in `AOT_VFXConfig`. Each effect has an on/off switch (`GasPuffs`, 
 
 - **Default particle texture:** all particles use Roblox's default texture. Custom smoke, spark and blood textures would look better once uploaded.
 - **Blade arcs come from the body, not blades.** They'll be re-anchored to the blade models once those are imported.
-- **No sound yet.** That's the natural next step.
+- **Sound:** see the [sound system](sound-system.md).
 - **Untested:** none of this has been run in Studio yet.

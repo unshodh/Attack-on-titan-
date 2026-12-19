@@ -9,7 +9,7 @@ Everything built so far, in one place file, with one checklist.
 3. Open **View → Output** so you can see errors.
 4. Press **Play** (F5).
 
-The place already has all 25 gameplay scripts in the right services, and the avatar type is set to R15. The district builds itself when the game starts. There is no Baseplate, on purpose.
+The place already has all 27 gameplay scripts in the right services, and the avatar type is set to R15. The district builds itself when the game starts. There is no Baseplate, on purpose.
 
 If the scripts change later, rebuild the file with `python3 tools/build_playtest_place.py`, or ask Claude to.
 
@@ -63,6 +63,13 @@ Mark each one ✅ or ❌ and add a few words.
 - [ ] Blood and steam on cuts; a white flash and a camera shake on nape kills.
 - [ ] Titan footsteps kick up dust and shake the camera when you're close.
 - [ ] Red pulsing screen edges while grabbed; orange edges when gas is nearly empty.
+
+**Sound** (placeholders: judge timing and mix, not the sounds themselves)
+- [ ] Swings make a sword swish; nape hits and kills a heavier stab; reloading an unsheath.
+- [ ] Wind rushes louder and higher the faster you fly; boosting hisses.
+- [ ] Hooks thunk when they hit; titan footsteps thud when nearby.
+- [ ] A ping at mission start, complete and fail, and on rank-up.
+- [ ] Output has no "Failed to load sound" warnings (if it does, copy them).
 
 **Performance**
 - [ ] Frame rate stays smooth with titans around. Press **Shift+F5** to see FPS.
