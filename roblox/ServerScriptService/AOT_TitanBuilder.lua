@@ -34,6 +34,11 @@ local function findImportedTemplate(typeName: string): Model?
 		warn(("[AOT Titan] Template %s is not an R15 Humanoid model; using placeholder."):format(typeName))
 		return nil
 	end
+	local root = template:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		warn(("[AOT Titan] Template %s has no HumanoidRootPart; using placeholder."):format(typeName))
+		return nil
+	end
 	if not template:FindFirstChild(Config.NapePartName, true) then
 		warn(("[AOT Titan] Template %s has no %s part; using placeholder."):format(typeName, Config.NapePartName))
 		return nil

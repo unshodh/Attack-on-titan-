@@ -34,10 +34,12 @@ function CombatMath.ClassifyPart(partName: string, napeName: string): string
 	if partName == napeName then
 		return "Nape"
 	end
-	if partName:find("Leg") or partName:find("Foot") then
+	-- Match the end of the name: R15 limbs end in Leg/Foot/Arm/Hand, while
+	-- accessory parts are named "Handle" and must not count as a hand.
+	if partName:match("Leg$") or partName:match("Foot$") then
 		return "Leg"
 	end
-	if partName:find("Arm") or partName:find("Hand") then
+	if partName:match("Arm$") or partName:match("Hand$") then
 		return "Arm"
 	end
 	return "Body"

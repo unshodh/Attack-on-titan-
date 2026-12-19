@@ -97,6 +97,7 @@ type Profile = {
 }
 
 local profiles: { [Player]: Profile } = {}
+local activeSaves = 0 -- DataStore writes in flight (shutdown waits for them)
 
 local function leaderstat(player: Player, className: string, name: string): ValueBase
 	local leaderstats = getOrCreate(player, "Folder", "leaderstats")
@@ -150,14 +151,18 @@ local function save(player: Player, profile: Profile)
 		return
 	end
 	local snapshot = table.clone(profile.data)
+	-- Clear before the yielding call: rewards that arrive while it is in
+	-- flight mark the profile dirty again and are saved next time.
+	profile.dirty = false
+	activeSaves += 1
 	local ok, err = pcall(function()
 		store:UpdateAsync(keyFor(player), function()
 			return snapshot
 		end)
 	end)
-	if ok then
-		profile.dirty = false
-	else
+	activeSaves -= 1
+	if not ok then
+		profile.dirty = true
 		warn(("[AOT Progression] Save failed for %s: %s"):format(player.Name, tostring(err)))
 	end
 end
@@ -213,18 +218,15 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 game:BindToClose(function()
-	local remaining = 0
 	for player, profile in pairs(profiles) do
 		if profile.ready then
-			remaining += 1
-			task.spawn(function()
-				save(player, profile)
-				remaining -= 1
-			end)
+			task.spawn(save, player, profile)
 		end
 	end
+	-- Also waits for saves PlayerRemoving already started: at shutdown it can
+	-- run first and take players out of `profiles` before this loop.
 	local deadline = os.clock() + 25
-	while remaining > 0 and os.clock() < deadline do
+	while activeSaves > 0 and os.clock() < deadline do
 		task.wait(0.1)
 	end
 end)

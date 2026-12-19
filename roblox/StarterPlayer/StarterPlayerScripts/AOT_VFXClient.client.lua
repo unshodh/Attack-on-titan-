@@ -89,18 +89,31 @@ local function addTrauma(amount: number)
 	end
 end
 
--- Runs after the default camera each frame, so offsets never accumulate.
+-- The default camera builds each frame from the camera's current look
+-- direction, so last frame's shake is removed before it runs and the new
+-- shake is applied after it. Otherwise the offsets accumulate into drift.
+local appliedShake: CFrame? = nil
+
+RunService:BindToRenderStep("AOT_CameraShakeReset", Enum.RenderPriority.Camera.Value - 1, function()
+	if appliedShake then
+		camera.CFrame *= appliedShake:Inverse()
+		appliedShake = nil
+	end
+end)
+
 RunService:BindToRenderStep("AOT_CameraShake", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	if trauma <= 0 then
 		return
 	end
 	local strength = math.rad(Config.ShakeMaxDegrees) * trauma * trauma
 	local t = os.clock() * 25
-	camera.CFrame *= CFrame.Angles(
+	local shake = CFrame.Angles(
 		math.noise(t, 0.1) * strength,
 		math.noise(0.2, t) * strength,
 		math.noise(t, 0.3) * strength * 0.5
 	)
+	camera.CFrame *= shake
+	appliedShake = shake
 	trauma = math.max(0, trauma - Config.ShakeDecayPerSecond * dt)
 end)
 

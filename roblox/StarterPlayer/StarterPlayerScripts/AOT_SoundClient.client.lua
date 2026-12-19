@@ -187,8 +187,10 @@ local HOOK_KEYS = {
 	[Enum.KeyCode.ButtonR1] = true,
 }
 
-UserInputService.InputBegan:Connect(function(input, gameProcessed)
-	if gameProcessed or not HOOK_KEYS[input.KeyCode] then
+-- gameProcessed is always true for these keys (AOT_ODMClient binds them with
+-- ContextActionService), so only skip while typing in a TextBox.
+UserInputService.InputBegan:Connect(function(input)
+	if not HOOK_KEYS[input.KeyCode] or UserInputService:GetFocusedTextBox() then
 		return
 	end
 	local character = player.Character

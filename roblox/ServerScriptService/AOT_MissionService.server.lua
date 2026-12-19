@@ -34,7 +34,14 @@ state.Parent = ReplicatedStorage
 
 local function publish(values: { [string]: any })
 	for key, value in pairs(values) do
-		state:SetAttribute(key, value)
+		if key ~= "Phase" then
+			state:SetAttribute(key, value)
+		end
+	end
+	-- Phase last: clients react to Phase changes and read Result, Status and
+	-- MissionTitle then, so those must already be set.
+	if values.Phase ~= nil then
+		state:SetAttribute("Phase", values.Phase)
 	end
 end
 

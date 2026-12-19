@@ -113,11 +113,21 @@ local function spawnTitan(spawnPart: BasePart)
 	end)
 
 	local controller
-	controller = Controller.new(model, groundPosition, attribute(spawnPart, "WanderRadius", Config.DefaultWanderRadius), function()
-		controllers[controller] = nil
+	local ok, err = pcall(function()
+		controller = Controller.new(model, groundPosition, attribute(spawnPart, "WanderRadius", Config.DefaultWanderRadius), function()
+			controllers[controller] = nil
+			spawnCounts[spawnPart] = math.max(0, (spawnCounts[spawnPart] or 1) - 1)
+			nextSpawnAllowed[spawnPart] = os.clock() + attribute(spawnPart, "RespawnSeconds", Config.DefaultRespawnSeconds)
+		end)
+	end)
+	if not ok then
+		-- Give the slot back so the spawn isn't blocked by a Titan with no AI.
+		warn(("[AOT Titan] Could not start Titan AI for %s: %s"):format(model.Name, tostring(err)))
+		model:Destroy()
 		spawnCounts[spawnPart] = math.max(0, (spawnCounts[spawnPart] or 1) - 1)
 		nextSpawnAllowed[spawnPart] = os.clock() + attribute(spawnPart, "RespawnSeconds", Config.DefaultRespawnSeconds)
-	end)
+		return
+	end
 	controllers[controller] = true
 end
 

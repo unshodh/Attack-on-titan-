@@ -326,10 +326,12 @@ function CombatMath.ClassifyPart(partName: string, napeName: string): string
 	if partName == napeName then
 		return "Nape"
 	end
-	if partName:find("Leg") or partName:find("Foot") then
+	-- Match the end of the name: R15 limbs end in Leg/Foot/Arm/Hand, while
+	-- accessory parts are named "Handle" and must not count as a hand.
+	if partName:match("Leg$") or partName:match("Foot$") then
 		return "Leg"
 	end
-	if partName:find("Arm") or partName:find("Hand") then
+	if partName:match("Arm$") or partName:match("Hand$") then
 		return "Arm"
 	end
 	return "Body"
@@ -1836,6 +1838,11 @@ local function findImportedTemplate(typeName: string): Model?
 		warn(("[AOT Titan] Template %s is not an R15 Humanoid model; using placeholder."):format(typeName))
 		return nil
 	end
+	local root = template:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		warn(("[AOT Titan] Template %s has no HumanoidRootPart; using placeholder."):format(typeName))
+		return nil
+	end
 	if not template:FindFirstChild(Config.NapePartName, true) then
 		warn(("[AOT Titan] Template %s has no %s part; using placeholder."):format(typeName, Config.NapePartName))
 		return nil
@@ -2631,11 +2638,21 @@ local function spawnTitan(spawnPart: BasePart)
 	end)
 
 	local controller
-	controller = Controller.new(model, groundPosition, attribute(spawnPart, "WanderRadius", Config.DefaultWanderRadius), function()
-		controllers[controller] = nil
+	local ok, err = pcall(function()
+		controller = Controller.new(model, groundPosition, attribute(spawnPart, "WanderRadius", Config.DefaultWanderRadius), function()
+			controllers[controller] = nil
+			spawnCounts[spawnPart] = math.max(0, (spawnCounts[spawnPart] or 1) - 1)
+			nextSpawnAllowed[spawnPart] = os.clock() + attribute(spawnPart, "RespawnSeconds", Config.DefaultRespawnSeconds)
+		end)
+	end)
+	if not ok then
+		-- Give the slot back so the spawn isn't blocked by a Titan with no AI.
+		warn(("[AOT Titan] Could not start Titan AI for %s: %s"):format(model.Name, tostring(err)))
+		model:Destroy()
 		spawnCounts[spawnPart] = math.max(0, (spawnCounts[spawnPart] or 1) - 1)
 		nextSpawnAllowed[spawnPart] = os.clock() + attribute(spawnPart, "RespawnSeconds", Config.DefaultRespawnSeconds)
-	end)
+		return
+	end
 	controllers[controller] = true
 end
 
@@ -3583,7 +3600,14 @@ state.Parent = ReplicatedStorage
 
 local function publish(values: { [string]: any })
 	for key, value in pairs(values) do
-		state:SetAttribute(key, value)
+		if key ~= "Phase" then
+			state:SetAttribute(key, value)
+		end
+	end
+	-- Phase last: clients react to Phase changes and read Result, Status and
+	-- MissionTitle then, so those must already be set.
+	if values.Phase ~= nil then
+		state:SetAttribute("Phase", values.Phase)
 	end
 end
 
@@ -3957,6 +3981,7 @@ type Profile = {
 }
 
 local profiles: { [Player]: Profile } = {}
+local activeSaves = 0 -- DataStore writes in flight (shutdown waits for them)
 
 local function leaderstat(player: Player, className: string, name: string): ValueBase
 	local leaderstats = getOrCreate(player, "Folder", "leaderstats")
@@ -4010,14 +4035,18 @@ local function save(player: Player, profile: Profile)
 		return
 	end
 	local snapshot = table.clone(profile.data)
+	-- Clear before the yielding call: rewards that arrive while it is in
+	-- flight mark the profile dirty again and are saved next time.
+	profile.dirty = false
+	activeSaves += 1
 	local ok, err = pcall(function()
 		store:UpdateAsync(keyFor(player), function()
 			return snapshot
 		end)
 	end)
-	if ok then
-		profile.dirty = false
-	else
+	activeSaves -= 1
+	if not ok then
+		profile.dirty = true
 		warn(("[AOT Progression] Save failed for %s: %s"):format(player.Name, tostring(err)))
 	end
 end
@@ -4073,18 +4102,15 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 game:BindToClose(function()
-	local remaining = 0
 	for player, profile in pairs(profiles) do
 		if profile.ready then
-			remaining += 1
-			task.spawn(function()
-				save(player, profile)
-				remaining -= 1
-			end)
+			task.spawn(save, player, profile)
 		end
 	end
+	-- Also waits for saves PlayerRemoving already started: at shutdown it can
+	-- run first and take players out of `profiles` before this loop.
 	local deadline = os.clock() + 25
-	while remaining &gt; 0 and os.clock() &lt; deadline do
+	while activeSaves &gt; 0 and os.clock() &lt; deadline do
 		task.wait(0.1)
 	end
 end)
@@ -5190,18 +5216,31 @@ local function addTrauma(amount: number)
 	end
 end
 
--- Runs after the default camera each frame, so offsets never accumulate.
+-- The default camera builds each frame from the camera's current look
+-- direction, so last frame's shake is removed before it runs and the new
+-- shake is applied after it. Otherwise the offsets accumulate into drift.
+local appliedShake: CFrame? = nil
+
+RunService:BindToRenderStep("AOT_CameraShakeReset", Enum.RenderPriority.Camera.Value - 1, function()
+	if appliedShake then
+		camera.CFrame *= appliedShake:Inverse()
+		appliedShake = nil
+	end
+end)
+
 RunService:BindToRenderStep("AOT_CameraShake", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	if trauma &lt;= 0 then
 		return
 	end
 	local strength = math.rad(Config.ShakeMaxDegrees) * trauma * trauma
 	local t = os.clock() * 25
-	camera.CFrame *= CFrame.Angles(
+	local shake = CFrame.Angles(
 		math.noise(t, 0.1) * strength,
 		math.noise(0.2, t) * strength,
 		math.noise(t, 0.3) * strength * 0.5
 	)
+	camera.CFrame *= shake
+	appliedShake = shake
 	trauma = math.max(0, trauma - Config.ShakeDecayPerSecond * dt)
 end)
 
@@ -5785,8 +5824,10 @@ local HOOK_KEYS = {
 	[Enum.KeyCode.ButtonR1] = true,
 }
 
-UserInputService.InputBegan:Connect(function(input, gameProcessed)
-	if gameProcessed or not HOOK_KEYS[input.KeyCode] then
+-- gameProcessed is always true for these keys (AOT_ODMClient binds them with
+-- ContextActionService), so only skip while typing in a TextBox.
+UserInputService.InputBegan:Connect(function(input)
+	if not HOOK_KEYS[input.KeyCode] or UserInputService:GetFocusedTextBox() then
 		return
 	end
 	local character = player.Character
