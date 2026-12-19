@@ -32,10 +32,10 @@
       "RightArm": 1200,
       "LeftLeg": 1200,
       "RightLeg": 1200,
-      "Hair": 2268
+      "Hair": 2100
     },
-    "triangles_total": 9468,
-    "max_tris_part": 2268,
+    "triangles_total": 9300,
+    "max_tris_part": 2100,
     "renders": [
       "renders/Titan_Grinning_front.png",
       "renders/Titan_Grinning_34.png",
@@ -57,10 +57,10 @@
       "RightArm": 1200,
       "LeftLeg": 1200,
       "RightLeg": 1200,
-      "Hair": 2268
+      "Hair": 2100
     },
-    "triangles_total": 9468,
-    "max_tris_part": 2268,
+    "triangles_total": 9300,
+    "max_tris_part": 2100,
     "renders": [
       "renders/Titan_Abnormal_front.png",
       "renders/Titan_Abnormal_34.png",

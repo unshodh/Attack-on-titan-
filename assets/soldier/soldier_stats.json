@@ -1,0 +1,25 @@
+{
+  "height_m": 1.45,
+  "triangles_per_part": {
+    "Torso": 1200,
+    "Head": 1200,
+    "LeftArm": 1200,
+    "RightArm": 1200,
+    "LeftLeg": 1200,
+    "RightLeg": 1200,
+    "Hair": 2316,
+    "BladeBoxL": 768,
+    "BladeGripL": 768,
+    "GasTankL": 80,
+    "ThighStrapL": 768,
+    "BladeBoxR": 768,
+    "BladeGripR": 768,
+    "GasTankR": 80,
+    "ThighStrapR": 768,
+    "ODMEngine": 768,
+    "Belt": 768,
+    "Armband": 768
+  },
+  "triangles_total": 16588,
+  "max_tris_part": 2316
+}

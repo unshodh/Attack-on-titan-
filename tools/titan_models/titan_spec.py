@@ -455,7 +455,21 @@ def all_art(style):
 HX, HY, HZ = 0.5, 0.525, 0.5
 
 
-def hair_clumps(style):
+def hair_clumps(style, chunky=True):
+    """Hair clumps. chunky=True keeps every other clump and makes it about twice
+    as wide: fewer, bigger, sculpted-looking locks (the Meshy-style look)."""
+    clumps = _hair_clumps_fine(style)
+    if not chunky:
+        return clumps
+    out = []
+    for c in clumps[::2]:
+        c = dict(c)
+        c["w"] = c["w"] * 1.9
+        out.append(c)
+    return out
+
+
+def _hair_clumps_fine(style):
     rnd = random.Random({"Grinning": 7, "Abnormal": 11}.get(style, 0))
     clumps = []
 

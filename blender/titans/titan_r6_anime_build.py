@@ -62,14 +62,18 @@ def rbx_to_blender(a):
 
 def hair_tubes(style, rings=6, sides=4):
     """Hair cap + one tapered, flattened tube per clump, in head-local units."""
+    return hair_tubes_from(S.hair_cap(style), S.hair_clumps(style), rings=7, sides=6, flat=0.32, taper_pow=0.6)
+
+
+def hair_tubes_from(cap, clumps, rings=6, sides=4, flat=0.24, taper_pow=0.9):
     P, N, UV, I = [], [], [], []
-    size, centre, r = S.hair_cap(style)
+    size, centre, r = cap
     p, n, uv, idx = BT.rounded_box(size, r, lambda f: (0.52, 0.02, 0.98, 0.98), interior=1)
     P += list(p + np.array(centre))
     N += list(n)
     UV += list(uv)
     I += list(idx)
-    for ci, c in enumerate(S.hair_clumps(style)):
+    for ci, c in enumerate(clumps):
         root, ctrl, tip, w = (np.array(c["root"]), np.array(c["ctrl"]), np.array(c["tip"]), c["w"])
         base = len(P)
         u0 = (ci * 0.037) % 0.4
@@ -84,9 +88,9 @@ def hair_tubes(style, rings=6, sides=4):
             nrm = np.cross(side, tg)
             if np.dot(nrm, out) < 0:
                 nrm = -nrm
-            taper = (1 - t) ** 0.9
+            taper = (1 - t) ** taper_pow
             half_w = w * 0.56 * taper + 0.003
-            half_t = w * 0.24 * taper + 0.002
+            half_t = w * flat * taper + 0.002
             for k in range(sides):
                 a = k / sides * math.tau
                 d = side * math.cos(a) * half_w + nrm * math.sin(a) * half_t

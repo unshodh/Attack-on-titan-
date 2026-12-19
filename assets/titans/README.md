@@ -10,8 +10,8 @@ on purpose, built in Blender with anime-style faces and muscle lines.
 | Model | Look | Height | Triangles | Biggest part |
 |---|---|---|---|---|
 | `Titan_Standard` | warm tan, bald, fierce glare and grimace | 10.2 m | 7,200 | 1,200 |
-| `Titan_Grinning` | pale tan, messy dark hair, manic smile | 10.6 m | 9,468 | 2,268 (hair) |
-| `Titan_Abnormal` | bronze-red, wild shaggy hair, glowing amber eyes | 11.0 m | 9,468 | 2,268 (hair) |
+| `Titan_Grinning` | pale tan, messy dark hair, manic smile | 10.6 m | 9,300 | 2,100 (hair) |
+| `Titan_Abnormal` | bronze-red, wild shaggy hair, glowing amber eyes | 11.0 m | 9,300 | 2,100 (hair) |
 
 Each titan comes as:
 

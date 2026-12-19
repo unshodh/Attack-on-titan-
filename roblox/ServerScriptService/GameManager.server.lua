@@ -103,47 +103,37 @@ local function steamEmitter(parent, rate)
 	return e
 end
 
-local function attachScoutGear(character)
+local SoldierOutfit = require(script.Parent:WaitForChild("SoldierOutfit"))
+
+-- Survey Corps uniform (see SoldierOutfit / assets/soldier) plus the two blades.
+local function attachScoutGear(character, player)
 	if character:FindFirstChild("ScoutGear") then
 		return
 	end
-	local torso = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
-	local lower = character:FindFirstChild("LowerTorso") or torso
-	if not torso then
+	local ok, gear = pcall(SoldierOutfit.ApplyWhenReady, player, character)
+	if not ok then
+		warn("[GameManager] uniform failed: " .. tostring(gear))
+		gear = nil
+	end
+	if not gear then
+		if character.Parent == nil then
+			return
+		end
+		gear = Instance.new("Model")
+		gear.Name = "ScoutGear"
+		gear.Parent = character
+	end
+	local lower = character:FindFirstChild("LowerTorso") or character:FindFirstChild("Torso")
+	if not lower then
 		return
 	end
 
-	local gear = Instance.new("Model")
-	gear.Name = "ScoutGear"
-
-	-- Dark green Survey Corps cloak
-	local cloak = decorPart("Cloak", Vector3.new(2.2, 3.2, 0.15), Color3.fromRGB(38, 74, 46), Enum.Material.Fabric)
-	cloak.Parent = gear
-	weldTo(torso, cloak, CFrame.new(0, -0.4, 0.6))
-	local hood = decorPart("Hood", Vector3.new(1.4, 0.6, 0.9), Color3.fromRGB(34, 66, 42), Enum.Material.Fabric)
-	hood.Parent = gear
-	weldTo(torso, hood, CFrame.new(0, 0.9, 0.45))
-
-	-- Wings of Freedom emblem (simple two-tone patch)
-	local emblemL = decorPart("EmblemLeft", Vector3.new(0.45, 0.7, 0.05), Color3.fromRGB(70, 120, 200))
-	emblemL.Parent = gear
-	weldTo(cloak, emblemL, CFrame.new(-0.25, 0.6, 0.1))
-	local emblemR = decorPart("EmblemRight", Vector3.new(0.45, 0.7, 0.05), Color3.fromRGB(230, 230, 230))
-	emblemR.Parent = gear
-	weldTo(cloak, emblemR, CFrame.new(0.25, 0.6, 0.1))
-
-	-- Hip ODM canisters with steam
 	for _, side in ipairs({ -1, 1 }) do
-		local canister = decorPart(if side < 0 then "LeftCanister" else "RightCanister", Vector3.new(1.4, 0.55, 0.55), Color3.fromRGB(120, 122, 128), Enum.Material.Metal)
-		canister.Shape = Enum.PartType.Cylinder
-		canister.Parent = gear
-		weldTo(lower, canister, CFrame.new(side * 1.25, -0.3, 0.1) * CFrame.Angles(0, math.rad(90), 0))
-		steamEmitter(canister, 2)
-
-		-- Blade boxes on the thighs
-		local box = decorPart(if side < 0 then "LeftBladeBox" else "RightBladeBox", Vector3.new(0.35, 1.6, 0.6), Color3.fromRGB(60, 50, 40), Enum.Material.Leather)
-		box.Parent = gear
-		weldTo(lower, box, CFrame.new(side * 1.05, -1.0, 0))
+		-- steam from the gas tanks
+		local tank = gear:FindFirstChild(if side < 0 then "GasTankL" else "GasTankR")
+		if tank then
+			steamEmitter(tank, 2)
+		end
 
 		-- Dual steel blades angled forward
 		local blade = decorPart(if side < 0 then "LeftBlade" else "RightBlade", Vector3.new(0.08, 0.35, 3.6), Color3.fromRGB(215, 220, 228), Enum.Material.Metal)
@@ -155,8 +145,6 @@ local function attachScoutGear(character)
 		grip.Parent = gear
 		weldTo(lower, grip, CFrame.new(side * 1.3, -0.8, 0.45))
 	end
-
-	gear.Parent = character
 end
 
 ----------------------------------------------------------------
@@ -184,7 +172,7 @@ local function setupPlayer(player)
 		end
 		character:WaitForChild("HumanoidRootPart", 10)
 		task.wait(0.2)
-		attachScoutGear(character)
+		attachScoutGear(character, player)
 		local s = getState(player)
 		s.Durability = GameConfig.BladeDurabilityMax
 		s.Spares = GameConfig.SpareBlades
