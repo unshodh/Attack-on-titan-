@@ -68,6 +68,10 @@ For each asset or system, record:
 
 Keep source files, implementation notes, setup instructions, and decisions in this repository. Do not put credentials, API keys, private player data, or unpublished secrets in Git. Claude must be granted access to this GitHub repository separately in Claude's GitHub integration.
 
+## Gameplay systems
+
+- [ODM movement system (v1)](docs/odm-movement-system.md): grapple hooks, reeling, swinging, gas and boost. Includes Studio install and test steps.
+
 ## Current ODM modeling handoff
 
 **Claude: begin with these files before creating the production ODM model.**

@@ -23,6 +23,6 @@ These attachment names are an authoring convention for this project. Confirm eac
 5. Confirm accessories do not collide with limbs, block movement, or duplicate after respawn.
 
 ## Scope and limitations
-This is an attachment/equip foundation, not a complete ODM system. It does not implement grappling, gas consumption, propulsion, blade deployment, combat, animations, camera effects, or multiplayer physics. Those are separate gameplay tasks after the models are fitted and imported.
+This is an attachment/equip foundation, not a complete ODM system. It does not implement grappling, gas consumption, propulsion, blade deployment, combat, animations, camera effects, or multiplayer physics. Those are separate gameplay tasks after the models are fitted and imported. Grapple movement, reeling, swinging, gas and boost are now in [the ODM movement system](odm-movement-system.md).
 
 The script equips the full set on character spawn. Disable or replace that behavior if equipment should be unlocked or selected through progression later.
