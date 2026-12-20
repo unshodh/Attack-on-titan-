@@ -1,3 +1,5 @@
+- [All updates so far](docs/CHANGELOG.md)
+
 ## Anime-accuracy standard
 
 The project-wide visual requirement is anime-accurate modeling adapted to Roblox, not generic placeholder interpretations. Follow [the project art bible](docs/project-wide-anime-accurate-roblox-art-bible.md) and [Claude's build directive](docs/claude-anime-accurate-build-directive.md) for every asset. Models are not approved until actual Blender geometry, review renders, exports, and Roblox Studio validation are available.
