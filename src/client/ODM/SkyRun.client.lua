@@ -65,7 +65,7 @@ local gui = Instance.new("ScreenGui")
 gui.Name = "SkyRun"
 gui.Parent = player:WaitForChild("PlayerGui")
 local label = Instance.new("TextLabel")
-label.Size = UDim2.new(1,0,0,74)
+label.Size = UDim2.new(1,0,0,98)
 label.BackgroundColor3 = Color3.fromRGB(12,20,33)
 label.BackgroundTransparency = 0.15
 label.Font = Enum.Font.GothamBold
@@ -220,6 +220,99 @@ local function lensTarget(speed,boosting,enabled)
     return 5*math.max(0,math.min(1,(speed-35)/130))+(boosting and 3 or 0)
 end
 local joints, originals = {}, {}
+-- Segment test in the moving target's frame. Clip to the rear half-space
+-- and to the active part of the cut before testing closest approach.
+local function cutResult(a,b,lo,hi,radius)
+    if lo>hi then return nil end
+    local d = b-a
+    local function near(l,h)
+        if l>h then return false end
+        local t = math.clamp(-a:Dot(d)/math.max(1e-9,d:Dot(d)),l,h)
+        return (a+d*t).Magnitude<=radius
+    end
+    if not near(lo,hi) then return "OUT OF REACH" end
+    if d.Z>0 then lo=math.max(lo,-a.Z/d.Z)
+    elseif d.Z<0 then hi=math.min(hi,-a.Z/d.Z)
+    elseif a.Z<0 then return "WRONG SIDE" end
+    return near(lo,hi) and "NAPE HIT" or "WRONG SIDE"
+end
+local blades = {}
+for _,side in ipairs({"Left","Right"}) do
+    local hand = character:WaitForChild(side.."Hand")
+    local blade = block(side.."Blade",Vector3.zero,Vector3.new(0.12,0.28,4.6),cyan,true)
+    blade.Anchored,blade.Massless = false,true
+    blade.CFrame = hand.CFrame*CFrame.new(0,0,-2.3)
+    local weld = Instance.new("WeldConstraint")
+    weld.Part0,weld.Part1,weld.Parent = hand,blade,blade
+    table.insert(blades,blade)
+end
+local dummy = {}
+local function piece(name,x,y,z,w,h,d,color)
+    local part = block(name,Vector3.zero,Vector3.new(w,h,d),color,true)
+    part.Material = Enum.Material.SmoothPlastic
+    dummy[part] = Vector3.new(x,y,z)
+    return part
+end
+piece("Body",0,21,-4,12,26,7,stone)
+piece("Head",0,40,-4,7,8,7,stone)
+for _,i in ipairs({-1,1}) do
+    piece("Leg",i*3,5,-4,5,10,6,stone)
+    piece("Arm",i*8,26,-4,3,15,4,stone)
+end
+local nape = piece("Nape",0,35,0,6,3,2,gold)
+nape.Material = Enum.Material.Neon
+local center = origin+Vector3.new(0,0,-300)
+local target = center+dummy[nape]
+local attack,uses,hits,lock,reload,flash,clock
+local result
+local function resetFight()
+    attack,uses,hits,lock,reload,flash,clock = nil,6,0,0,0,0,0
+    result = "GOLD NAPE"
+    target = center+dummy[nape]
+    for _,blade in ipairs(blades) do blade.Transparency=0 end
+end
+resetFight()
+local function fightInput(spin)
+    if attack or lock>0 or reload>0 or flipTime then return end
+    if uses==0 then result="PRESS B" return end
+    if spin and human.FloorMaterial~=Enum.Material.Air then result="GET AIRBORNE" return end
+    if spin and gas<10 then result="LOW GAS" return end
+    if spin then gas=gas-10 end
+    uses=uses-1
+    attack={spin=spin,time=0,duration=spin and 0.55 or 0.34,
+        last=root.Position-target,miss="OUT OF REACH"}
+    result=spin and "SPIN" or "CUT"
+end
+local function updateFight(dt,pos)
+    clock=clock+dt
+    lock,flash=math.max(0,lock-dt),math.max(0,flash-dt)
+    if reload>0 then
+        reload=math.max(0,reload-dt)
+        if reload==0 then uses,result=6,"READY" end
+    end
+    local base=center+Vector3.new(13*math.sin(clock*1.2),0,0)
+    for part,offset in pairs(dummy) do part.Position=base+offset end
+    target=base+dummy[nape]
+    local a=attack
+    if a and dt>0 then
+        local rel=pos-target
+        local lo=math.max(0,(0.15*a.duration-a.time)/dt)
+        local hi=math.min(1,(0.82*a.duration-a.time)/dt)
+        local outcome=cutResult(a.last,rel,lo,hi,a.spin and 9 or 7)
+        if not a.hit and outcome=="NAPE HIT" then
+            a.hit,hits,flash,result=true,hits+1,0.45,outcome
+        elseif outcome=="WRONG SIDE" then a.miss=outcome end
+        a.last,a.time=rel,a.time+dt
+        if a.time>=a.duration then
+            if not a.hit then result=a.miss end
+            attack,lock=nil,0.16
+        end
+    end
+    nape.Color=flash>0 and cyan or gold
+    for _,blade in ipairs(blades) do
+        blade.Transparency=((uses==0 and not attack) or reload>0) and 1 or 0
+    end
+end
 local function register(j)
     if j:IsA("Motor6D") or j:IsA("AnimationConstraint") then
         joints[j.Name] = j
@@ -288,7 +381,10 @@ listen(Run.PreSimulation,function(dt)
     local _,curl = flipPose(flipTime or 0)
     local stride = wall and math.sin(wallTime*17) or 0
     local tilt = wall and wall:Dot(root.CFrame.RightVector)*24 or 0
-    local w = math.max(flight,landing,curl)
+    local phase = attack and attack.time/attack.duration or 0
+    local slash = math.sin(phase*math.pi)
+    if attack and attack.spin then pose("Root",0,360*phase,0,1) end
+    local w = math.max(flight,landing,curl,slash)
     if w>0 then
         local dive = math.clamp(-v.Y/100,-0.4,1)
         local pitch = -17-19*drive-15*dive-12*landing
@@ -300,7 +396,7 @@ listen(Run.PreSimulation,function(dt)
             local tuck = side*(bank*16+stride*36)+curl*66
             arms[side] = smooth(arms[side],attached and (held[K.F] and 0.68 or 1) or 0,22,dt)
             local reach = -24+80*arms[side]
-            pose(prefix.."Shoulder",reach-22*drive,0,side*(21+8*landing),w)
+            pose(prefix.."Shoulder",reach-22*drive+slash*80,side*slash*(phase-0.5)*180,side*(21+8*landing+slash*55),w)
             pose(prefix.."Elbow",22+26*arms[side],0,0,w)
             pose(prefix.."Hip",8+side*12+tuck-23*drive+38*landing,0,side*7,w)
             pose(prefix.."Knee",-44-tuck+17*drive-34*landing,0,0,w)
@@ -333,6 +429,12 @@ highlight()
 listen(Input.InputBegan,function(input,processed)
     if processed then return end
     local key = input.KeyCode
+    if input.UserInputType==Enum.UserInputType.MouseButton1 then fightInput(false) end
+    if key==K.Z then fightInput(true) end
+    if key==K.B and not attack and reload==0 and uses<6 then
+        reload,result=0.85,"REPLACING"
+    end
+    if key==K.C and attack then return end
     held[key] = true
     if key==K.X or key==K.C then trick(key) end
     if key==K.Q or key==K.E then fire(key) end
@@ -341,6 +443,7 @@ listen(Input.InputBegan,function(input,processed)
         resetLens()
     end
     if key==K.R then
+        resetFight()
         resetMotion()
         dashLock,flipLock,wallLock = 0,0,0
         clear()
@@ -422,6 +525,7 @@ listen(Run.PreSimulation,function(dt)
 end)
 listen(Run.Heartbeat,function(dt)
     local pos = root.Position
+    updateFight(dt,pos)
     if started and gates[gate] then
         elapsed = elapsed+dt
         if crossed(previous,pos,gates[gate].center) then
@@ -433,8 +537,8 @@ listen(Run.Heartbeat,function(dt)
     local status = gates[gate] and ("GATE "..gate.."/5") or "FINISHED"
     local move = wall and "WALL RUN" or flipTime and "FLIP" or dashLock>0.45 and "DODGE" or ""
     if move~="" then status = status.."  "..move end
-    label.Text = string.format("%s    %.2f s    |    GAS %d%%    |    %d studs/s\nAim at tower tops • Hold Q/E hooks • WASD steer • F reel • Left Shift boost • V lens • R restart\nUnhook • T wall run / release to kick • X dodge • C flip",
-        status,elapsed,math.floor(gas),math.floor(root.AssemblyLinearVelocity.Magnitude))
+    label.Text = string.format("%s    %.2f s    |    GAS %d%%    |    %d studs/s\nAim at tower tops • Hold Q/E hooks • WASD steer • F reel • Left Shift boost • V lens • R restart\nUnhook • T wall run / release to kick • X dodge • C flip\nClick cut • Z spin • B replace   |   Blades %d/6   |   Hits %d   |   %s",
+        status,elapsed,math.floor(gas),math.floor(root.AssemblyLinearVelocity.Magnitude),uses,hits,result)
 end)
 local function cleanup()
     for _,connection in ipairs(connections) do connection:Disconnect() end
