@@ -2751,6 +2751,9 @@ end)
 --   * graphics: misty, cool morning light; Plaster/ClayRoofTiles/Limestone
 --     materials, windows, doors, timber corner posts; bloom, sun rays,
 --     depth blur and colour grading
+--   * set dressing (visual only, see decoration()): house colour and material
+--     variety, half-timber braces, roof eaves, chimney stacks, Wall string
+--     courses, lamp posts, market stalls and crates, extra leaf clusters
 -- This is blockout geometry. Swap in modular meshes per
 -- docs/modular-wall-building-asset-specification.md as they are imported.
 
@@ -2812,6 +2815,23 @@ local COLORS = {
 	canister = Color3.fromRGB(150, 155, 160),
 	window = Color3.fromRGB(46, 54, 62),
 	door = Color3.fromRGB(64, 40, 24),
+	-- Set dressing palette (medieval town: lime plaster, stone, brick, clay).
+	plasterTints = {
+		Color3.fromRGB(214, 204, 180), -- cream
+		Color3.fromRGB(196, 172, 128), -- ochre
+		Color3.fromRGB(204, 182, 164), -- faded rose
+		Color3.fromRGB(190, 190, 182), -- lime white
+		Color3.fromRGB(172, 178, 176), -- cool grey
+	},
+	stoneHouse = { Color3.fromRGB(158, 152, 140), Color3.fromRGB(140, 136, 128) },
+	brickHouse = Color3.fromRGB(122, 84, 68),
+	roofTints = { Color3.fromRGB(140, 70, 44), Color3.fromRGB(84, 56, 44), Color3.fromRGB(88, 92, 100) },
+	chimney = Color3.fromRGB(96, 62, 50),
+	stoneTrim = Color3.fromRGB(150, 148, 140),
+	leavesAlt = { Color3.fromRGB(44, 66, 54), Color3.fromRGB(58, 80, 64), Color3.fromRGB(40, 58, 56) },
+	lampIron = Color3.fromRGB(34, 36, 38),
+	lampGlow = Color3.fromRGB(255, 200, 130),
+	awning = { Color3.fromRGB(140, 54, 44), Color3.fromRGB(70, 90, 116) },
 }
 
 -- Materials (Roblox's built-in 2022 material set; no imported textures).
@@ -2849,6 +2869,22 @@ local function part(parent: Instance, name: string, size: Vector3, cframe: CFram
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	p.Parent = parent
 	return p
+end
+
+-- Visual-only part: no collision, and raycasts (hooks) and touches pass
+-- through it, so set dressing never changes movement or hook targets.
+local function decoration(parent: Instance, name: string, size: Vector3, cframe: CFrame, color: Color3, material: Enum.Material, className: string?): BasePart
+	local p = part(parent, name, size, cframe, color, material, className)
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	return p
+end
+
+-- Visual-only square beam from a to b (a and b must differ).
+local function beamBetween(parent: Instance, name: string, a: Vector3, b: Vector3, thickness: number, color: Color3, material: Enum.Material): BasePart
+	local length = (b - a).Magnitude
+	return decoration(parent, name, Vector3.new(thickness, thickness, length), CFrame.lookAt((a + b) / 2, b), color, material)
 end
 
 -- Invisible marker part for spawns (not hookable, no collision). Its top face
@@ -2948,6 +2984,24 @@ local function buildWall(root: Instance, rng: Random)
 			local parapetCenter = alongX and Vector3.new(mid, WALL_HEIGHT + 3, fixed + parapetOffset)
 				or Vector3.new(fixed + parapetOffset, WALL_HEIGHT + 3, mid)
 			part(walls, name .. "_Parapet", parapetSize, CFrame.new(parapetCenter), COLORS.wallCap, MATERIALS.wall)
+
+			-- String courses on both faces, above the gate and breach openings.
+			for _, bandY in ipairs({ 72, 92 }) do
+				for _, face in ipairs({ -1, 1 }) do
+					local bandOffset = face * (WALL_THICKNESS / 2 + 0.6)
+					local bandSize = alongX and Vector3.new(length, 1.6, 1.2) or Vector3.new(1.2, 1.6, length)
+					local bandCenter = alongX and Vector3.new(mid, bandY, fixed + bandOffset) or Vector3.new(fixed + bandOffset, bandY, mid)
+					decoration(walls, name .. "_Band", bandSize, CFrame.new(bandCenter), COLORS.wallCap, MATERIALS.wall)
+				end
+			end
+		end
+
+		if y0 == 0 then
+			-- Heavier base course on the outer (field) face.
+			local baseOffset = outward * (WALL_THICKNESS / 2 + 0.8)
+			local baseSize = alongX and Vector3.new(length, 6, 1.6) or Vector3.new(1.6, 6, length)
+			local baseCenter = alongX and Vector3.new(mid, 3, fixed + baseOffset) or Vector3.new(fixed + baseOffset, 3, mid)
+			decoration(walls, name .. "_BaseCourse", baseSize, CFrame.new(baseCenter), COLORS.stoneTrim, MATERIALS.wall)
 		end
 	end
 
@@ -3005,13 +3059,28 @@ end
 
 -- Buildings --------------------------------------------------------------------
 
-local function buildHouse(parent: Instance, rng: Random, center: Vector3, width: number, depth: number, height: number)
+-- `rng` drives the layout and must be called exactly as before; all the extra
+-- look variety comes from `deco`, a separate stream, so footprints, heights
+-- and roof shapes stay the same.
+local function buildHouse(parent: Instance, rng: Random, deco: Random, center: Vector3, width: number, depth: number, height: number)
 	local model = Instance.new("Model")
 	model.Name = "AOT_Building_Blockout"
 	model.Parent = parent
 
 	local wallColor = COLORS.building[rng:NextInteger(1, #COLORS.building)]
-	local body = part(model, "Body", Vector3.new(width, height, depth), CFrame.new(center + Vector3.new(0, height / 2, 0)), wallColor, MATERIALS.building)
+	local wallMaterial = MATERIALS.building
+	local style = deco:NextNumber()
+	if style &lt; 0.12 then
+		wallColor = COLORS.stoneHouse[deco:NextInteger(1, #COLORS.stoneHouse)]
+		wallMaterial = Enum.Material.Limestone
+	elseif style &lt; 0.2 then
+		wallColor = COLORS.brickHouse
+		wallMaterial = Enum.Material.Brick
+	elseif style &lt; 0.6 then
+		wallColor = COLORS.plasterTints[deco:NextInteger(1, #COLORS.plasterTints)]
+	end
+	local halfTimbered = wallMaterial == MATERIALS.building and deco:NextNumber() &lt; 0.6
+	local body = part(model, "Body", Vector3.new(width, height, depth), CFrame.new(center + Vector3.new(0, height / 2, 0)), wallColor, wallMaterial)
 	model.PrimaryPart = body
 
 	-- Timber band at the first floor line, and timber posts at the corners.
@@ -3060,7 +3129,29 @@ local function buildHouse(parent: Instance, rng: Random, center: Vector3, width:
 		door.CanTouch = false
 	end
 
+	-- Half-timbering: a wall plate under the eaves and knee braces rising
+	-- from the timber band at each corner of the long faces.
+	if halfTimbered then
+		decoration(model, "WallPlate", Vector3.new(width + 0.6, 1.2, depth + 0.6), CFrame.new(center + Vector3.new(0, height - 0.6, 0)), COLORS.timber, MATERIALS.timber)
+		local braceOut = (alongX and depth or width) / 2 + 0.35
+		local braceLow = bandY + 0.7
+		local braceHigh = bandY + math.min(9, height - bandY - 3)
+		for _, side in ipairs({ -1, 1 }) do
+			for _, corner in ipairs({ -1, 1 }) do
+				local lowAlong = corner * (faceLength / 2 - 0.9)
+				local highAlong = corner * (faceLength / 2 - 4)
+				local low = alongX and Vector3.new(lowAlong, braceLow, side * braceOut) or Vector3.new(side * braceOut, braceLow, lowAlong)
+				local high = alongX and Vector3.new(highAlong, braceHigh, side * braceOut) or Vector3.new(side * braceOut, braceHigh, highAlong)
+				beamBetween(model, "Brace", center + low, center + high, 0.8, COLORS.timber, MATERIALS.timber).CastShadow = false
+			end
+		end
+	end
+
 	local roofColor = COLORS.roof[rng:NextInteger(1, #COLORS.roof)]
+	if deco:NextNumber() &lt; 0.3 then
+		roofColor = COLORS.roofTints[deco:NextInteger(1, #COLORS.roofTints)]
+	end
+	local roofTop = height
 	if rng:NextNumber() &lt; 0.6 then
 		-- Gable roof: two wedges meeting at a ridge along the longer side.
 		local ridgeAlongX = width &gt;= depth
@@ -3082,13 +3173,33 @@ local function buildHouse(parent: Instance, rng: Random, center: Vector3, width:
 			local position = ridgeAlongX and Vector3.new(0, top, offset) or Vector3.new(offset, top, 0)
 			part(model, "Roof", Vector3.new(length + 1, roofHeight, span / 2 + 0.5), CFrame.new(center + position) * CFrame.Angles(0, yaw, 0), roofColor, MATERIALS.roof, "WedgePart")
 		end
+		roofTop = height + roofHeight
+
+		-- Eaves: a thin skirt carrying each roof slope 2.6 studs past the wall.
+		local slope = math.atan2(roofHeight, span / 2 + 0.5)
+		local eaveLength = 2.6
+		local across = ridgeAlongX and Vector3.zAxis or Vector3.xAxis
+		for _, side in ipairs({ -1, 1 }) do
+			local edge = center + Vector3.new(0, height, 0) + across * (side * (span / 2 + 0.25))
+			local tip = edge + across * (side * eaveLength * math.cos(slope)) - Vector3.new(0, eaveLength * math.sin(slope), 0)
+			-- lookAt points -Z down the slope; X then runs along the ridge.
+			decoration(model, "Eave", Vector3.new(length + 1, 0.5, eaveLength), CFrame.lookAt((edge + tip) / 2, tip), roofColor, MATERIALS.roof).CastShadow = false
+		end
 	else
 		-- Flat roof with a low parapet lip: good landing spots.
 		part(model, "RoofSlab", Vector3.new(width + 1, 1, depth + 1), CFrame.new(center + Vector3.new(0, height + 0.5, 0)), roofColor, MATERIALS.flatRoof)
 	end
 
 	if rng:NextNumber() &lt; 0.35 then
-		part(model, "Chimney", Vector3.new(3, 8, 3), CFrame.new(center + Vector3.new(width * 0.3, height + 4, depth * 0.25)), COLORS.timber, Enum.Material.Brick)
+		local chimneyAt = center + Vector3.new(width * 0.3, 0, depth * 0.25)
+		part(model, "Chimney", Vector3.new(3, 8, 3), CFrame.new(chimneyAt + Vector3.new(0, height + 4, 0)), COLORS.chimney, Enum.Material.Brick)
+		-- On pitched roofs, carry the stack above the ridge (visual only), then cap it.
+		local stackBase = height + 8
+		local stackTop = math.max(stackBase, roofTop + 3)
+		if stackTop &gt; stackBase + 0.5 then
+			decoration(model, "ChimneyStack", Vector3.new(3, stackTop - stackBase, 3), CFrame.new(chimneyAt + Vector3.new(0, (stackBase + stackTop) / 2, 0)), COLORS.chimney, Enum.Material.Brick)
+		end
+		decoration(model, "ChimneyCap", Vector3.new(4, 0.8, 4), CFrame.new(chimneyAt + Vector3.new(0, stackTop + 0.4, 0)), COLORS.stoneTrim, MATERIALS.wall)
 	end
 end
 
@@ -3131,7 +3242,7 @@ local function blockSpans(centerStreetWidth: number): { { number } }
 	return spans
 end
 
-local function buildBlocks(root: Instance, rng: Random)
+local function buildBlocks(root: Instance, rng: Random, deco: Random)
 	local buildings = folder(root, "Buildings")
 	local spansX = blockSpans(AVENUE_WIDTH)
 	local spansZ = blockSpans(CROSS_WIDTH)
@@ -3157,7 +3268,7 @@ local function buildBlocks(root: Instance, rng: Random)
 							height = TALL_BUILDING_HEIGHT
 						end
 						local center = Vector3.new((xMin + xMax) / 2, 0, (zMin + zMax) / 2)
-						buildHouse(buildings, rng, center, xMax - xMin, zMax - zMin, height)
+						buildHouse(buildings, rng, deco, center, xMax - xMin, zMax - zMin, height)
 					end
 				end
 			end
@@ -3183,7 +3294,7 @@ local function cylinderBetween(parent: Instance, name: string, a: Vector3, b: Ve
 	return p
 end
 
-local function buildTree(parent: Instance, rng: Random, base: Vector3)
+local function buildTree(parent: Instance, rng: Random, deco: Random, base: Vector3)
 	local model = Instance.new("Model")
 	model.Name = "AOT_GiantTree"
 	model.Parent = parent
@@ -3209,6 +3320,11 @@ local function buildTree(parent: Instance, rng: Random, base: Vector3)
 		local start = base + Vector3.new(0, height * rng:NextNumber(0.5, 0.8), 0)
 		local finish = start + out * rng:NextNumber(30, 50) + Vector3.new(0, rng:NextNumber(10, 24), 0)
 		cylinderBetween(model, "Branch", start, finish, rng:NextNumber(3.5, 6), COLORS.trunk, Enum.Material.Wood)
+		-- A leaf cluster on the branch tip (visual only; the branch stays hookable).
+		local tuftSize = deco:NextNumber(22, 34)
+		local tuft = decoration(model, "Leaves", Vector3.new(tuftSize, tuftSize, tuftSize), CFrame.new(finish + Vector3.new(0, tuftSize * 0.3, 0)), COLORS.leavesAlt[deco:NextInteger(1, #COLORS.leavesAlt)], Enum.Material.LeafyGrass)
+		tuft.Shape = Enum.PartType.Ball
+		tuft.CastShadow = false
 	end
 
 	-- Leaf canopy: big balls around the crown. Visual only, so players fly
@@ -3225,7 +3341,7 @@ local function buildTree(parent: Instance, rng: Random, base: Vector3)
 	end
 end
 
-local function buildForest(root: Instance, rng: Random, clearings: { Vector3 })
+local function buildForest(root: Instance, rng: Random, deco: Random, clearings: { Vector3 })
 	local forest = folder(root, "Forest")
 	local fieldSouth = -WALL_OUTER - 40 -- keep the foot of the Wall open
 	local fieldNorth = -WALL_OUTER - FIELD_DEPTH + 20
@@ -3239,7 +3355,7 @@ local function buildForest(root: Instance, rng: Random, clearings: { Vector3 })
 				end
 			end
 			if not open then
-				buildTree(forest, rng, spot)
+				buildTree(forest, rng, deco, spot)
 			end
 		end
 	end
@@ -3330,6 +3446,83 @@ local function buildGameplay(root: Instance)
 	end
 end
 
+-- Street dressing ------------------------------------------------------------------
+-- Lamp posts along the avenue and round the plaza, market stalls and crates.
+-- All visual only (decoration), so titans, players and hooks ignore them.
+
+-- `armSign` (+1 or -1) is the X direction the lantern arm points.
+local function lampPost(parent: Instance, base: Vector3, armSign: number, withLight: boolean)
+	local model = Instance.new("Model")
+	model.Name = "AOT_LampPost"
+	model.Parent = parent
+	local post = decoration(model, "Post", Vector3.new(0.8, 14, 0.8), CFrame.new(base + Vector3.new(0, 7, 0)), COLORS.lampIron, Enum.Material.Metal)
+	model.PrimaryPart = post
+	decoration(model, "Foot", Vector3.new(1.8, 1, 1.8), CFrame.new(base + Vector3.new(0, 0.5, 0)), COLORS.stoneTrim, MATERIALS.wall)
+	decoration(model, "Arm", Vector3.new(2.8, 0.4, 0.4), CFrame.new(base + Vector3.new(armSign * 1.2, 13.6, 0)), COLORS.lampIron, Enum.Material.Metal)
+	local lantern = decoration(model, "Lantern", Vector3.new(1.4, 1.8, 1.4), CFrame.new(base + Vector3.new(armSign * 2.4, 12.4, 0)), COLORS.lampGlow, Enum.Material.Neon)
+	lantern.CastShadow = false
+	if withLight then
+		local light = Instance.new("PointLight")
+		light.Brightness = 1.2
+		light.Range = 22
+		light.Color = COLORS.lampGlow
+		light.Shadows = false
+		light.Parent = lantern
+	end
+end
+
+local function marketStall(parent: Instance, position: Vector3, awningColor: Color3)
+	local model = Instance.new("Model")
+	model.Name = "AOT_MarketStall"
+	model.Parent = parent
+	local counter = decoration(model, "Counter", Vector3.new(10, 3, 2), CFrame.new(position + Vector3.new(0, 1.5, -2)), COLORS.crate, MATERIALS.timber)
+	model.PrimaryPart = counter
+	for _, x in ipairs({ -4.7, 4.7 }) do
+		for _, z in ipairs({ -2.7, 2.7 }) do
+			decoration(model, "Post", Vector3.new(0.6, 8, 0.6), CFrame.new(position + Vector3.new(x, 4, z)), COLORS.timber, MATERIALS.timber)
+		end
+	end
+	-- Awning sloping down toward the front (-Z).
+	decoration(model, "Awning", Vector3.new(11, 0.4, 7), CFrame.new(position + Vector3.new(0, 8.3, 0)) * CFrame.Angles(-0.22, 0, 0), awningColor, Enum.Material.Fabric)
+end
+
+local function crateStack(parent: Instance, position: Vector3)
+	local model = Instance.new("Model")
+	model.Name = "AOT_CrateStack"
+	model.Parent = parent
+	local bottom = decoration(model, "Crate", Vector3.new(3.5, 3.5, 3.5), CFrame.new(position + Vector3.new(0, 1.75, 0)), COLORS.crate, MATERIALS.timber)
+	model.PrimaryPart = bottom
+	decoration(model, "Crate", Vector3.new(3, 3, 3), CFrame.new(position + Vector3.new(3.4, 1.5, 0.6)) * CFrame.Angles(0, 0.3, 0), COLORS.crate, MATERIALS.timber)
+	decoration(model, "Crate", Vector3.new(2.8, 2.8, 2.8), CFrame.new(position + Vector3.new(0.3, 4.9, 0.2)) * CFrame.Angles(0, -0.2, 0), COLORS.crate, MATERIALS.timber)
+	for i, offset in ipairs({ Vector3.new(-2.6, 0, 2.2), Vector3.new(-0.2, 0, 3.4) }) do
+		-- A cylinder's axis is X; turn it upright.
+		local barrel = decoration(model, "Barrel" .. i, Vector3.new(3.2, 2.6, 2.6), CFrame.new(position + offset + Vector3.new(0, 1.6, 0)) * CFrame.Angles(0, 0, math.pi / 2), COLORS.timber, Enum.Material.Wood)
+		barrel.Shape = Enum.PartType.Cylinder
+	end
+end
+
+local function buildStreetDressing(root: Instance)
+	local dressing = folder(root, "Dressing")
+	-- Along both edges of the main avenue, clear of the side streets (±180,
+	-- ±360), the plaza and the south supply station.
+	for _, z in ipairs({ -440, -260, -100, 100, 260, 440 }) do
+		for _, side in ipairs({ -1, 1 }) do
+			lampPost(dressing, Vector3.new(side * (AVENUE_WIDTH / 2 - 2), 0, z), -side, false)
+		end
+	end
+	-- Plaza corners, lit.
+	local corner = PLAZA_HALF - 8
+	for _, x in ipairs({ -corner, corner }) do
+		for _, z in ipairs({ -corner, corner }) do
+			lampPost(dressing, Vector3.new(x, 0, z), x &gt; 0 and -1 or 1, true)
+		end
+	end
+	marketStall(dressing, Vector3.new(-40, 0, 36), COLORS.awning[1])
+	marketStall(dressing, Vector3.new(40, 0, -36), COLORS.awning[2])
+	crateStack(dressing, Vector3.new(40, 0, 40))
+	crateStack(dressing, Vector3.new(-42, 0, -40))
+end
+
 -- Lighting.Technology can't be set from a script: set it to Future in
 -- Studio (the playtest place file already has it). Everything else is here.
 local function lightingEffect(className: string, name: string, props: { [string]: any })
@@ -3349,7 +3542,7 @@ local function setupLighting()
 	Lighting.Brightness = 2.2
 	Lighting.ExposureCompensation = 0.1
 	Lighting.Ambient = Color3.fromRGB(70, 76, 86)
-	Lighting.OutdoorAmbient = Color3.fromRGB(128, 136, 150)
+	Lighting.OutdoorAmbient = Color3.fromRGB(124, 134, 150)
 	Lighting.ColorShift_Top = Color3.fromRGB(225, 232, 245)
 	Lighting.ColorShift_Bottom = Color3.fromRGB(30, 34, 40)
 	Lighting.EnvironmentDiffuseScale = 1
@@ -3366,21 +3559,21 @@ local function setupLighting()
 	end
 	if not ownAtmosphere then
 		lightingEffect("Atmosphere", "AOT_Atmosphere", {
-			Density = 0.42,
-			Offset = 0.3,
-			Haze = 2.4,
-			Glare = 0.2,
-			Color = Color3.fromRGB(196, 206, 218),
-			Decay = Color3.fromRGB(108, 118, 132),
+			Density = 0.45,
+			Offset = 0.25,
+			Haze = 2.6,
+			Glare = 0.3,
+			Color = Color3.fromRGB(192, 204, 218),
+			Decay = Color3.fromRGB(98, 112, 130),
 		})
 	end
 	lightingEffect("BloomEffect", "AOT_Bloom", { Intensity = 0.9, Size = 40, Threshold = 1.1 })
-	lightingEffect("SunRaysEffect", "AOT_SunRays", { Intensity = 0.12, Spread = 0.8 })
+	lightingEffect("SunRaysEffect", "AOT_SunRays", { Intensity = 0.16, Spread = 0.85 })
 	lightingEffect("ColorCorrectionEffect", "AOT_ColorGrade", {
 		Brightness = 0.03,
 		Contrast = 0.08,
-		Saturation = -0.18, -- muted, cool colours
-		TintColor = Color3.fromRGB(232, 240, 255),
+		Saturation = -0.2, -- muted, cool colours
+		TintColor = Color3.fromRGB(228, 238, 255),
 	})
 	-- Gentle blur on things far away, so distance melts into the mist.
 	lightingEffect("DepthOfFieldEffect", "AOT_DepthBlur", {
@@ -3406,21 +3599,24 @@ function Builder.Build(): Instance
 	end
 
 	local rng = Random.new(SEED)
+	-- Separate stream for set dressing, so the layout from `rng` never changes.
+	local deco = Random.new(SEED + 101)
 	-- Build detached, then parent once: faster, and tag listeners see the
 	-- finished district.
 	local district = Instance.new("Folder")
 	district.Name = DISTRICT_NAME
 	buildGround(district)
 	buildWall(district, rng)
-	buildBlocks(district, rng)
+	buildBlocks(district, rng, deco)
 	buildGameplay(district)
+	buildStreetDressing(district)
 	local clearings = {}
 	for _, spawnMarker in ipairs(district.Gameplay:GetChildren()) do
 		if CollectionService:HasTag(spawnMarker, TITAN_SPAWN_TAG) and spawnMarker.Position.Z &lt; -WALL_OUTER then
 			table.insert(clearings, Vector3.new(spawnMarker.Position.X, 0, spawnMarker.Position.Z))
 		end
 	end
-	buildForest(district, rng, clearings)
+	buildForest(district, rng, deco, clearings)
 	setupLighting()
 
 	local world = workspace:FindFirstChild("AOT_World") or Instance.new("Folder")

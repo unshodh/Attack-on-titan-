@@ -11,7 +11,7 @@ A walled district with a breached outer gate. Titans pour in from the field outs
 | `roblox/ReplicatedStorage/AOT_Shared/AOT_SupplyStations.lua` | `ReplicatedStorage/AOT_Shared/AOT_SupplyStations` | ModuleScript |
 
 This step also updated these earlier files. Re-copy them if you installed them before:
-- `AOT_ODMConfig`, `AOT_ODMMovementServer`: gas refills at supply stations, and no longer refills on the ground.
+- `AOT_ODMConfig`, `AOT_ODMMovementServer`: gas refills fast at supply stations and slowly on the ground.
 - `AOT_CombatConfig`, `AOT_CombatServer`, `AOT_CombatClient`: blades restock at supply stations.
 - `AOT_TitanConfig`, `AOT_TitanController`: titans use pathfinding through the streets.
 
@@ -72,22 +72,30 @@ North is −Z, the direction the player spawns face.
 - **Lighting technology: Future.** This gives real-time shadows from the sun and every light. Scripts can't set it, so it's saved in the playtest place file. If you insert the scripts into your own place, set **Lighting → Technology → Future** yourself.
 - **Time of day:** a cool, misty morning (9:12), with blue-grey fog that hides the far side of the map and light shafts through the trees.
 - **Effects** (created by the district builder in Lighting):
-  - **AOT_Atmosphere:** thick blue-grey mist (density 0.42, haze 2.4). It's skipped if the place has its own Atmosphere.
+  - **AOT_Atmosphere:** thick blue-grey mist (density 0.45, haze 2.6, a little more glare round the sun). It's skipped if the place has its own Atmosphere.
   - **AOT_Bloom:** a soft glow on bright surfaces.
-  - **AOT_SunRays:** light shafts when looking toward the sun.
-  - **AOT_ColorGrade:** muted, slightly cool colours.
+  - **AOT_SunRays:** light shafts when looking toward the sun (intensity 0.16).
+  - **AOT_ColorGrade:** muted, slightly cool colours (saturation −0.2).
   - **AOT_DepthBlur:** a light blur on far-away things.
 - **Materials:** Roblox's built-in material set, with no imported textures:
   - Limestone for the Wall
-  - Plaster houses
+  - Plaster houses, with some Limestone and Brick houses
   - ClayRoofTiles roofs
   - Cobblestone streets
   - LeafyGrass in the field
   - WoodPlanks for the timber
 - **Building details:** timber corner posts, windows (up to three rows on the long faces) and doors. Windows and doors are decoration only: no collision, and hooks hit the wall behind them.
+- **Set dressing (v1.1):** all of it is decoration only (`Anchored`, `CanCollide`, `CanQuery` and `CanTouch` all false), so players, hooks and titan pathfinding ignore it. It uses its own random stream (`SEED + 101`), so street positions, building footprints and heights, roof shapes, spawns, supply stations and collision are exactly the same as before.
+  - **House variety:** about 12% Limestone and 8% Brick houses. About 40% of plaster houses get a different tint (cream, ochre, faded rose, lime white, cool grey). About 30% of roofs get a different tile colour (orange, dark brown, slate grey).
+  - **Half-timbering:** about 60% of plaster houses get a timber wall plate under the eaves and four knee braces rising from the timber band.
+  - **Roofs:** pitched roofs have eaves that carry the roof slope 2.6 studs past the walls. Chimneys on pitched roofs are carried up above the ridge, and every chimney has a stone cap.
+  - **Wall:** stone string courses at 72 and 92 studs on both faces, and a heavier base course on the outer face.
+  - **Streets:** 12 lamp posts along the main avenue, 4 lit lamp posts (PointLights, no shadows) at the plaza corners, two market stalls with cloth awnings, and two stacks of crates and barrels in the plaza. All in a new `Dressing` folder.
+  - **Forest:** an extra leaf cluster on the tip of every big branch, in three shades of blue-green. The branches stay hookable.
+- **Blender kit:** modular house, Wall and giant tree meshes for replacing the blockout are in [District kit v2](district-kit-v2-blender.md).
 - **Limits:**
   - Each player's own **Graphics Quality** slider in the Roblox menu decides how much of this they see. Games can't change it.
-  - The map has about 9,800 parts. That's fine on PC and Xbox; on low-end phones, lower graphics quality helps.
+  - The map has about 11,900 parts: about 9,800 for the layout plus about 2,100 for the set dressing. That's fine on PC and Xbox; on low-end phones, lower graphics quality helps. Set dressing parts don't cast shadows where they're small (braces, eaves, lanterns, leaf clusters).
 
 ## Supply stations
 
@@ -95,7 +103,7 @@ Stand within 18 studs of any part or model tagged `AOT_SupplyStation`:
 - **Gas** refills at 35 per second while you're not hooked or boosting.
 - **Blades** restock after 1.5 s: full durability and all 4 spare sets.
 
-Gas no longer refills on the ground (`GroundGasRegenPerSecond = 0`), so running dry means heading back to a station. For quick tests in a place without stations, set it back to 6.
+Gas refills slowly on the ground (`GroundGasRegenPerSecond = 5`) and fast at stations, so running low means heading back to a station.
 
 ## Titan pathfinding
 
@@ -118,11 +126,12 @@ Titans path along the streets with PathfindingService. The agent radius is 0.2 �
    - Stand on a roof: titans gather below without freezing.
    - Training yard: the dummies rebuild after nape cuts, and the posts can be hooked.
    - Pitched roofs peak in the middle. If any look V-shaped, the wedge direction needs flipping in `buildHouse`.
+   - Roof eaves continue each slope down and outward past the walls, and knee braces lean in from the house corners. You can fly and hook straight through lamp posts, stalls, crates, braces, eaves and leaf clusters.
 7. Test → Clients and Servers with 3 players, and check frame rate (Ctrl+F1 / Ctrl+Shift+F5) with all titans active.
 
 ## Known limitations (v1)
 
-- **Blockout look:** plain parts with built-in materials. Replace them with modular meshes, following the [modular wall and building specification](modular-wall-building-asset-specification.md).
+- **Blockout look:** plain parts with built-in materials, plus decorative set dressing. Replace them with modular meshes, following the [modular wall and building specification](modular-wall-building-asset-specification.md). The [District kit v2](district-kit-v2-blender.md) meshes are a start.
 - **Buildings can't be destroyed yet.** The [destruction contract](modular-destruction-and-wall-breach.md) (`Intact`/`Damaged` folders) is ready for when damaged variants exist.
 - **No interiors, doors or windows.**
 - **Untested:** none of this has been run in Studio yet. Building the district, pathfinding for giant agents in narrow streets, and streaming are the parts to watch in the first playtest.
