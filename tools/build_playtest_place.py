@@ -87,6 +87,7 @@ INCLUDE = [
     "ReplicatedStorage/AOT_Shared/AOT_SettingsConfig.lua",
     "ReplicatedStorage/AOT_Shared/AOT_Settings.lua",
     "ServerScriptService/AOT_ODMMovementServer.server.lua",
+    "ServerScriptService/AOT_ODMGearV2Layout.lua",
     "ServerScriptService/AOT_CharacterBuilder.lua",
     "ServerScriptService/AOT_CharacterService.server.lua",
     "ServerScriptService/AOT_CombatServer.server.lua",

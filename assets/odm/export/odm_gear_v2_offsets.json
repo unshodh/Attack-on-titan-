@@ -1,0 +1,1054 @@
+{
+  "description": "ODM gear v2 weld offsets. Each piece is welded to its R15 body part with C0 = CFrame.new(position) * CFrame.Angles(rotation in radians). Values are in studs, in the body part's own space (+X right, +Y up, -Z front, +Z back), measured from the body part's centre to the centre of the piece's bounding box.",
+  "units": "studs",
+  "rotationUnits": "radians",
+  "mannequin": {
+    "Head": {
+      "centre": [
+        0.0,
+        5.31,
+        0.0
+      ],
+      "size": [
+        1.2,
+        1.2,
+        1.2
+      ]
+    },
+    "LeftFoot": {
+      "centre": [
+        -0.5,
+        0.15,
+        0.0
+      ],
+      "size": [
+        1.0,
+        0.3,
+        1.0
+      ]
+    },
+    "LeftHand": {
+      "centre": [
+        -1.5,
+        2.339,
+        0.0
+      ],
+      "size": [
+        1.0,
+        0.3,
+        1.0
+      ]
+    },
+    "LeftLowerArm": {
+      "centre": [
+        -1.5,
+        3.015,
+        0.0
+      ],
+      "size": [
+        1.0,
+        1.052,
+        1.0
+      ]
+    },
+    "LeftLowerLeg": {
+      "centre": [
+        -0.5,
+        0.8965,
+        0.0
+      ],
+      "size": [
+        1.0,
+        1.193,
+        1.0
+      ]
+    },
+    "LeftUpperArm": {
+      "centre": [
+        -1.5,
+        4.1255,
+        0.0
+      ],
+      "size": [
+        1.0,
+        1.169,
+        1.0
+      ]
+    },
+    "LeftUpperLeg": {
+      "centre": [
+        -0.5,
+        2.1015,
+        0.0
+      ],
+      "size": [
+        1.0,
+        1.217,
+        1.0
+      ]
+    },
+    "LowerTorso": {
+      "centre": [
+        0.0,
+        2.91,
+        0.0
+      ],
+      "size": [
+        2.0,
+        0.4,
+        1.0
+      ]
+    },
+    "RightFoot": {
+      "centre": [
+        0.5,
+        0.15,
+        0.0
+      ],
+      "size": [
+        1.0,
+        0.3,
+        1.0
+      ]
+    },
+    "RightHand": {
+      "centre": [
+        1.5,
+        2.339,
+        0.0
+      ],
+      "size": [
+        1.0,
+        0.3,
+        1.0
+      ]
+    },
+    "RightLowerArm": {
+      "centre": [
+        1.5,
+        3.015,
+        0.0
+      ],
+      "size": [
+        1.0,
+        1.052,
+        1.0
+      ]
+    },
+    "RightLowerLeg": {
+      "centre": [
+        0.5,
+        0.8965,
+        0.0
+      ],
+      "size": [
+        1.0,
+        1.193,
+        1.0
+      ]
+    },
+    "RightUpperArm": {
+      "centre": [
+        1.5,
+        4.1255,
+        0.0
+      ],
+      "size": [
+        1.0,
+        1.169,
+        1.0
+      ]
+    },
+    "RightUpperLeg": {
+      "centre": [
+        0.5,
+        2.1015,
+        0.0
+      ],
+      "size": [
+        1.0,
+        1.217,
+        1.0
+      ]
+    },
+    "UpperTorso": {
+      "centre": [
+        0.0,
+        3.91,
+        0.0
+      ],
+      "size": [
+        2.0,
+        1.6,
+        1.0
+      ]
+    }
+  },
+  "fbx": "AOT_ODMGear_v2.fbx",
+  "pieces": [
+    {
+      "piece": "LeftHand_Blade",
+      "bodyPart": "LeftHand",
+      "position": [
+        -0.0,
+        -0.05,
+        -2.245
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.035,
+        0.3,
+        3.25
+      ],
+      "material": "blade",
+      "robloxMaterial": "Metal",
+      "color": [
+        214,
+        220,
+        226
+      ],
+      "triangles": 16
+    },
+    {
+      "piece": "LeftHand_Grip",
+      "bodyPart": "LeftHand",
+      "position": [
+        0.0,
+        -0.1146,
+        -0.02
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.3,
+        0.6192,
+        1.28
+      ],
+      "material": "gunmetal",
+      "robloxMaterial": "Metal",
+      "color": [
+        62,
+        65,
+        72
+      ],
+      "triangles": 1396
+    },
+    {
+      "piece": "LeftLowerLeg_CalfBuckle",
+      "bodyPart": "LeftLowerLeg",
+      "position": [
+        -0.25,
+        0.2535,
+        -0.563
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.15,
+        0.14,
+        0.036
+      ],
+      "material": "steel",
+      "robloxMaterial": "Metal",
+      "color": [
+        176,
+        180,
+        186
+      ],
+      "triangles": 540
+    },
+    {
+      "piece": "LeftLowerLeg_CalfStrap",
+      "bodyPart": "LeftLowerLeg",
+      "position": [
+        0.0,
+        0.2535,
+        -0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        1.093,
+        0.11,
+        1.093
+      ],
+      "material": "leather",
+      "robloxMaterial": "Leather",
+      "color": [
+        96,
+        60,
+        36
+      ],
+      "triangles": 1152
+    },
+    {
+      "piece": "LeftUpperLeg_ThighBuckles",
+      "bodyPart": "LeftUpperLeg",
+      "position": [
+        -0.25,
+        -0.0015,
+        -0.568
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.17,
+        0.85,
+        0.036
+      ],
+      "material": "steel",
+      "robloxMaterial": "Metal",
+      "color": [
+        176,
+        180,
+        186
+      ],
+      "triangles": 1080
+    },
+    {
+      "piece": "LeftUpperLeg_ThighStraps",
+      "bodyPart": "LeftUpperLeg",
+      "position": [
+        -0.0056,
+        0.1136,
+        -0.0038
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        1.1162,
+        1.0502,
+        1.1125
+      ],
+      "material": "leather",
+      "robloxMaterial": "Leather",
+      "color": [
+        96,
+        60,
+        36
+      ],
+      "triangles": 2712
+    },
+    {
+      "piece": "LowerTorso_AnchorLauncher_L",
+      "bodyPart": "LowerTorso",
+      "position": [
+        -0.78,
+        0.02,
+        -0.905
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.34,
+        0.4,
+        0.69
+      ],
+      "material": "gunmetal",
+      "robloxMaterial": "Metal",
+      "color": [
+        62,
+        65,
+        72
+      ],
+      "triangles": 1268
+    },
+    {
+      "piece": "LowerTorso_AnchorLauncher_L_Anchor",
+      "bodyPart": "LowerTorso",
+      "position": [
+        -0.78,
+        0.1436,
+        -1.3347
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.1873,
+        0.1622,
+        0.2507
+      ],
+      "material": "steel",
+      "robloxMaterial": "Metal",
+      "color": [
+        176,
+        180,
+        186
+      ],
+      "triangles": 132
+    },
+    {
+      "piece": "LowerTorso_AnchorLauncher_R",
+      "bodyPart": "LowerTorso",
+      "position": [
+        0.78,
+        0.02,
+        -0.905
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.34,
+        0.4,
+        0.69
+      ],
+      "material": "gunmetal",
+      "robloxMaterial": "Metal",
+      "color": [
+        62,
+        65,
+        72
+      ],
+      "triangles": 1268
+    },
+    {
+      "piece": "LowerTorso_AnchorLauncher_R_Anchor",
+      "bodyPart": "LowerTorso",
+      "position": [
+        0.78,
+        0.1436,
+        -1.3347
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.1873,
+        0.1622,
+        0.2507
+      ],
+      "material": "steel",
+      "robloxMaterial": "Metal",
+      "color": [
+        176,
+        180,
+        186
+      ],
+      "triangles": 132
+    },
+    {
+      "piece": "LowerTorso_Belt",
+      "bodyPart": "LowerTorso",
+      "position": [
+        0.0,
+        -0.3008,
+        0.2342
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        2.906,
+        0.8816,
+        1.6283
+      ],
+      "material": "leather",
+      "robloxMaterial": "Leather",
+      "color": [
+        96,
+        60,
+        36
+      ],
+      "triangles": 3024
+    },
+    {
+      "piece": "LowerTorso_BeltHardware",
+      "bodyPart": "LowerTorso",
+      "position": [
+        0.0,
+        -0.01,
+        -0.579
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        1.56,
+        0.32,
+        0.048
+      ],
+      "material": "steel",
+      "robloxMaterial": "Metal",
+      "color": [
+        176,
+        180,
+        186
+      ],
+      "triangles": 692
+    },
+    {
+      "piece": "LowerTorso_BladeBox_L",
+      "bodyPart": "LowerTorso",
+      "position": [
+        -1.43,
+        -1.0531,
+        0.083
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.3,
+        0.7207,
+        2.5316
+      ],
+      "material": "steel",
+      "robloxMaterial": "Metal",
+      "color": [
+        176,
+        180,
+        186
+      ],
+      "triangles": 420
+    },
+    {
+      "piece": "LowerTorso_BladeBox_L_Blades",
+      "bodyPart": "LowerTorso",
+      "position": [
+        -1.43,
+        -0.9853,
+        1.3858
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.242,
+        0.4568,
+        0.1942
+      ],
+      "material": "blade",
+      "robloxMaterial": "Metal",
+      "color": [
+        214,
+        220,
+        226
+      ],
+      "triangles": 432
+    },
+    {
+      "piece": "LowerTorso_BladeBox_L_Canister",
+      "bodyPart": "LowerTorso",
+      "position": [
+        -1.43,
+        -1.5067,
+        0.374
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.31,
+        0.3505,
+        1.7586
+      ],
+      "material": "steel",
+      "robloxMaterial": "Metal",
+      "color": [
+        176,
+        180,
+        186
+      ],
+      "triangles": 1024
+    },
+    {
+      "piece": "LowerTorso_BladeBox_L_Trim",
+      "bodyPart": "LowerTorso",
+      "position": [
+        -1.265,
+        -0.8527,
+        0.0761
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.68,
+        1.6854,
+        2.6072
+      ],
+      "material": "gunmetal",
+      "robloxMaterial": "Metal",
+      "color": [
+        62,
+        65,
+        72
+      ],
+      "triangles": 1944
+    },
+    {
+      "piece": "LowerTorso_BladeBox_R",
+      "bodyPart": "LowerTorso",
+      "position": [
+        1.43,
+        -1.0531,
+        0.083
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.3,
+        0.7207,
+        2.5316
+      ],
+      "material": "steel",
+      "robloxMaterial": "Metal",
+      "color": [
+        176,
+        180,
+        186
+      ],
+      "triangles": 428
+    },
+    {
+      "piece": "LowerTorso_BladeBox_R_Blades",
+      "bodyPart": "LowerTorso",
+      "position": [
+        1.43,
+        -0.9853,
+        1.3858
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.242,
+        0.4568,
+        0.1942
+      ],
+      "material": "blade",
+      "robloxMaterial": "Metal",
+      "color": [
+        214,
+        220,
+        226
+      ],
+      "triangles": 432
+    },
+    {
+      "piece": "LowerTorso_BladeBox_R_Canister",
+      "bodyPart": "LowerTorso",
+      "position": [
+        1.43,
+        -1.5067,
+        0.374
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.31,
+        0.3505,
+        1.7586
+      ],
+      "material": "steel",
+      "robloxMaterial": "Metal",
+      "color": [
+        176,
+        180,
+        186
+      ],
+      "triangles": 1024
+    },
+    {
+      "piece": "LowerTorso_BladeBox_R_Trim",
+      "bodyPart": "LowerTorso",
+      "position": [
+        1.265,
+        -0.8527,
+        0.0761
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.68,
+        1.6854,
+        2.6072
+      ],
+      "material": "gunmetal",
+      "robloxMaterial": "Metal",
+      "color": [
+        62,
+        65,
+        72
+      ],
+      "triangles": 1944
+    },
+    {
+      "piece": "LowerTorso_CentralUnit",
+      "bodyPart": "LowerTorso",
+      "position": [
+        0.0,
+        0.0603,
+        0.7675
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        1.9923,
+        1.1877,
+        0.475
+      ],
+      "material": "gunmetal",
+      "robloxMaterial": "Metal",
+      "color": [
+        62,
+        65,
+        72
+      ],
+      "triangles": 2276
+    },
+    {
+      "piece": "LowerTorso_CentralUnit_Fan",
+      "bodyPart": "LowerTorso",
+      "position": [
+        0.0,
+        0.09,
+        0.995
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.91,
+        0.54,
+        0.13
+      ],
+      "material": "steel",
+      "robloxMaterial": "Metal",
+      "color": [
+        176,
+        180,
+        186
+      ],
+      "triangles": 1754
+    },
+    {
+      "piece": "LowerTorso_GasTank_L",
+      "bodyPart": "LowerTorso",
+      "position": [
+        -0.6967,
+        -0.33,
+        0.84
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        1.1185,
+        0.4178,
+        0.31
+      ],
+      "material": "steel",
+      "robloxMaterial": "Metal",
+      "color": [
+        176,
+        180,
+        186
+      ],
+      "triangles": 1152
+    },
+    {
+      "piece": "LowerTorso_GasTank_R",
+      "bodyPart": "LowerTorso",
+      "position": [
+        0.6967,
+        -0.33,
+        0.84
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        1.1185,
+        0.4178,
+        0.31
+      ],
+      "material": "steel",
+      "robloxMaterial": "Metal",
+      "color": [
+        176,
+        180,
+        186
+      ],
+      "triangles": 1152
+    },
+    {
+      "piece": "RightHand_Blade",
+      "bodyPart": "RightHand",
+      "position": [
+        -0.0,
+        -0.05,
+        -2.245
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.035,
+        0.3,
+        3.25
+      ],
+      "material": "blade",
+      "robloxMaterial": "Metal",
+      "color": [
+        214,
+        220,
+        226
+      ],
+      "triangles": 16
+    },
+    {
+      "piece": "RightHand_Grip",
+      "bodyPart": "RightHand",
+      "position": [
+        0.0,
+        -0.1146,
+        -0.02
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.3,
+        0.6192,
+        1.28
+      ],
+      "material": "gunmetal",
+      "robloxMaterial": "Metal",
+      "color": [
+        62,
+        65,
+        72
+      ],
+      "triangles": 1396
+    },
+    {
+      "piece": "RightLowerLeg_CalfBuckle",
+      "bodyPart": "RightLowerLeg",
+      "position": [
+        0.25,
+        0.2535,
+        -0.563
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.15,
+        0.14,
+        0.036
+      ],
+      "material": "steel",
+      "robloxMaterial": "Metal",
+      "color": [
+        176,
+        180,
+        186
+      ],
+      "triangles": 540
+    },
+    {
+      "piece": "RightLowerLeg_CalfStrap",
+      "bodyPart": "RightLowerLeg",
+      "position": [
+        0.0,
+        0.2535,
+        -0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        1.093,
+        0.11,
+        1.093
+      ],
+      "material": "leather",
+      "robloxMaterial": "Leather",
+      "color": [
+        96,
+        60,
+        36
+      ],
+      "triangles": 1152
+    },
+    {
+      "piece": "RightUpperLeg_ThighBuckles",
+      "bodyPart": "RightUpperLeg",
+      "position": [
+        0.25,
+        -0.0015,
+        -0.568
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.17,
+        0.85,
+        0.036
+      ],
+      "material": "steel",
+      "robloxMaterial": "Metal",
+      "color": [
+        176,
+        180,
+        186
+      ],
+      "triangles": 1080
+    },
+    {
+      "piece": "RightUpperLeg_ThighStraps",
+      "bodyPart": "RightUpperLeg",
+      "position": [
+        0.0056,
+        0.1136,
+        -0.0038
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        1.1162,
+        1.0502,
+        1.1125
+      ],
+      "material": "leather",
+      "robloxMaterial": "Leather",
+      "color": [
+        96,
+        60,
+        36
+      ],
+      "triangles": 2712
+    },
+    {
+      "piece": "UpperTorso_Harness",
+      "bodyPart": "UpperTorso",
+      "position": [
+        0.0,
+        -0.0346,
+        0.01
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        1.9693,
+        1.7815,
+        1.212
+      ],
+      "material": "leather",
+      "robloxMaterial": "Leather",
+      "color": [
+        96,
+        60,
+        36
+      ],
+      "triangles": 6768
+    },
+    {
+      "piece": "UpperTorso_HarnessHardware",
+      "bodyPart": "UpperTorso",
+      "position": [
+        0.0,
+        -0.235,
+        0.005
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        1.15,
+        1.09,
+        1.282
+      ],
+      "material": "steel",
+      "robloxMaterial": "Metal",
+      "color": [
+        176,
+        180,
+        186
+      ],
+      "triangles": 2172
+    }
+  ]
+}

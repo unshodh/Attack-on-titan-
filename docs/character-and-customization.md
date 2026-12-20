@@ -24,7 +24,7 @@ These replace the earlier `AOT_ODMGear` script. **Delete `ServerScriptService/AO
 - **Harness:** brown leather X straps across the back, chest straps and band, and straps around the upper and lower legs.
 - **Grips and blades** in each hand. The blades hide while you have no blade durability or are reloading.
 
-If you import a real ODM model into `ServerStorage/AOT_ServerAssets/ODM`, the part-built gear is skipped and the real-model equipment system is used instead.
+**Blender gear:** import `AOT_ODMGear_v2.fbx` into `ServerStorage/AOT_ServerAssets/ODMGearV2`, and every character gets the smooth Blender gear instead of the block gear. See [ODM gear v2 in Blender](odm-gear-v2-blender.md). (The older `ServerStorage/AOT_ServerAssets/ODM` folder belongs to the accessory-based equipment system and turns the block gear off.)
 
 ## Customize options
 

@@ -19,6 +19,7 @@ local shared = ReplicatedStorage:WaitForChild("AOT_Shared")
 local ODMConfig = require(shared:WaitForChild("AOT_ODMConfig"))
 local CombatConfig = require(shared:WaitForChild("AOT_CombatConfig"))
 local SettingsConfig = require(shared:WaitForChild("AOT_SettingsConfig"))
+local GearLayout = require(script.Parent:WaitForChild("AOT_ODMGearV2Layout"))
 
 local Builder = {}
 
@@ -90,6 +91,72 @@ end
 local function hasImportedGear(): boolean
 	local assets = ServerStorage:FindFirstChild("AOT_ServerAssets")
 	return assets ~= nil and assets:FindFirstChild("ODM") ~= nil
+end
+
+-- Imported Blender gear (docs/odm-gear-v2-blender.md): a folder holding the
+-- meshes from AOT_ODMGear_v2.fbx, named as in AOT_ODMGearV2Layout.
+local MESH_GEAR_FOLDER = "ODMGearV2"
+local function meshGearTemplate(): Instance?
+	local assets = ServerStorage:FindFirstChild("AOT_ServerAssets")
+	return assets and assets:FindFirstChild(MESH_GEAR_FOLDER)
+end
+
+-- Offsets were measured on a standard blocky R15 body; stretch them with the
+-- real body part's size (within limits) so other body shapes still fit.
+local function scaledOffset(body: BasePart, offset: Vector3): Vector3
+	local reference = GearLayout.MannequinSizes[body.Name]
+	if not reference then
+		return offset
+	end
+	local ratio = Vector3.new(body.Size.X / reference.X, body.Size.Y / reference.Y, body.Size.Z / reference.Z)
+	local function clampRatio(value: number): number
+		return math.clamp(value, 0.7, 1.5)
+	end
+	return offset * Vector3.new(clampRatio(ratio.X), clampRatio(ratio.Y), clampRatio(ratio.Z))
+end
+
+-- Welds a copy of every imported gear mesh to its body part. Returns how many
+-- pieces were placed (0 = the template had none of the expected meshes).
+local function buildMeshGear(character: Model, template: Instance, gear: Folder): number
+	local placed = 0
+	for _, piece in ipairs(GearLayout.Pieces) do
+		local body = bodyPart(character, piece.BodyPart)
+		local source = template:FindFirstChild(piece.Name, true)
+		if body and source and source:IsA("BasePart") then
+			local p = source:Clone()
+			for _, child in ipairs(p:GetChildren()) do
+				if child:IsA("JointInstance") or child:IsA("WeldConstraint") then
+					child:Destroy()
+				end
+			end
+			local offset = CFrame.new(scaledOffset(body, piece.Offset))
+				* CFrame.Angles(piece.Rotation.X, piece.Rotation.Y, piece.Rotation.Z)
+			p.Anchored = false
+			p.Massless = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			local ok, material = pcall(function()
+				return (Enum.Material :: any)[piece.Material]
+			end)
+			if ok and material then
+				p.Material = material
+			end
+			p.Color = piece.Color
+			p.CFrame = body.CFrame * offset
+			local weld = Instance.new("Weld")
+			weld.Part0 = body
+			weld.Part1 = p
+			weld.C0 = offset
+			weld.Parent = p
+			if piece.HandBlade then
+				p:SetAttribute("AOT_GearBlade", true)
+			end
+			p.Parent = gear
+			placed += 1
+		end
+	end
+	return placed
 end
 
 -- Gear ------------------------------------------------------------------------------
@@ -168,11 +235,30 @@ function Builder.BuildGear(character: Model)
 	-- Cables leave from the front of the hip launchers.
 	cableOrigin(lowerTorso, ODMConfig.LeftCableAttachment, Vector3.new(-(halfWidth + 0.18), 0.05, -0.35))
 	cableOrigin(lowerTorso, ODMConfig.RightCableAttachment, Vector3.new(halfWidth + 0.18, 0.05, -0.35))
-	if hasImportedGear() then
-		return
-	end
 
 	local gear = folder(character, GEAR_FOLDER)
+
+	-- Imported Blender gear first; the block gear below is the fallback.
+	local template = meshGearTemplate()
+	if template then
+		local placed = buildMeshGear(character, template, gear)
+		if placed > 0 then
+			-- The mesh launchers sit further forward: move the cable muzzles.
+			cableOrigin(lowerTorso, ODMConfig.LeftCableAttachment, scaledOffset(lowerTorso, GearLayout.LeftCableOrigin))
+			cableOrigin(lowerTorso, ODMConfig.RightCableAttachment, scaledOffset(lowerTorso, GearLayout.RightCableOrigin))
+			if placed < #GearLayout.Pieces then
+				warn(("[AOT Gear] %s: only %d of %d gear meshes found; check the names."):format(MESH_GEAR_FOLDER, placed, #GearLayout.Pieces))
+			end
+			gear.Parent = character
+			Builder.WatchBlades(character, gear)
+			return
+		end
+		warn(("[AOT Gear] ServerStorage/AOT_ServerAssets/%s has none of the expected meshes; using the block gear."):format(MESH_GEAR_FOLDER))
+	end
+	if hasImportedGear() then
+		gear:Destroy()
+		return
+	end
 
 	-- Belt, back motor unit and two small gas tanks.
 	weldPart(gear, lowerTorso, "Belt", Vector3.new(hip.X + 0.12, 0.3, hip.Z + 0.12), CFrame.new(0, 0.02, 0), COLORS.leather, Enum.Material.Leather)
@@ -204,8 +290,11 @@ function Builder.BuildGear(character: Model)
 	end
 
 	gear.Parent = character
+	Builder.WatchBlades(character, gear)
+end
 
-	-- Blades disappear while dull (durability 0) or reloading.
+-- Hand blades disappear while dull (durability 0) or reloading.
+function Builder.WatchBlades(character: Model, gear: Folder)
 	local function updateBlades()
 		local durability = character:GetAttribute(CombatConfig.DurabilityAttribute)
 		local reloading = character:GetAttribute(CombatConfig.ReloadingAttribute) == true

@@ -1,9 +1,9 @@
 <roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
-	<Item class="Folder" referent="RBX00000044">
+	<Item class="Folder" referent="RBX00000046">
 		<Properties>
 			<string name="Name">AOT_Client</string>
 		</Properties>
-		<Item class="LocalScript" referent="RBX00000045">
+		<Item class="LocalScript" referent="RBX00000047">
 			<Properties>
 				<string name="Name">AOT_ODMClient</string>
 				<ProtectedString name="Source">-- AOT ODM movement client.
@@ -492,7 +492,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="LocalScript" referent="RBX00000046">
+		<Item class="LocalScript" referent="RBX00000048">
 			<Properties>
 				<string name="Name">AOT_CombatClient</string>
 				<ProtectedString name="Source">-- AOT blade combat client.
@@ -804,7 +804,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="LocalScript" referent="RBX00000047">
+		<Item class="LocalScript" referent="RBX00000049">
 			<Properties>
 				<string name="Name">AOT_ProgressionClient</string>
 				<ProtectedString name="Source">-- AOT progression HUD.
@@ -1001,7 +1001,7 @@ refresh()
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="LocalScript" referent="RBX00000048">
+		<Item class="LocalScript" referent="RBX0000004A">
 			<Properties>
 				<string name="Name">AOT_VFXClient</string>
 				<ProtectedString name="Source">-- AOT visual effects.
@@ -1554,7 +1554,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="LocalScript" referent="RBX00000049">
+		<Item class="LocalScript" referent="RBX0000004B">
 			<Properties>
 				<string name="Name">AOT_SoundClient</string>
 				<ProtectedString name="Source">-- AOT sound.
@@ -1910,7 +1910,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="LocalScript" referent="RBX0000004A">
+		<Item class="LocalScript" referent="RBX0000004C">
 			<Properties>
 				<string name="Name">AOT_GamepadClient</string>
 				<ProtectedString name="Source">-- AOT controller extras: rumble and on-screen button hints.
@@ -2295,7 +2295,7 @@ end, false, table.unpack(InputConfig.Bindings.ToggleRumble))
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="LocalScript" referent="RBX0000004B">
+		<Item class="LocalScript" referent="RBX0000004D">
 			<Properties>
 				<string name="Name">AOT_MenuClient</string>
 				<ProtectedString name="Source">-- AOT main menu, settings and controls screens.
@@ -3186,7 +3186,7 @@ openMenu()
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="LocalScript" referent="RBX0000004C">
+		<Item class="LocalScript" referent="RBX0000004E">
 			<Properties>
 				<string name="Name">AOT_DiagnosticsClient</string>
 				<ProtectedString name="Source">-- AOT on-screen check panel (Studio only).

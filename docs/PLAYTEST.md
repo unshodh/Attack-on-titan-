@@ -9,7 +9,7 @@ Everything built so far, in one place file, with one checklist.
 3. Open **View → Output** so you can see errors.
 4. Press **Play** (F5).
 
-The place already has all 33 gameplay scripts in the right services, the avatar type is set to R15, and lighting is set to Future. The district builds itself when the game starts. There is no Baseplate, on purpose.
+The place already has all 34 gameplay scripts in the right services, the avatar type is set to R15, and lighting is set to Future. The district builds itself when the game starts. There is no Baseplate, on purpose.
 
 If the scripts change later, rebuild the file with `python3 tools/build_playtest_place.py`, or ask Claude to.
 
