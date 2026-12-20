@@ -51,3 +51,11 @@ After gate 3, aim for the gold bar at 35 studs above the ground, halfway to gate
 The bar flashes cyan on a hit. Check that staying close scores only once per attack, approaching from the far side shows WRONG SIDE, and a late or distant cut shows OUT OF REACH. Try the sixth cut and check that replacement restores the blades.
 
 This local drill uses a swept reach estimate from the character root relative to the moving bar during 15–82% of each swing. Reach is 7 studs for a cut and 9 for a spin. The practice blades and target are visual guides. Actual blade contact, obstacles, enemy attacks and multiplayer damage validation are outside this drill. The tests simulate moving targets at 15, 30, 60 and 144 FPS.
+
+## Visual checks
+
+Press H to show or hide the control guide. The timer sits above the flight path. Gas, remaining blade uses and hit feedback sit at the lower left. Below 20% gas the bar turns amber. Look for the bright gold gate and the thinner roof markers. The building trim is decorative and ignores hook rays.
+
+Use the approved block-style R15 avatar. Check the left cyan and right gold cables against the waist during a bank, flip and spin. They are visual beams. Both physical constraints remain centered. Release each hook separately and check for stray beams. Inspect blade alignment at the wrists and check the knees at full tuck. The avatar itself is supplied by Studio.
+
+Resize the test window with help open. Verify the controls remain readable and separate from the gas meter. Automated checks cover panel bounds at seven sizes. They do not verify text rendering, 3D occlusion or performance on a device. The buildings, blades and dummy remain practice geometry.
