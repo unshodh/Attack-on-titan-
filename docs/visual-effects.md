@@ -17,7 +17,7 @@ This step also updated these earlier files. Re-copy them, or just use the rebuil
 
 | Effect | Who sees it | What triggers it |
 | --- | --- | --- |
-| **Gas puffs** from the back of the gear | everyone | boosting (heavy), reeling on each hook (lighter) |
+| **Gas blasts** from the two exhaust nozzles under the back unit (back and down) | everyone | boosting (heavy), reeling on each hook (lighter) |
 | **Hook impact** dust and sparks | everyone within 400 studs | a hook anchoring |
 | **Blade arcs**: two crossing white sweeps in front of the body | everyone within 300 studs | every swing the server accepts |
 | **Blood spray**: red droplets that fall, plus steam | everyone | cuts; nape cuts get more |

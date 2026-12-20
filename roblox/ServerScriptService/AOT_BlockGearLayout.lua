@@ -30,6 +30,12 @@ Layout.MannequinSizes = {
 Layout.LeftCableOrigin = Vector3.new(-0.9300, -0.0500, -0.6200)
 Layout.RightCableOrigin = Vector3.new(0.9300, -0.0500, -0.6200)
 
+-- Gas exhaust nozzle mouths, in LowerTorso space, and the way the gas blows.
+Layout.GasNozzles = {
+	{ Name = "AOT_GasNozzleLeft", Position = Vector3.new(-0.2000, -0.5188, 1.2922), Direction = Vector3.new(0.0000, -0.4350, 0.9004) },
+	{ Name = "AOT_GasNozzleRight", Position = Vector3.new(0.2000, -0.5188, 1.2922), Direction = Vector3.new(0.0000, -0.4350, 0.9004) },
+}
+
 -- Each piece: name, R15 body part, Part shape, size, offset from the body
 -- part's centre (part space), rotation (CFrame.Angles, radians), colour,
 -- material, reflectance, Blade (a hand blade: hidden while reloading or
@@ -44,6 +50,13 @@ Layout.Pieces = {
 	{ Name = "CentralUnitFan", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0700, 0.3400, 0.3400), Offset = Vector3.new(0.0000, 0.0700, 0.9900), Rotation = Vector3.new(0.0000, 1.5708, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
 	{ Name = "CentralUnitHub", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0900, 0.1000, 0.1000), Offset = Vector3.new(0.0000, 0.0700, 1.0100), Rotation = Vector3.new(0.0000, 1.5708, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
 	{ Name = "CentralUnitTop", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.6000, 0.0800, 0.3600), Offset = Vector3.new(0.0000, 0.4200, 0.7200), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
+	{ Name = "ExhaustManifold", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.7000, 0.1600, 0.3000), Offset = Vector3.new(0.0000, -0.2900, 0.7600), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "LeftExhaustNozzle", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.4200, 0.1800, 0.1800), Offset = Vector3.new(-0.2000, -0.4013, 1.0491), Rotation = Vector3.new(0.4500, 1.5708, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "LeftExhaustMouth", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0800, 0.2600, 0.2600), Offset = Vector3.new(-0.2000, -0.4927, 1.2382), Rotation = Vector3.new(0.4500, 1.5708, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
+	{ Name = "LeftExhaustBore", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0300, 0.1700, 0.1700), Offset = Vector3.new(-0.2000, -0.5101, 1.2742), Rotation = Vector3.new(0.4500, 1.5708, 0.0000), Color = Color3.fromRGB(30, 31, 34), Material = "SmoothPlastic", Reflectance = 0.00, Blade = false, Fit = false },
+	{ Name = "RightExhaustNozzle", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.4200, 0.1800, 0.1800), Offset = Vector3.new(0.2000, -0.4013, 1.0491), Rotation = Vector3.new(0.4500, 1.5708, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "RightExhaustMouth", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0800, 0.2600, 0.2600), Offset = Vector3.new(0.2000, -0.4927, 1.2382), Rotation = Vector3.new(0.4500, 1.5708, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
+	{ Name = "RightExhaustBore", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0300, 0.1700, 0.1700), Offset = Vector3.new(0.2000, -0.5101, 1.2742), Rotation = Vector3.new(0.4500, 1.5708, 0.0000), Color = Color3.fromRGB(30, 31, 34), Material = "SmoothPlastic", Reflectance = 0.00, Blade = false, Fit = false },
 	{ Name = "LeftWireReel", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.2600, 0.5000, 0.5000), Offset = Vector3.new(-0.6000, 0.0100, 0.6200), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(30, 31, 34), Material = "SmoothPlastic", Reflectance = 0.00, Blade = false, Fit = false },
 	{ Name = "LeftWireReelCap", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0400, 0.3400, 0.3400), Offset = Vector3.new(-0.7400, 0.0100, 0.6200), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
 	{ Name = "LeftLauncher", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(1.0000, 0.3000, 0.3000), Offset = Vector3.new(-0.9300, -0.0500, 0.0200), Rotation = Vector3.new(0.0000, 1.5708, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },

@@ -130,6 +130,10 @@ This is everything added to the Attack on Titan Roblox game so far, oldest first
 - **Wire:** thin, it whips while flying and snaps straight when it bites. Letting go winds the hook back, and each shot puffs gas.
 - **Smooth hooks:** every player's screen now draws all hooks itself, so they move smoothly instead of stepping. Your own hook leaves the instant you press the key.
 
+### 24. Gas comes out of exhaust nozzles
+- **Exhaust:** the central unit now has a manifold with two nozzles underneath, pointing back and down.
+- **Gas:** boosting and reeling blast gas out of those nozzles, in the direction they point, instead of a puff from the middle of the back. It works with both the block gear and the mesh gear.
+
 ## Research (in `docs/reference-research.md`)
 - **Round 1:** ODM gear in the anime, Roblox AoT games, titan looks.
 - **Round 2:** movement feel, titan types, combat ideas.

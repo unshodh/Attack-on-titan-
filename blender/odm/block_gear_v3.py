@@ -112,6 +112,24 @@ add("CentralUnitFanRim", LT, "Cylinder", (0.06, 0.46, 0.46), (0, 2.98, 0.98), CY
 add("CentralUnitFan", LT, "Cylinder", (0.07, 0.34, 0.34), (0, 2.98, 0.99), CYL_Z, mat="steel")
 add("CentralUnitHub", LT, "Cylinder", (0.09, 0.1, 0.1), (0, 2.98, 1.01), CYL_Z, mat="darkSteel")
 add("CentralUnitTop", LT, "Block", (0.6, 0.08, 0.36), (0, 3.33, 0.72), mat="steel")
+# Gas exhaust: two nozzles under the back of the unit, angled back and down.
+# This is where the gas blasts out (AOT_VFXClient emits from GAS_NOZZLES).
+NOZZLE_TILT = 0.45  # radians below straight back
+GAS_NOZZLES = []
+add("ExhaustManifold", LT, "Block", (0.7, 0.16, 0.3), (0, 2.62, 0.76), mat="darkSteel")
+for sx, side in ((-1, "Left"), (1, "Right")):
+    base = (sx * 0.2, 2.6, 0.86)
+    # A cylinder turned to run front-back (Y = pi/2), then tilted about X so
+    # its back end points down.
+    length = 0.42
+    centre = offset(base, (0, 0, length / 2), rx=NOZZLE_TILT)
+    add(side + "ExhaustNozzle", LT, "Cylinder", (length, 0.18, 0.18), centre, (NOZZLE_TILT, PI / 2, 0), mat="darkSteel")
+    mouth = offset(base, (0, 0, length), rx=NOZZLE_TILT)
+    add(side + "ExhaustMouth", LT, "Cylinder", (0.08, 0.26, 0.26), mouth, (NOZZLE_TILT, PI / 2, 0), mat="steel")
+    add(side + "ExhaustBore", LT, "Cylinder", (0.03, 0.17, 0.17), offset(base, (0, 0, length + 0.04), rx=NOZZLE_TILT),
+        (NOZZLE_TILT, PI / 2, 0), mat="black")
+    direction = offset((0, 0, 0), (0, 0, 1), rx=NOZZLE_TILT)
+    GAS_NOZZLES.append((side, offset(base, (0, 0, length + 0.06), rx=NOZZLE_TILT), direction))
 for sx, side in ((-1, "Left"), (1, "Right")):
     # Wire reel between the unit and the launcher.
     add(side + "WireReel", LT, "Cylinder", (0.26, 0.5, 0.5), (sx * 0.6, 2.92, 0.62), mat="black")
@@ -273,6 +291,12 @@ def write_layout():
     for side in ("Left", "Right"):
         o = CABLE_ORIGINS[side]
         lines.append("Layout.%sCableOrigin = %s" % (side, lua_vec([o[i] - lt_centre[i] for i in range(3)])))
+    lines += ["", "-- Gas exhaust nozzle mouths, in LowerTorso space, and the way the gas blows."]
+    lines.append("Layout.GasNozzles = {")
+    for side, pos, direction in GAS_NOZZLES:
+        local = [pos[i] - lt_centre[i] for i in range(3)]
+        lines.append("\t{ Name = \"AOT_GasNozzle%s\", Position = %s, Direction = %s }," % (side, lua_vec(local), lua_vec(direction)))
+    lines.append("}")
     lines += [
         "",
         "-- Each piece: name, R15 body part, Part shape, size, offset from the body",
@@ -670,5 +694,43 @@ cam_data.lens = 60
 cam.location = R2B @ cam_pos
 cam.rotation_euler = ((R2B @ focus) - (R2B @ cam_pos)).to_track_quat("-Z", "Y").to_euler()
 scene.render.filepath = os.path.join(REVIEW_DIR, "block_gear_v3_hook_closeup.png")
+bpy.ops.render.render(write_still=True)
+print("Rendered", scene.render.filepath)
+
+# Gas render: the exhaust plume the game emits from the nozzles while boosting
+# (an illustration: soft spheres where the particles travel).
+for ob in hook_objects:
+    ob.hide_render = True
+gas_mat = bpy.data.materials.new("gas")
+gas_mat.use_nodes = True
+nodes = gas_mat.node_tree.nodes
+nodes.clear()
+out = nodes.new("ShaderNodeOutputMaterial")
+mix = nodes.new("ShaderNodeMixShader")
+trans = nodes.new("ShaderNodeBsdfTransparent")
+diff = nodes.new("ShaderNodeBsdfDiffuse")
+diff.inputs["Color"].default_value = (0.85, 0.87, 0.9, 1)
+mix.inputs["Fac"].default_value = 0.45
+gas_mat.node_tree.links.new(trans.outputs[0], mix.inputs[1])
+gas_mat.node_tree.links.new(diff.outputs[0], mix.inputs[2])
+gas_mat.node_tree.links.new(mix.outputs[0], out.inputs["Surface"])
+try:
+    gas_mat.blend_method = "BLEND"
+except Exception:
+    pass
+for side, mouth, direction in GAS_NOZZLES:
+    for i in range(12):
+        t = i / 11.0
+        dist = 0.25 + t * 4.5
+        centre = [mouth[k] + direction[k] * dist for k in range(3)]
+        centre[1] -= t * t * 0.6  # the plume sags as it slows
+        size = 0.25 + t * 1.6
+        make_shape("Gas_%s_%d" % (side, i), "Ball", (size, size, size), roblox_matrix(centre, (0, 0, 0)), gas_mat)
+cam_data.lens = 45
+loc = R2B @ Vector((7.5, 4.6, 9.5))
+target = R2B @ Vector((0, 2.4, 1.8))
+cam.location = loc
+cam.rotation_euler = (target - loc).to_track_quat("-Z", "Y").to_euler()
+scene.render.filepath = os.path.join(REVIEW_DIR, "block_gear_v3_gas.png")
 bpy.ops.render.render(write_still=True)
 print("Rendered", scene.render.filepath)

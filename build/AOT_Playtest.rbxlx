@@ -1952,6 +1952,12 @@ Layout.MannequinSizes = {
 Layout.LeftCableOrigin = Vector3.new(-0.9300, -0.0500, -0.6200)
 Layout.RightCableOrigin = Vector3.new(0.9300, -0.0500, -0.6200)
 
+-- Gas exhaust nozzle mouths, in LowerTorso space, and the way the gas blows.
+Layout.GasNozzles = {
+	{ Name = "AOT_GasNozzleLeft", Position = Vector3.new(-0.2000, -0.5188, 1.2922), Direction = Vector3.new(0.0000, -0.4350, 0.9004) },
+	{ Name = "AOT_GasNozzleRight", Position = Vector3.new(0.2000, -0.5188, 1.2922), Direction = Vector3.new(0.0000, -0.4350, 0.9004) },
+}
+
 -- Each piece: name, R15 body part, Part shape, size, offset from the body
 -- part's centre (part space), rotation (CFrame.Angles, radians), colour,
 -- material, reflectance, Blade (a hand blade: hidden while reloading or
@@ -1966,6 +1972,13 @@ Layout.Pieces = {
 	{ Name = "CentralUnitFan", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0700, 0.3400, 0.3400), Offset = Vector3.new(0.0000, 0.0700, 0.9900), Rotation = Vector3.new(0.0000, 1.5708, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
 	{ Name = "CentralUnitHub", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0900, 0.1000, 0.1000), Offset = Vector3.new(0.0000, 0.0700, 1.0100), Rotation = Vector3.new(0.0000, 1.5708, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
 	{ Name = "CentralUnitTop", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.6000, 0.0800, 0.3600), Offset = Vector3.new(0.0000, 0.4200, 0.7200), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
+	{ Name = "ExhaustManifold", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.7000, 0.1600, 0.3000), Offset = Vector3.new(0.0000, -0.2900, 0.7600), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "LeftExhaustNozzle", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.4200, 0.1800, 0.1800), Offset = Vector3.new(-0.2000, -0.4013, 1.0491), Rotation = Vector3.new(0.4500, 1.5708, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "LeftExhaustMouth", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0800, 0.2600, 0.2600), Offset = Vector3.new(-0.2000, -0.4927, 1.2382), Rotation = Vector3.new(0.4500, 1.5708, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
+	{ Name = "LeftExhaustBore", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0300, 0.1700, 0.1700), Offset = Vector3.new(-0.2000, -0.5101, 1.2742), Rotation = Vector3.new(0.4500, 1.5708, 0.0000), Color = Color3.fromRGB(30, 31, 34), Material = "SmoothPlastic", Reflectance = 0.00, Blade = false, Fit = false },
+	{ Name = "RightExhaustNozzle", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.4200, 0.1800, 0.1800), Offset = Vector3.new(0.2000, -0.4013, 1.0491), Rotation = Vector3.new(0.4500, 1.5708, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "RightExhaustMouth", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0800, 0.2600, 0.2600), Offset = Vector3.new(0.2000, -0.4927, 1.2382), Rotation = Vector3.new(0.4500, 1.5708, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
+	{ Name = "RightExhaustBore", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0300, 0.1700, 0.1700), Offset = Vector3.new(0.2000, -0.5101, 1.2742), Rotation = Vector3.new(0.4500, 1.5708, 0.0000), Color = Color3.fromRGB(30, 31, 34), Material = "SmoothPlastic", Reflectance = 0.00, Blade = false, Fit = false },
 	{ Name = "LeftWireReel", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.2600, 0.5000, 0.5000), Offset = Vector3.new(-0.6000, 0.0100, 0.6200), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(30, 31, 34), Material = "SmoothPlastic", Reflectance = 0.00, Blade = false, Fit = false },
 	{ Name = "LeftWireReelCap", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0400, 0.3400, 0.3400), Offset = Vector3.new(-0.7400, 0.0100, 0.6200), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
 	{ Name = "LeftLauncher", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(1.0000, 0.3000, 0.3000), Offset = Vector3.new(-0.9300, -0.0500, 0.0200), Rotation = Vector3.new(0.0000, 1.5708, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
@@ -2290,6 +2303,16 @@ function Builder.BuildGear(character: Model)
 	-- Cables leave from the front of the hip launchers.
 	cableOrigin(lowerTorso, ODMConfig.LeftCableAttachment, Vector3.new(-(halfWidth + 0.18), 0.05, -0.35))
 	cableOrigin(lowerTorso, ODMConfig.RightCableAttachment, Vector3.new(halfWidth + 0.18, 0.05, -0.35))
+
+	-- Gas exhaust nozzles under the back unit: AOT_VFXClient blows the gas
+	-- out of these, along each attachment's look direction.
+	for _, nozzle in ipairs(BlockLayout.GasNozzles) do
+		local attachment = lowerTorso:FindFirstChild(nozzle.Name) or Instance.new("Attachment")
+		attachment.Name = nozzle.Name
+		local position = scaledOffset(lowerTorso, nozzle.Position, BlockLayout.MannequinSizes)
+		attachment.CFrame = CFrame.lookAt(position, position + nozzle.Direction)
+		attachment.Parent = lowerTorso
+	end
 
 	local gear = folder(character, GEAR_FOLDER)
 
@@ -7455,32 +7478,66 @@ local function setupCharacter(owner: Player, character: Model)
 	local isLocal = owner == player
 	local connections = {}
 
-	-- Gas puffs from the back of the gear.
-	local gas: ParticleEmitter? = nil
+	-- Gas blasts from the two exhaust nozzles under the gear's back unit
+	-- (AOT_GasNozzleLeft/Right on LowerTorso, made by AOT_CharacterBuilder),
+	-- angled back and down. Falls back to the middle of the back without them.
+	local gasEmitters: { ParticleEmitter } = {}
+	local function makeGasEmitter(attachment: Attachment, direction: Enum.NormalId): ParticleEmitter
+		local emitter = Instance.new("ParticleEmitter")
+		emitter.Name = "AOT_GasPuff"
+		emitter.Texture = "rbxasset://textures/particles/smoke_main.dds" -- ships with the Roblox client
+		emitter.Color = ColorSequence.new(Config.GasPuffColor)
+		emitter.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.35),
+			NumberSequenceKeypoint.new(0.3, 1.4),
+			NumberSequenceKeypoint.new(1, 3.2),
+		})
+		emitter.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.25),
+			NumberSequenceKeypoint.new(0.5, 0.6),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		emitter.Lifetime = NumberRange.new(0.45, 0.85)
+		emitter.Speed = NumberRange.new(16, 24)
+		emitter.SpreadAngle = Vector2.new(10, 10)
+		emitter.Rotation = NumberRange.new(0, 360)
+		emitter.RotSpeed = NumberRange.new(-60, 60)
+		emitter.EmissionDirection = direction
+		emitter.Drag = 4
+		emitter.Acceleration = Vector3.new(0, 2, 0) -- the cloud drifts up a little as it slows
+		emitter.LightInfluence = 0.6
+		emitter.Rate = 0
+		emitter.Parent = attachment
+		return emitter
+	end
 	task.spawn(function()
-		local torso = character:WaitForChild("UpperTorso", 10)
-		if not torso or not Config.GasPuffs then
+		if not Config.GasPuffs then
 			return
 		end
-		local attachment = torso:FindFirstChild("BodyBackAttachment")
-		if not attachment then
-			attachment = Instance.new("Attachment")
-			attachment.Name = "AOT_GasPuffAttachment"
-			attachment.Position = Vector3.new(0, 0, torso.Size.Z / 2)
-			attachment.Parent = torso
+		local lowerTorso = character:WaitForChild("LowerTorso", 10)
+		if lowerTorso then
+			for _, name in ipairs({ "AOT_GasNozzleLeft", "AOT_GasNozzleRight" }) do
+				local nozzle = lowerTorso:WaitForChild(name, 8)
+				if nozzle and nozzle:IsA("Attachment") then
+					-- The nozzle attachment looks along the gas: emit out of its front.
+					table.insert(gasEmitters, makeGasEmitter(nozzle, Enum.NormalId.Front))
+				end
+			end
 		end
-		gas = Instance.new("ParticleEmitter")
-		gas.Name = "AOT_GasPuff"
-		gas.Color = ColorSequence.new(Config.GasPuffColor)
-		gas.Size = NumberSequence.new(0.6, 2.6)
-		gas.Transparency = NumberSequence.new(0.35, 1)
-		gas.Lifetime = NumberRange.new(0.5, 0.9)
-		gas.Speed = NumberRange.new(8, 14)
-		gas.SpreadAngle = Vector2.new(25, 25)
-		gas.EmissionDirection = Enum.NormalId.Back
-		gas.Drag = 3
-		gas.Rate = 0
-		gas.Parent = attachment
+		if #gasEmitters == 0 then
+			local torso = character:FindFirstChild("UpperTorso")
+			if not torso then
+				return
+			end
+			local attachment = torso:FindFirstChild("BodyBackAttachment")
+			if not attachment then
+				attachment = Instance.new("Attachment")
+				attachment.Name = "AOT_GasPuffAttachment"
+				attachment.Position = Vector3.new(0, 0, torso.Size.Z / 2)
+				attachment.Parent = torso
+			end
+			table.insert(gasEmitters, makeGasEmitter(attachment :: Attachment, Enum.NormalId.Back))
+		end
 	end)
 
 	-- Hook impacts, from the server's ODM_State anchors.
@@ -7508,7 +7565,7 @@ local function setupCharacter(owner: Player, character: Model)
 
 	-- Gas rate follows boosting and how many hooks are reeling.
 	table.insert(connections, RunService.Heartbeat:Connect(function()
-		if not gas then
+		if #gasEmitters == 0 then
 			return
 		end
 		local rate = 0
@@ -7524,7 +7581,10 @@ local function setupCharacter(owner: Player, character: Model)
 				end
 			end
 		end
-		gas.Rate = rate * qualityScale()
+		local perEmitter = rate * qualityScale() / #gasEmitters
+		for _, emitter in ipairs(gasEmitters) do
+			emitter.Rate = perEmitter
+		end
 	end))
 
 	character.AncestryChanged:Connect(function(_, parent)

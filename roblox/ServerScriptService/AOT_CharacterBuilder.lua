@@ -220,6 +220,16 @@ function Builder.BuildGear(character: Model)
 	cableOrigin(lowerTorso, ODMConfig.LeftCableAttachment, Vector3.new(-(halfWidth + 0.18), 0.05, -0.35))
 	cableOrigin(lowerTorso, ODMConfig.RightCableAttachment, Vector3.new(halfWidth + 0.18, 0.05, -0.35))
 
+	-- Gas exhaust nozzles under the back unit: AOT_VFXClient blows the gas
+	-- out of these, along each attachment's look direction.
+	for _, nozzle in ipairs(BlockLayout.GasNozzles) do
+		local attachment = lowerTorso:FindFirstChild(nozzle.Name) or Instance.new("Attachment")
+		attachment.Name = nozzle.Name
+		local position = scaledOffset(lowerTorso, nozzle.Position, BlockLayout.MannequinSizes)
+		attachment.CFrame = CFrame.lookAt(position, position + nozzle.Direction)
+		attachment.Parent = lowerTorso
+	end
+
 	local gear = folder(character, GEAR_FOLDER)
 
 	-- Imported Blender gear first; the block gear below is the fallback.
