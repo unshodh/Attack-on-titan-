@@ -1,0 +1,1172 @@
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
+	<Item class="Folder" referent="RBX00000027">
+		<Properties>
+			<string name="Name">AOT_Shared</string>
+		</Properties>
+		<Item class="ModuleScript" referent="RBX00000028">
+			<Properties>
+				<string name="Name">AOT_ODMConfig</string>
+				<ProtectedString name="Source">-- AOT ODM movement tuning values.
+-- ModuleScript: ReplicatedStorage/AOT_Shared/AOT_ODMConfig
+-- Shared by the server (validation, gas) and the client (physics, input, HUD).
+-- Distances are in studs, times in seconds, speeds in studs/second.
+
+local Config = {
+	-- Hooks -----------------------------------------------------------------
+	MaxHookRange = 220, -- furthest a hook can anchor
+	MinHookRange = 4, -- closer than this is ignored (prevents self-snagging)
+	HookTravelSpeed = 650, -- hook flight speed; anchors after distance / speed
+	HookCooldown = 0.2, -- per-side minimum time between fire requests
+	-- Server tolerance between the client's requested point and the server's
+	-- own raycast hit. Covers latency and moving targets.
+	HookServerTolerance = 6,
+	-- Parts carrying this CollectionService tag (or a descendant of a model
+	-- carrying it) can never be hooked.
+	NoHookTag = "ODM_NoHook",
+
+	-- Rope and reel ---------------------------------------------------------
+	ReelSpeed = 70, -- how fast the rope shortens while a hook is held and gas remains
+	MinRopeLength = 3,
+	ReelPullAcceleration = 95, -- pull toward the anchor while reeling
+	-- Extra acceleration toward the anchor when the rope is stretched past its
+	-- length. The hard constraint removes outward velocity; this keeps it taut.
+	RopeTensionStiffness = 30,
+
+	-- Gas -------------------------------------------------------------------
+	MaxGas = 100,
+	GasPerSecondPerHook = 4, -- drain while each hook is attached and reeling
+	BoostGasPerSecond = 18, -- extra drain while boosting
+	BoostAcceleration = 120, -- thrust along the camera's look direction
+	-- Gas recovery while standing on the ground. 0 makes gas a real resource:
+	-- refill at supply stations (AOT_SupplyStations). Raise it for testing in
+	-- places without stations.
+	GroundGasRegenPerSecond = 0,
+	SupplyGasPerSecond = 35, -- refill rate near a supply station
+
+	-- Movement limits -------------------------------------------------------
+	MaxSpeed = 165, -- client clamps total speed to this
+	AirDrag = 0.15, -- fraction of speed lost per second while grappling
+	-- Server only warns about players above this for longer than the window;
+	-- it never kicks. Tune before acting on the warnings.
+	ServerSpeedWarnMultiplier = 1.6,
+	ServerSpeedWarnSeconds = 1.5,
+
+	-- Feel ------------------------------------------------------------------
+	BaseFieldOfView = 70,
+	MaxFieldOfView = 92, -- reached at MaxSpeed
+	FieldOfViewLerpPerSecond = 6,
+
+	-- Equipment ---------------------------------------------------------------
+	-- When true, hooks only work while the character wears the ODM_Belt
+	-- accessory from AOT_ODMEquipmentService. Leave false until the ODM
+	-- Accessory templates are imported, so movement can be tested now.
+	RequireEquippedGear = false,
+	RequiredGearAccessoryName = "ODM_Belt",
+
+	-- Cable visuals -----------------------------------------------------------
+	CableWidth = 0.12,
+	CableColor = Color3.fromRGB(40, 40, 44),
+	-- R15 hand attachments the cables leave from.
+	LeftCableAttachment = "LeftGripAttachment",
+	LeftCableBodyPart = "LeftHand",
+	RightCableAttachment = "RightGripAttachment",
+	RightCableBodyPart = "RightHand",
+
+	-- Names shared by client and server ---------------------------------------
+	RemotesFolderName = "AOT_Remotes",
+	FireHookRemote = "ODM_FireHook",
+	ReleaseHookRemote = "ODM_ReleaseHook",
+	BoostRemote = "ODM_Boost",
+	StateFolderName = "ODM_State", -- lives under the character
+	GasAttribute = "ODM_Gas",
+	MaxGasAttribute = "ODM_MaxGas", -- per character: MaxGas × rank perk
+	BoostingAttribute = "ODM_Boosting", -- per character, for gas-puff effects on every client
+	GasPerkAttribute = "AOT_PerkGasMultiplier", -- on the Player, set by AOT_ProgressionService
+	GrabbedAttribute = "AOT_Grabbed", -- set by Titan AI while a Titan holds the player
+}
+
+Config.Sides = { "Left", "Right" }
+
+return Config
+</ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="ModuleScript" referent="RBX00000029">
+			<Properties>
+				<string name="Name">AOT_ODMPhysics</string>
+				<ProtectedString name="Source">-- AOT ODM movement physics.
+-- ModuleScript: ReplicatedStorage/AOT_Shared/AOT_ODMPhysics
+-- Pure math with no Instances, so it can be reasoned about and tuned in
+-- isolation. The client calls Step every frame while hooked or boosting and
+-- writes the result to HumanoidRootPart.AssemblyLinearVelocity. Roblox still
+-- applies gravity itself; Step only adds the ODM forces on top.
+
+local Physics = {}
+
+export type Anchor = {
+	position: Vector3, -- current world position of the hook anchor
+	ropeLength: number, -- current rope length; Step returns the updated value
+}
+
+export type StepInput = {
+	position: Vector3, -- HumanoidRootPart position
+	velocity: Vector3, -- HumanoidRootPart velocity
+	anchors: { Anchor },
+	boostDirection: Vector3?, -- unit vector, or nil when not boosting
+	hasGas: boolean,
+	dt: number,
+}
+
+-- Returns the new velocity and the new rope length for each anchor, in the
+-- same order as input.anchors.
+function Physics.Step(input: StepInput, config): (Vector3, { number })
+	local velocity = input.velocity
+	local acceleration = Vector3.zero
+	local newLengths = table.create(#input.anchors)
+
+	for index, anchor in ipairs(input.anchors) do
+		local toAnchor = anchor.position - input.position
+		local distance = toAnchor.Magnitude
+		local ropeLength = anchor.ropeLength
+
+		if distance &gt; 1e-3 then
+			local direction = toAnchor / distance
+
+			-- A slack rope tightens to the current distance; it never lengthens.
+			ropeLength = math.min(ropeLength, distance)
+			if input.hasGas then
+				ropeLength = math.max(config.MinRopeLength, ropeLength - config.ReelSpeed * input.dt)
+				acceleration += direction * config.ReelPullAcceleration
+			end
+
+			local stretch = distance - ropeLength
+			if stretch &gt; 0 then
+				-- Rope is taut: cancel motion away from the anchor (this is what
+				-- turns falling into a swing) and pull back toward rope length.
+				local outward = velocity:Dot(direction)
+				if outward &lt; 0 then
+					velocity -= direction * outward
+				end
+				acceleration += direction * (stretch * config.RopeTensionStiffness)
+			end
+		end
+
+		newLengths[index] = ropeLength
+	end
+
+	if input.boostDirection and input.hasGas then
+		acceleration += input.boostDirection * config.BoostAcceleration
+	end
+
+	velocity *= math.max(0, 1 - config.AirDrag * input.dt)
+	velocity += acceleration * input.dt
+
+	local speed = velocity.Magnitude
+	if speed &gt; config.MaxSpeed then
+		velocity *= config.MaxSpeed / speed
+	end
+
+	return velocity, newLengths
+end
+
+-- Gas change per second for the server's bookkeeping. Negative means drain.
+function Physics.GasRate(attachedHooks: number, boosting: boolean, grounded: boolean, config): number
+	if grounded and attachedHooks == 0 and not boosting then
+		return config.GroundGasRegenPerSecond
+	end
+	local drain = attachedHooks * config.GasPerSecondPerHook
+	if boosting then
+		drain += config.BoostGasPerSecond
+	end
+	return -drain
+end
+
+return Physics
+</ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="ModuleScript" referent="RBX0000002A">
+			<Properties>
+				<string name="Name">AOT_CombatConfig</string>
+				<ProtectedString name="Source">-- AOT blade combat tuning values.
+-- ModuleScript: ReplicatedStorage/AOT_Shared/AOT_CombatConfig
+-- Shared by AOT_CombatServer, AOT_CombatClient and AOT_TrainingDummyService.
+
+local Config = {
+	-- Targets ---------------------------------------------------------------
+	-- Any Model with this CollectionService tag can be cut. It needs a BasePart
+	-- named "Nape" (the kill zone). Other parts take limb hits.
+	TitanTag = "AOT_Titan",
+	NapePartName = "Nape",
+	DefaultNapeHealth = 100, -- override per Titan with attribute AOT_NapeMaxHealth
+	NapeRegenDelay = 3, -- seconds after the last nape hit before healing starts
+	NapeRegenPerSecond = 15,
+
+	-- Slash -----------------------------------------------------------------
+	SlashRange = 10, -- reach from the HumanoidRootPart to the closest point of a part
+	SlashCooldown = 0.35,
+	-- The server allows extra reach for latency: fixed studs plus a share of
+	-- the attacker's speed (fast flybys are where latency matters most).
+	SlashServerTolerance = 4,
+	SlashServerSpeedTolerance = 0.12, -- seconds of travel at current speed
+
+	-- Damage = BaseDamage + relative speed * SpeedDamageFactor.
+	-- With ODM MaxSpeed 165: standing cut = 30, full-speed cut = 120 (one-shots
+	-- a default 100-health nape). This makes speed the core skill, as in the anime.
+	BaseDamage = 30,
+	SpeedDamageFactor = 0.55,
+	SpeedCap = 165, -- relative speed counted for damage never exceeds this
+
+	-- Limb hits don't kill. They set timestamps that Titan AI can read later.
+	LimbEffectSeconds = 6,
+	CrippledUntilAttribute = "AOT_CrippledUntil", -- leg/foot hits
+	DisarmedUntilAttribute = "AOT_DisarmedUntil", -- arm/hand hits
+
+	-- Blades ----------------------------------------------------------------
+	BladeDurability = 8, -- successful hits per blade pair
+	SpareBladeSets = 4, -- reloads carried; refilled on respawn and at supply stations
+	ReloadSeconds = 1.1,
+	SupplyRefillSeconds = 1.5, -- time standing at a supply station to restock blades
+
+	-- Equipment ---------------------------------------------------------------
+	-- When true, cutting requires the ODM_Belt accessory (see AOT_ODMConfig).
+	RequireEquippedGear = false,
+	RequiredGearAccessoryName = "ODM_Belt",
+
+	-- Training dummies ----------------------------------------------------------
+	DummySpawnTag = "AOT_DummySpawn", -- tag a part; a dummy is built on top of it
+	DummyHeight = 28, -- studs, roughly a small Titan
+	DummyNapeHealth = 100,
+	DummyRespawnSeconds = 5,
+
+	-- Names shared by client and server ---------------------------------------
+	RemotesFolderName = "AOT_Remotes",
+	SlashRemote = "Combat_Slash",
+	ReloadRemote = "Combat_Reload",
+	FeedbackRemote = "Combat_Feedback",
+	ServerEventsFolderName = "AOT_ServerEvents", -- in ServerStorage
+	TitanKilledEvent = "TitanKilled", -- BindableEvent(killer: Player, titan: Model)
+
+	DurabilityAttribute = "AOT_BladeDurability", -- on the character
+	BladeMaxAttribute = "AOT_BladeMax", -- on the character: durability including rank perk
+	SlashAttribute = "AOT_SlashAt", -- on the character: server time of the last accepted swing (slash effects)
+	SpareBladesAttribute = "AOT_SpareBlades",
+	ReloadingAttribute = "AOT_Reloading",
+	NapeHealthAttribute = "AOT_NapeHealth", -- on the Titan model
+	NapeMaxHealthAttribute = "AOT_NapeMaxHealth",
+	DeadAttribute = "AOT_Dead",
+	TrainingDummyAttribute = "AOT_TrainingDummy",
+	GrabbedAttribute = "AOT_Grabbed", -- set by Titan AI; held players cannot cut
+}
+
+-- Rank perk attributes on the Player, set by AOT_ProgressionService.
+Config.Perks = {
+	ExtraBladeDurability = "AOT_PerkExtraBladeDurability",
+	ExtraSpareBlades = "AOT_PerkExtraSpareBlades",
+	ReloadMultiplier = "AOT_PerkReloadMultiplier",
+	DamageMultiplier = "AOT_PerkDamageMultiplier",
+}
+
+-- Feedback kinds sent to the attacking client.
+Config.Feedback = {
+	NapeKill = "NapeKill",
+	NapeHit = "NapeHit",
+	LimbHit = "LimbHit",
+	BodyHit = "BodyHit",
+	BladeBroken = "BladeBroken",
+	NoBlades = "NoBlades",
+	Reloaded = "Reloaded",
+	Resupplied = "Resupplied",
+}
+
+return Config
+</ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="ModuleScript" referent="RBX0000002B">
+			<Properties>
+				<string name="Name">AOT_CombatMath</string>
+				<ProtectedString name="Source">-- AOT blade combat math.
+-- ModuleScript: ReplicatedStorage/AOT_Shared/AOT_CombatMath
+-- Pure helpers shared by client (target picking) and server (validation), so
+-- both sides agree on reach and damage.
+
+local CombatMath = {}
+
+-- Closest point on a part's box to a world point (the point itself when it
+-- is inside the box).
+function CombatMath.ClosestPointOnBox(point: Vector3, boxCFrame: CFrame, boxSize: Vector3): Vector3
+	local localPoint = boxCFrame:PointToObjectSpace(point)
+	local half = boxSize / 2
+	local clamped = Vector3.new(
+		math.clamp(localPoint.X, -half.X, half.X),
+		math.clamp(localPoint.Y, -half.Y, half.Y),
+		math.clamp(localPoint.Z, -half.Z, half.Z)
+	)
+	return boxCFrame:PointToWorldSpace(clamped)
+end
+
+-- Distance from a world point to a part's box; 0 when inside it.
+function CombatMath.DistanceToBox(point: Vector3, boxCFrame: CFrame, boxSize: Vector3): number
+	return (point - CombatMath.ClosestPointOnBox(point, boxCFrame, boxSize)).Magnitude
+end
+
+function CombatMath.Damage(relativeSpeed: number, config): number
+	local speed = math.clamp(relativeSpeed, 0, config.SpeedCap)
+	return config.BaseDamage + speed * config.SpeedDamageFactor
+end
+
+-- "Nape", "Leg", "Arm" or "Body", from the part's name. Titan models follow
+-- the R15 part-name family (LeftUpperLeg, RightHand, ...).
+function CombatMath.ClassifyPart(partName: string, napeName: string): string
+	if partName == napeName then
+		return "Nape"
+	end
+	-- Match the end of the name: R15 limbs end in Leg/Foot/Arm/Hand, while
+	-- accessory parts are named "Handle" and must not count as a hand.
+	if partName:match("Leg$") or partName:match("Foot$") then
+		return "Leg"
+	end
+	if partName:match("Arm$") or partName:match("Hand$") then
+		return "Arm"
+	end
+	return "Body"
+end
+
+return CombatMath
+</ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="ModuleScript" referent="RBX0000002C">
+			<Properties>
+				<string name="Name">AOT_TitanConfig</string>
+				<ProtectedString name="Source">-- AOT Titan AI tuning values.
+-- ModuleScript: ReplicatedStorage/AOT_Shared/AOT_TitanConfig
+-- Used by AOT_TitanBuilder, AOT_TitanController and AOT_TitanService.
+-- Distances in studs, speeds in studs/second, times in seconds.
+
+local Config = {
+	-- Spawning --------------------------------------------------------------
+	SpawnTag = "AOT_TitanSpawn", -- tag a part; Titans spawn on it
+	-- Optional attributes on a spawn part (defaults below):
+	--   TitanType: "Pure", "Abnormal" or "Random"
+	--   MaxAlive: how many Titans this spawn keeps alive
+	--   RespawnSeconds: delay before replacing a dead Titan
+	--   WanderRadius: how far Titans wander from the spawn when idle
+	DefaultTitanType = "Pure",
+	DefaultMaxAlive = 1,
+	DefaultRespawnSeconds = 15,
+	DefaultWanderRadius = 70,
+
+	-- Imported Titan models go in ServerStorage/AOT_ServerAssets/Titans, named
+	-- after the type ("Pure", "Abnormal"). They must be R15 Humanoid models
+	-- with a "Nape" part. When missing, a placeholder R15 giant is generated.
+	TemplateFolderPath = { "AOT_ServerAssets", "Titans" },
+	ShowPlaceholderNape = true, -- tint the placeholder nape so it can be found
+
+	-- AI ---------------------------------------------------------------------
+	TickSeconds = 0.1, -- decision rate for every Titan
+	StuckSeconds = 2.5, -- no progress for this long while chasing = stuck
+	DespawnSeconds = 8, -- steam-and-fade time after death
+
+	-- Pathfinding through streets. Titans walk straight at goals closer than
+	-- PathDirectRange, or when no path exists (e.g. target on a rooftop).
+	UsePathfinding = true,
+	PathDirectRange = 35,
+	PathRecomputeSeconds = 1.5,
+	PathGoalMoveThreshold = 20, -- recompute early if the goal moved this far
+	PathAgentRadiusFraction = 0.2, -- × Height; streets must be wider than 2× this
+	PathWaypointReach = 6, -- studs; advance to the next waypoint inside this
+
+	-- Default R15 animations (Roblox's standard ones) until Titan animations
+	-- exist. Replace the ids with custom Titan animations later.
+	IdleAnimationId = "rbxassetid://507766388",
+	WalkAnimationId = "rbxassetid://507777826",
+
+	-- Attributes shared with the ODM and combat systems ------------------------
+	GrabbedAttribute = "AOT_Grabbed", -- set on a player character while held
+	TitansEnabledAttribute = "AOT_TitansEnabled", -- on Workspace; false pauses spawning
+	TitanCountMultiplierAttribute = "AOT_TitanCountMultiplier", -- on Workspace; scales MaxAlive
+	TitanTypeAttribute = "AOT_TitanType",
+	CrippledUntilAttribute = "AOT_CrippledUntil", -- set by combat (server time)
+	DisarmedUntilAttribute = "AOT_DisarmedUntil",
+	DeadAttribute = "AOT_Dead",
+	NapeMaxHealthAttribute = "AOT_NapeMaxHealth",
+	NapeHealthAttribute = "AOT_NapeHealth",
+	TitanTag = "AOT_Titan",
+	NapePartName = "Nape",
+}
+
+-- Per-type behaviour. Grab distances scale with Height.
+Config.Types = {
+	Pure = {
+		Height = 30,
+		WalkSpeed = 10,
+		DetectionRange = 160,
+		NapeHealth = 100,
+		SkinColor = Color3.fromRGB(214, 170, 140),
+		BodyWidth = 1.0, -- HumanoidDescription.WidthScale for the placeholder
+
+		GrabTriggerFraction = 0.6, -- start a grab when the target is this × Height away
+		GrabRadiusFraction = 0.22, -- caught if within this × Height of the hand
+		GrabReachFraction = 1.05, -- can't reach targets higher than this × Height
+		GrabWindup = 0.8, -- telegraph time: the arm rises before it closes
+		GrabCooldown = 3,
+		HoldSeconds = 3, -- time a teammate has to cut the arm
+		EatDamage = 100, -- damage when the hold ends; 100 kills a default player
+
+		IgnoreNearestChance = 0, -- Abnormals sometimes pick a random target
+		RetargetSeconds = 4,
+		ChargeSpeed = nil, -- nil = never charges
+	},
+	Abnormal = {
+		Height = 36,
+		WalkSpeed = 18,
+		DetectionRange = 220,
+		NapeHealth = 130,
+		SkinColor = Color3.fromRGB(196, 150, 125),
+		BodyWidth = 0.75,
+
+		GrabTriggerFraction = 0.6,
+		GrabRadiusFraction = 0.22,
+		GrabReachFraction = 1.1,
+		GrabWindup = 0.5,
+		GrabCooldown = 2,
+		HoldSeconds = 2.5,
+		EatDamage = 100,
+
+		IgnoreNearestChance = 0.4,
+		RetargetSeconds = 6,
+		ChargeSpeed = 40,
+		ChargeSeconds = 2.5,
+		ChargeCooldown = 8,
+		ChargeMinDistance = 50, -- only charges at targets further than this
+	},
+}
+
+return Config
+</ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="ModuleScript" referent="RBX0000002D">
+			<Properties>
+				<string name="Name">AOT_SupplyStations</string>
+				<ProtectedString name="Source">-- AOT supply stations.
+-- ModuleScript: ReplicatedStorage/AOT_Shared/AOT_SupplyStations
+-- A supply station is any Model or BasePart tagged "AOT_SupplyStation".
+-- Standing within Radius of one refills ODM gas (AOT_ODMMovementServer) and
+-- blades (AOT_CombatServer). AOT_DistrictBuilder places three in District 01.
+
+local CollectionService = game:GetService("CollectionService")
+
+local SupplyStations = {
+	Tag = "AOT_SupplyStation",
+	Radius = 18, -- studs from the station's pivot
+}
+
+local function stationPosition(station: Instance): Vector3?
+	if station:IsA("Model") then
+		return station:GetPivot().Position
+	elseif station:IsA("BasePart") then
+		return station.Position
+	end
+	return nil
+end
+
+function SupplyStations.IsNear(position: Vector3): boolean
+	for _, station in ipairs(CollectionService:GetTagged(SupplyStations.Tag)) do
+		local stationPos = station:IsDescendantOf(workspace) and stationPosition(station)
+		if stationPos and (stationPos - position).Magnitude &lt;= SupplyStations.Radius then
+			return true
+		end
+	end
+	return false
+end
+
+return SupplyStations
+</ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="ModuleScript" referent="RBX0000002E">
+			<Properties>
+				<string name="Name">AOT_MissionConfig</string>
+				<ProtectedString name="Source">-- AOT mission and round settings.
+-- ModuleScript: ReplicatedStorage/AOT_Shared/AOT_MissionConfig
+-- Used by AOT_MissionService (server), AOT_Missions and AOT_MissionClient.
+
+local Config = {
+	-- Round flow ------------------------------------------------------------
+	IntermissionSeconds = 25, -- on the Wall between missions
+	FirstIntermissionSeconds = 15,
+	ResultSeconds = 8,
+	MinPlayers = 1,
+
+	-- Squad lives: each death during a mission costs one; 0 = mission failed.
+	BaseLives = 3,
+	LivesPerExtraPlayer = 1,
+
+	-- Mission order. "Random" picks any mission except the last one played.
+	Rotation = "Random", -- or "InOrder"
+
+	-- Mission definitions. Counts scale with the number of players at start.
+	Missions = {
+		Extermination = {
+			Title = "Titan Extermination",
+			Briefing = "Titans are flooding the district. Kill them before they overrun us.",
+			ObjectiveLabel = "Titans killed",
+			TimeLimit = 360,
+			TitanMultiplier = 1.5,
+			BaseGoal = 5,
+			GoalPerExtraPlayer = 2,
+		},
+		SealBreach = {
+			Title = "Seal the Breach",
+			Briefing = "Engineers are sealing the outer gate. Hold the breach: titans near the repair site stop the work.",
+			ObjectiveLabel = "Repairs",
+			ProgressAsPercent = true,
+			TimeLimit = 300,
+			TitanMultiplier = 1.3,
+			RepairPercentPerSecond = 0.8, -- with one defender
+			RepairBonusPerExtraDefender = 0.25, -- +25% speed per extra defender
+			DefendRadius = 60, -- players this close count as defenders
+			BlockRadius = 45, -- a living titan this close pauses repairs
+		},
+		Rescue = {
+			Title = "Rooftop Rescue",
+			Briefing = "Soldiers are stranded on rooftops across the district. Reach them before the titans do.",
+			ObjectiveLabel = "Soldiers rescued",
+			TimeLimit = 300,
+			TitanMultiplier = 1.2,
+			BaseGoal = 3,
+			GoalPerTwoExtraPlayers = 1,
+			MaxGoal = 6,
+			RescueRadius = 10,
+			MinDistanceFromSpawn = 200, -- don't place soldiers right next to the Wall spawns
+		},
+	},
+
+	-- Names shared by client and server -----------------------------------------
+	StateFolderName = "AOT_MissionState", -- Folder in ReplicatedStorage; state lives in its attributes
+	BreachTag = "AOT_MissionBreach",
+}
+
+-- Phases (the StateFolder's "Phase" attribute).
+Config.Phases = {
+	Intermission = "Intermission",
+	Active = "Active",
+	Result = "Result",
+}
+
+return Config
+</ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="ModuleScript" referent="RBX0000002F">
+			<Properties>
+				<string name="Name">AOT_Progression</string>
+				<ProtectedString name="Source">-- AOT progression: ranks, XP rewards and perks.
+-- ModuleScript: ReplicatedStorage/AOT_Shared/AOT_Progression
+-- Shared by AOT_ProgressionService (server: saving, XP, perks) and
+-- AOT_ProgressionClient (rank HUD). Pure data and helpers.
+
+local Progression = {}
+
+-- XP rewards ------------------------------------------------------------------
+
+Progression.XP = {
+	KillByType = { Pure = 40, Abnormal = 75 }, -- training dummies give nothing
+	KillDefault = 40, -- any other titan type
+	MissionSuccess = 150, -- everyone in the server when a mission is won
+	MissionFailed = 30, -- everyone in the server, for taking part
+	SoldierRescued = 30, -- the player who reached the soldier
+}
+
+-- Ranks -----------------------------------------------------------------------
+-- Each rank's perks are added on top of every lower rank's perks.
+-- Perk keys:
+--   GasMultiplier        × max gas (multiplies with lower ranks)
+--   ExtraSpareBlades     + spare blade sets
+--   ExtraBladeDurability + hits per blade pair
+--   ReloadMultiplier     × reload time (multiplies)
+--   DamageMultiplier     × slash damage (multiplies)
+
+Progression.Ranks = {
+	{ Name = "Trainee", XP = 0, Perks = {}, Description = "Basic training complete." },
+	{ Name = "Cadet", XP = 300, Perks = { GasMultiplier = 1.1 }, Description = "+10% gas capacity" },
+	{ Name = "Soldier", XP = 900, Perks = { ExtraSpareBlades = 1 }, Description = "+1 spare blade set" },
+	{ Name = "Veteran", XP = 2000, Perks = { ExtraBladeDurability = 2 }, Description = "+2 hits per blade pair" },
+	{ Name = "Squad Leader", XP = 3800, Perks = { GasMultiplier = 1.1, ReloadMultiplier = 0.8 }, Description = "+10% gas, 20% faster reload" },
+	{ Name = "Section Commander", XP = 6500, Perks = { ExtraSpareBlades = 1 }, Description = "+1 spare blade set" },
+	{ Name = "Captain", XP = 10000, Perks = { DamageMultiplier = 1.1 }, Description = "+10% slash damage" },
+}
+
+-- Player attributes the server sets; other systems read the perk ones when
+-- a character spawns (so perks apply from the next spawn).
+Progression.Attributes = {
+	XP = "AOT_XP",
+	RankIndex = "AOT_RankIndex",
+	RankName = "AOT_RankName",
+	Saving = "AOT_ProgressSaving", -- false when DataStores are unavailable
+	Loaded = "AOT_ProgressLoaded", -- true once saved data has been applied
+	GasMultiplier = "AOT_PerkGasMultiplier",
+	ExtraSpareBlades = "AOT_PerkExtraSpareBlades",
+	ExtraBladeDurability = "AOT_PerkExtraBladeDurability",
+	ReloadMultiplier = "AOT_PerkReloadMultiplier",
+	DamageMultiplier = "AOT_PerkDamageMultiplier",
+}
+
+-- Index into Ranks for an XP total.
+function Progression.RankIndexForXP(xp: number): number
+	local index = 1
+	for i, rank in ipairs(Progression.Ranks) do
+		if xp &gt;= rank.XP then
+			index = i
+		end
+	end
+	return index
+end
+
+-- Combined perks for everything up to and including rankIndex.
+function Progression.PerksForRank(rankIndex: number)
+	local perks = {
+		GasMultiplier = 1,
+		ExtraSpareBlades = 0,
+		ExtraBladeDurability = 0,
+		ReloadMultiplier = 1,
+		DamageMultiplier = 1,
+	}
+	for i = 1, math.min(rankIndex, #Progression.Ranks) do
+		local rankPerks = Progression.Ranks[i].Perks
+		perks.GasMultiplier *= rankPerks.GasMultiplier or 1
+		perks.ExtraSpareBlades += rankPerks.ExtraSpareBlades or 0
+		perks.ExtraBladeDurability += rankPerks.ExtraBladeDurability or 0
+		perks.ReloadMultiplier *= rankPerks.ReloadMultiplier or 1
+		perks.DamageMultiplier *= rankPerks.DamageMultiplier or 1
+	end
+	return perks
+end
+
+-- Progress toward the next rank: (fraction 0-1, xpIntoRank, xpNeeded).
+-- At max rank: (1, 0, 0).
+function Progression.RankProgress(xp: number): (number, number, number)
+	local index = Progression.RankIndexForXP(xp)
+	local current = Progression.Ranks[index]
+	local nextRank = Progression.Ranks[index + 1]
+	if not nextRank then
+		return 1, 0, 0
+	end
+	local span = nextRank.XP - current.XP
+	local into = xp - current.XP
+	return math.clamp(into / span, 0, 1), into, span
+end
+
+-- Reads a perk attribute from a player with a safe default.
+function Progression.GetPerk(player: Player, key: string, default: number): number
+	local value = player:GetAttribute(Progression.Attributes[key])
+	return typeof(value) == "number" and value or default
+end
+
+return Progression
+</ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="ModuleScript" referent="RBX00000030">
+			<Properties>
+				<string name="Name">AOT_VFXConfig</string>
+				<ProtectedString name="Source">-- AOT visual effects settings.
+-- ModuleScript: ReplicatedStorage/AOT_Shared/AOT_VFXConfig
+-- Used by AOT_VFXClient. Every effect can be switched off or tuned here.
+-- Particle counts also scale with each player's Roblox graphics quality.
+
+local Config = {
+	-- Gas puffs from the ODM gear (every player, seen by everyone)
+	GasPuffs = true,
+	GasPuffBoostRate = 60, -- particles/second while boosting
+	GasPuffReelRatePerHook = 14, -- while reeling on each hook
+	GasPuffColor = Color3.fromRGB(225, 228, 232),
+
+	-- Hook impacts: dust and sparks where a hook bites
+	HookImpacts = true,
+
+	-- Blade arcs on every accepted swing (every player)
+	BladeArcs = true,
+	BladeArcColor = Color3.fromRGB(215, 235, 255),
+	BladeArcSeconds = 0.2,
+
+	-- Speed lines around the screen edge for the local player
+	SpeedLines = true,
+	SpeedLinesStartSpeed = 70, -- studs/s where lines begin to appear
+	SpeedLinesCount = 26,
+
+	-- Camera shake (local player)
+	CameraShake = true,
+	ShakeMaxDegrees = 2.2, -- at full trauma
+	ShakeDecayPerSecond = 1.6,
+	ShakeOnNapeKill = 0.55, -- trauma added (0-1)
+	ShakeOnNapeHit = 0.2,
+	ShakeOnHookImpact = 0.08, -- own hooks only
+
+	-- Titan footsteps: dust at the feet and shake for nearby players
+	TitanFootsteps = true,
+	FootstepShakeRange = 160, -- studs; no shake beyond this
+	FootstepShakeAt30Studs = 0.3, -- trauma per step for a 30-stud titan standing next to you
+	FootstepEffectRange = 450, -- skip dust for titans further than this
+
+	-- Titans steam from the nape while it regenerates
+	NapeSteam = true,
+
+	-- Screen effects (local player)
+	KillFlash = true, -- white flash on a nape kill
+	GrabVignette = true, -- pulsing red edges while held by a titan
+	LowGasVignette = true, -- faint orange edges below LowGasFraction
+	LowGasFraction = 0.15,
+
+	-- Names from other systems ---------------------------------------------------
+	TitanTag = "AOT_Titan",
+	DummyAttribute = "AOT_TrainingDummy",
+	DeadAttribute = "AOT_Dead",
+	NapePartName = "Nape",
+	NapeHealthAttribute = "AOT_NapeHealth",
+	NapeMaxHealthAttribute = "AOT_NapeMaxHealth",
+	GrabbedAttribute = "AOT_Grabbed",
+}
+
+return Config
+</ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="ModuleScript" referent="RBX00000031">
+			<Properties>
+				<string name="Name">AOT_SoundConfig</string>
+				<ProtectedString name="Source">-- AOT sound settings: every sound slot in the game.
+-- ModuleScript: ReplicatedStorage/AOT_Shared/AOT_SoundConfig
+-- Used by AOT_SoundClient.
+--
+-- Id formats: "rbxassetid://123456" (Creator Store / uploaded audio) or
+-- "rbxasset://sounds/..." (files bundled with the Roblox client).
+-- Empty Id = the slot is silent until you fill it.
+-- Placeholders below use only sounds bundled with the Roblox client; replace
+-- them with proper audio from the Creator Store (Toolbox &gt; Audio) or your own
+-- uploads. If a placeholder ever fails to load, Output shows a warning and the
+-- slot stays silent.
+--
+-- Fields: Id, Volume (0-10, default 0.5), Pitch (default 1),
+-- PitchVariance (random ±, one-shots only), RollOff (max hearing distance in
+-- studs for 3D sounds; default 200).
+
+local BUNDLED = {
+	wind = "rbxasset://sounds/action_falling.ogg",
+	land = "rbxasset://sounds/action_jump_land.mp3",
+	slash = "rbxasset://sounds/swordslash.wav",
+	lunge = "rbxasset://sounds/swordlunge.wav",
+	unsheath = "rbxasset://sounds/unsheath.wav",
+	ping = "rbxasset://sounds/electronicpingshort.wav",
+}
+
+local Config = {
+	-- Mixer (SoundGroups created on each client)
+	SFXVolume = 1,
+	MusicVolume = 0.35,
+	UIVolume = 0.6,
+	MusicFadeSeconds = 2,
+
+	Sounds = {
+		-- ODM gear (3D, every player) ----------------------------------------
+		GasBoostLoop = { Id = BUNDLED.wind, Volume = 0.35, Pitch = 1.9, RollOff = 140 }, -- placeholder: wind pitched up as a hiss
+		ReelLoop = { Id = "", Volume = 0.4, RollOff = 120 }, -- cable winch whirr
+		HookImpact = { Id = BUNDLED.land, Volume = 0.6, Pitch = 1.6, PitchVariance = 0.15, RollOff = 180 }, -- placeholder thunk
+		HookFireLocal = { Id = "", Volume = 0.5, PitchVariance = 0.08 }, -- your own hook launching (2D)
+
+		-- Blades ------------------------------------------------------------------
+		Slash = { Id = BUNDLED.slash, Volume = 0.55, PitchVariance = 0.12, RollOff = 120 }, -- every accepted swing (3D)
+		NapeHit = { Id = BUNDLED.lunge, Volume = 0.8, Pitch = 0.8, PitchVariance = 0.08 }, -- your nape hits (2D)
+		NapeKill = { Id = BUNDLED.lunge, Volume = 1.2, Pitch = 0.6 }, -- your kill (2D); use a heavy flesh cut
+		LimbHit = { Id = BUNDLED.lunge, Volume = 0.6, Pitch = 1.1, PitchVariance = 0.1 },
+		BladeBroken = { Id = "", Volume = 0.6 }, -- metal snap
+		Reloaded = { Id = BUNDLED.unsheath, Volume = 0.6 },
+		Resupplied = { Id = BUNDLED.unsheath, Volume = 0.6, Pitch = 0.9 },
+
+		-- Movement (local) ------------------------------------------------------------
+		WindLoop = { Id = BUNDLED.wind, Volume = 0.0 }, -- volume/pitch driven by speed; see WindMaxVolume
+
+		-- Titans (3D) -------------------------------------------------------------
+		TitanFootstep = { Id = BUNDLED.land, Volume = 2.5, Pitch = 0.3, PitchVariance = 0.05, RollOff = 320 }, -- placeholder: landing thud pitched way down
+		TitanDeathSteam = { Id = "", Volume = 1, RollOff = 250 }, -- long steam hiss
+		TitanGrabRoar = { Id = "", Volume = 1.5, RollOff = 300 }, -- when a titan grabs someone
+		PlayerGrabbedLocal = { Id = "", Volume = 0.8 }, -- 2D sting when you are grabbed
+
+		-- UI / round flow (2D) -----------------------------------------------------
+		MissionStart = { Id = BUNDLED.ping, Volume = 0.6, Pitch = 0.8 },
+		MissionComplete = { Id = BUNDLED.ping, Volume = 0.7, Pitch = 1.2 },
+		MissionFailed = { Id = BUNDLED.ping, Volume = 0.7, Pitch = 0.6 },
+		RankUp = { Id = BUNDLED.ping, Volume = 0.8, Pitch = 1.5 },
+	},
+
+	-- Wind rush while flying (uses Sounds.WindLoop)
+	WindStartSpeed = 40, -- studs/s
+	WindMaxVolume = 0.8,
+	WindMinPitch = 0.8,
+	WindMaxPitch = 1.4,
+
+	-- Music: one looping track per phase; empty = silence. Fades between phases.
+	Music = {
+		Intermission = "",
+		Mission = "",
+		Success = "",
+		Failed = "",
+	},
+
+	-- Titan footstep timing (matches AOT_VFXClient): stride ≈ 0.35 × height
+	FootstepRange = 400, -- skip footstep sounds beyond this distance from the camera
+}
+
+return Config
+</ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="ModuleScript" referent="RBX00000032">
+			<Properties>
+				<string name="Name">AOT_InputConfig</string>
+				<ProtectedString name="Source">-- AOT input bindings, controller aim assist and rumble settings.
+-- ModuleScript: ReplicatedStorage/AOT_Shared/AOT_InputConfig
+--
+-- Every gameplay action reads its keys from here, so the layout is changed in
+-- one place. Gamepad names follow Roblox: ButtonL2/R2 are the triggers
+-- (Xbox LT/RT), ButtonL1/R1 the bumpers (LB/RB).
+--
+-- Xbox layout: the actions used while flying sit on the triggers and bumpers,
+-- so the right thumb never has to leave the camera stick.
+--   LT  left hook (hold)        RT  right hook (hold)
+--   LB  gas boost (hold)        RB  slash
+--   A   jump, gas boost         X   slash
+--   Y   reload blades           D-pad down  rumble on/off
+--   D-pad up  menu / settings   (keyboard: M)
+
+local InputConfig = {}
+
+InputConfig.Bindings = {
+	LeftHook = { Enum.KeyCode.Q, Enum.KeyCode.ButtonL2 },
+	RightHook = { Enum.KeyCode.E, Enum.KeyCode.ButtonR2 },
+	Boost = { Enum.KeyCode.Space, Enum.KeyCode.ButtonL1, Enum.KeyCode.ButtonA },
+	Slash = { Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR1, Enum.KeyCode.ButtonX },
+	Reload = { Enum.KeyCode.R, Enum.KeyCode.ButtonY },
+	ToggleRumble = { Enum.KeyCode.ButtonDPadDown },
+	Menu = { Enum.KeyCode.M, Enum.KeyCode.ButtonDPadUp },
+}
+
+-- Hook aim assist (gamepad only). When the crosshair itself isn't on a valid
+-- hook point, nearby directions are tried in rings around it and the crosshair
+-- moves to the first one the server would accept.
+InputConfig.AimAssistEnabled = true
+InputConfig.AimAssistRingsDegrees = { 1.5, 3, 4.5 }
+InputConfig.AimAssistSamplesPerRing = 8
+
+-- Controller rumble. Strengths are 0-1, durations in seconds.
+InputConfig.RumbleEnabledByDefault = true
+InputConfig.Rumble = {
+	HookAttach = { motor = "Small", strength = 0.35, duration = 0.08 },
+	Slash = { motor = "Small", strength = 0.2, duration = 0.05 },
+	BodyHit = { motor = "Small", strength = 0.3, duration = 0.07 },
+	LimbHit = { motor = "Large", strength = 0.35, duration = 0.1 },
+	NapeHit = { motor = "Large", strength = 0.55, duration = 0.15 },
+	NapeKill = { motor = "Large", strength = 0.9, duration = 0.35 },
+	BladeBroken = { motor = "Large", strength = 0.4, duration = 0.2 },
+}
+InputConfig.RumbleBoostStrength = 0.08 -- small motor, held while boosting
+InputConfig.RumbleGrabbedStrength = 0.45 -- large motor, pulsing while grabbed
+InputConfig.RumbleTitanRange = 70 -- walking Titans closer than this shake the pad
+InputConfig.RumbleTitanStrength = 0.3 -- at point-blank, for a 30-stud Titan
+
+-- Button hints shown at the bottom left while a controller is in use.
+InputConfig.ShowControllerHints = true
+
+return InputConfig
+</ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="ModuleScript" referent="RBX00000033">
+			<Properties>
+				<string name="Name">AOT_InputMode</string>
+				<ProtectedString name="Source">-- Tracks which kind of input the local player is using right now.
+-- ModuleScript: ReplicatedStorage/AOT_Shared/AOT_InputMode (client only)
+--
+-- InputMode.Get() returns "KeyboardMouse", "Gamepad" or "Touch".
+-- InputMode.LastGamepad() returns the Enum.UserInputType of the last pad used.
+-- InputMode.Changed fires with the new mode.
+-- Every LocalScript that requires this shares the same state.
+
+local GuiService = game:GetService("GuiService")
+local UserInputService = game:GetService("UserInputService")
+
+local InputMode = {}
+
+local changed = Instance.new("BindableEvent")
+InputMode.Changed = changed.Event
+
+local function classify(inputType: Enum.UserInputType): string?
+	if inputType.Name:sub(1, 7) == "Gamepad" then
+		return "Gamepad"
+	elseif inputType == Enum.UserInputType.Touch then
+		return "Touch"
+	elseif inputType == Enum.UserInputType.Keyboard
+		or inputType == Enum.UserInputType.MouseButton1
+		or inputType == Enum.UserInputType.MouseButton2
+		or inputType == Enum.UserInputType.MouseButton3
+		or inputType == Enum.UserInputType.MouseWheel
+		or inputType == Enum.UserInputType.MouseMovement
+	then
+		return "KeyboardMouse"
+	end
+	return nil -- Focus, Accelerometer, etc. don't change the mode
+end
+
+local current = "KeyboardMouse"
+local lastGamepad = Enum.UserInputType.Gamepad1
+
+local function startingMode(): string
+	if GuiService:IsTenFootInterface() then
+		return "Gamepad" -- console
+	end
+	local fromLast = classify(UserInputService:GetLastInputType())
+	if fromLast then
+		return fromLast
+	end
+	if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
+		return "Touch"
+	end
+	if UserInputService.GamepadEnabled and not UserInputService.KeyboardEnabled then
+		return "Gamepad"
+	end
+	return "KeyboardMouse"
+end
+
+current = startingMode()
+
+UserInputService.LastInputTypeChanged:Connect(function(inputType)
+	local mode = classify(inputType)
+	if mode == "Gamepad" then
+		lastGamepad = inputType
+	end
+	if mode and mode ~= current then
+		current = mode
+		changed:Fire(mode)
+	end
+end)
+
+function InputMode.Get(): string
+	return current
+end
+
+function InputMode.IsGamepad(): boolean
+	return current == "Gamepad"
+end
+
+function InputMode.LastGamepad(): Enum.UserInputType
+	return lastGamepad
+end
+
+return InputMode
+</ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="ModuleScript" referent="RBX00000034">
+			<Properties>
+				<string name="Name">AOT_SettingsConfig</string>
+				<ProtectedString name="Source">-- AOT player settings: the list of settings, their choices and defaults.
+-- ModuleScript: ReplicatedStorage/AOT_Shared/AOT_SettingsConfig
+--
+-- Used by the server (AOT_ProgressionService validates and saves them with the
+-- player's data) and by the client (AOT_Settings, AOT_MenuClient). Every
+-- setting is a fixed list of Options, so the menu only steps through choices
+-- (easy on a controller) and the server only accepts values from the list.
+--
+-- To add a setting: add an entry here, then read it on the client with
+-- Settings.Get(key) and react to Settings.Changed.
+
+local SettingsConfig = {}
+
+SettingsConfig.RemotesFolderName = "AOT_Remotes"
+SettingsConfig.RemoteName = "Settings_Set" -- client -&gt; server: (key, value)
+SettingsConfig.AttributePrefix = "AOT_Setting_" -- saved values, on the Player
+SettingsConfig.MenuOpenAttribute = "AOT_MenuOpen" -- set locally while the menu is open
+
+local PERCENT_10 = { 0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100 }
+local ON_OFF = { false, true }
+
+export type Setting = {
+	Key: string,
+	Label: string,
+	Section: string,
+	Options: { any },
+	Default: any,
+	ConsoleDefault: any?, -- used instead of Default on Xbox / 10-foot screens
+	Format: string, -- "percent" or "onoff"
+}
+
+SettingsConfig.Sections = { "Audio", "Visuals", "Controller" }
+
+SettingsConfig.List = {
+	{ Key = "MusicVolume", Label = "Music volume", Section = "Audio", Options = PERCENT_10, Default = 100, Format = "percent" },
+	{ Key = "EffectsVolume", Label = "Effects volume", Section = "Audio", Options = PERCENT_10, Default = 100, Format = "percent" },
+	{ Key = "UIVolume", Label = "Interface volume", Section = "Audio", Options = PERCENT_10, Default = 100, Format = "percent" },
+
+	{ Key = "CameraShake", Label = "Camera shake", Section = "Visuals", Options = { 0, 25, 50, 75, 100 }, Default = 100, Format = "percent" },
+	{ Key = "SpeedEffects", Label = "Speed lines and zoom", Section = "Visuals", Options = ON_OFF, Default = true, Format = "onoff" },
+	{ Key = "HudScale", Label = "HUD size", Section = "Visuals", Options = { 100, 125, 150 }, Default = 100, ConsoleDefault = 150, Format = "percent" },
+
+	{ Key = "AimAssist", Label = "Hook aim assist", Section = "Controller", Options = ON_OFF, Default = true, Format = "onoff" },
+	{ Key = "Rumble", Label = "Rumble", Section = "Controller", Options = ON_OFF, Default = true, Format = "onoff" },
+	{ Key = "ControllerHints", Label = "Button hints", Section = "Controller", Options = ON_OFF, Default = true, Format = "onoff" },
+} :: { Setting }
+
+local byKey: { [string]: Setting } = {}
+for _, setting in ipairs(SettingsConfig.List) do
+	byKey[setting.Key] = setting
+end
+
+function SettingsConfig.Find(key: any): Setting?
+	if typeof(key) ~= "string" then
+		return nil
+	end
+	return byKey[key]
+end
+
+function SettingsConfig.IsValid(key: any, value: any): boolean
+	local setting = SettingsConfig.Find(key)
+	return setting ~= nil and table.find(setting.Options, value) ~= nil
+end
+
+-- Keeps only known keys with allowed values (for loading saved data).
+function SettingsConfig.Sanitize(saved: any): { [string]: any }
+	local clean = {}
+	if typeof(saved) == "table" then
+		for key, value in pairs(saved) do
+			if SettingsConfig.IsValid(key, value) then
+				clean[key] = value
+			end
+		end
+	end
+	return clean
+end
+
+function SettingsConfig.FormatValue(setting: Setting, value: any): string
+	if setting.Format == "onoff" then
+		return value and "On" or "Off"
+	end
+	return tostring(value) .. "%"
+end
+
+return SettingsConfig
+</ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="ModuleScript" referent="RBX00000035">
+			<Properties>
+				<string name="Name">AOT_Settings</string>
+				<ProtectedString name="Source">-- The local player's settings, shared by every LocalScript.
+-- ModuleScript: ReplicatedStorage/AOT_Shared/AOT_Settings (client only)
+-- Requires: AOT_SettingsConfig, AOT_Progression
+--
+--   Settings.Get(key)         current value (default until saved data loads)
+--   Settings.Set(key, value)  change it now and save it (sent to the server)
+--   Settings.Changed          fires (key, value) on every change
+--
+-- Saved values arrive as Player attributes (AOT_Setting_&lt;key&gt;) from
+-- AOT_ProgressionService. They are read once, when the player's data has
+-- loaded; settings the player changed before that keep the newer choice.
+
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local shared = ReplicatedStorage:WaitForChild("AOT_Shared")
+local SettingsConfig = require(shared:WaitForChild("AOT_SettingsConfig"))
+local Progression = require(shared:WaitForChild("AOT_Progression"))
+
+local player = Players.LocalPlayer
+
+local SEND_DELAY = 0.4 -- wait for the player to stop stepping through options
+
+local Settings = {}
+
+local changed = Instance.new("BindableEvent")
+Settings.Changed = changed.Event
+
+local values: { [string]: any } = {}
+local changedBeforeLoad: { [string]: boolean } = {}
+local loaded = false
+local sendTokens: { [string]: number } = {}
+
+local tenFoot = GuiService:IsTenFootInterface()
+for _, setting in ipairs(SettingsConfig.List) do
+	if tenFoot and setting.ConsoleDefault ~= nil then
+		values[setting.Key] = setting.ConsoleDefault
+	else
+		values[setting.Key] = setting.Default
+	end
+end
+
+local remote: RemoteEvent? = nil
+task.spawn(function()
+	local folder = ReplicatedStorage:WaitForChild(SettingsConfig.RemotesFolderName)
+	remote = folder:WaitForChild(SettingsConfig.RemoteName) :: RemoteEvent
+end)
+
+local function apply(key: string, value: any)
+	if values[key] == value then
+		return
+	end
+	values[key] = value
+	changed:Fire(key, value)
+end
+
+function Settings.Get(key: string): any
+	return values[key]
+end
+
+function Settings.Set(key: string, value: any)
+	if not SettingsConfig.IsValid(key, value) then
+		warn(("[AOT Settings] Ignored invalid setting %s = %s"):format(tostring(key), tostring(value)))
+		return
+	end
+	if not loaded then
+		changedBeforeLoad[key] = true
+	end
+	apply(key, value)
+
+	-- Send once the player stops changing this setting.
+	local token = (sendTokens[key] or 0) + 1
+	sendTokens[key] = token
+	task.delay(SEND_DELAY, function()
+		if sendTokens[key] == token and remote then
+			remote:FireServer(key, values[key])
+		end
+	end)
+end
+
+local function loadSaved()
+	if loaded or player:GetAttribute(Progression.Attributes.Loaded) ~= true then
+		return
+	end
+	loaded = true
+	for _, setting in ipairs(SettingsConfig.List) do
+		local saved = player:GetAttribute(SettingsConfig.AttributePrefix .. setting.Key)
+		if saved ~= nil and not changedBeforeLoad[setting.Key] and SettingsConfig.IsValid(setting.Key, saved) then
+			apply(setting.Key, saved)
+		end
+	end
+end
+
+player:GetAttributeChangedSignal(Progression.Attributes.Loaded):Connect(loadSaved)
+loadSaved()
+
+function Settings.IsMenuOpen(): boolean
+	return player:GetAttribute(SettingsConfig.MenuOpenAttribute) == true
+end
+
+return Settings
+</ProtectedString>
+			</Properties>
+		</Item>
+	</Item>
+</roblox>

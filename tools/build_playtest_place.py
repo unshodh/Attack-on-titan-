@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """Build a ready-to-play Roblox place file from the gameplay scripts in roblox/.
 
-Output: build/AOT_Playtest.rbxlx. Open it in Roblox Studio (File > Open from
-File) and press Play: every gameplay script is already in the right service,
-the avatar type is R15, and the district builds itself at server start.
+Outputs:
+  build/AOT_Playtest.rbxlx   Open it in Roblox Studio (File > Open from File)
+      and press Play: every gameplay script is already in the right service,
+      the avatar type is R15, and the district builds itself at server start.
+  build/AOT_Studio_Import/   Three model files to add the game to any place
+      (right-click a service in Explorer > Insert from File), plus a README.
+  build/AOT_Studio_Import.zip  The same folder, zipped, plus the place file.
 
 File naming follows the repository convention:
     *.server.lua -> Script, *.client.lua -> LocalScript, *.lua -> ModuleScript
@@ -16,11 +20,51 @@ from __future__ import annotations
 
 import itertools
 import pathlib
+import zipfile
 import xml.etree.ElementTree as ET
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "roblox"
 OUTPUT = ROOT / "build" / "AOT_Playtest.rbxlx"
+IMPORT_DIR = ROOT / "build" / "AOT_Studio_Import"
+IMPORT_ZIP = ROOT / "build" / "AOT_Studio_Import.zip"
+
+# Model files for "Insert from File": (file name, source folder under roblox/,
+# root item name, root class). Server and client scripts are wrapped in a
+# Folder; they only require siblings (script.Parent) or ReplicatedStorage, so
+# the wrapper doesn't change anything. AOT_Shared must keep its exact name.
+MODELS = [
+    ("1_ReplicatedStorage.rbxmx", "ReplicatedStorage/AOT_Shared", "AOT_Shared"),
+    ("2_ServerScriptService.rbxmx", "ServerScriptService", "AOT_Server"),
+    ("3_StarterPlayerScripts.rbxmx", "StarterPlayer/StarterPlayerScripts", "AOT_Client"),
+]
+
+IMPORT_README = """AOT GAME - DROP INTO ROBLOX STUDIO
+==================================
+
+EASIEST: open AOT_Playtest.rbxlx (File > Open from File) and press Play.
+It already has everything in the right place.
+
+TO ADD THE GAME TO A PLACE YOU ALREADY HAVE OPEN:
+In the Explorer panel (View > Explorer), right-click each service below,
+choose "Insert from File...", and pick the matching file:
+
+  1. ReplicatedStorage     <-  1_ReplicatedStorage.rbxmx     (adds AOT_Shared)
+  2. ServerScriptService   <-  2_ServerScriptService.rbxmx   (adds AOT_Server)
+  3. StarterPlayer > StarterPlayerScripts
+                           <-  3_StarterPlayerScripts.rbxmx  (adds AOT_Client)
+
+Do NOT drag the files into the 3D view: that puts them in Workspace, where
+they don't run. If that happens, drag them in Explorer to the services above.
+
+Then:
+  * Home > Game Settings > Avatar: make sure the avatar type is R15.
+  * Delete the Baseplate if there is one (the game builds its own district).
+  * View > Output, then press Play (F5).
+
+The world looks empty until you press Play. That's normal: the district is
+built by the game when it starts.
+"""
 
 # Gameplay scripts only. Audit/example scripts expect imported assets and
 # would only add warnings to a playtest.
@@ -129,11 +173,60 @@ def build() -> str:
     return ET.tostring(root, encoding="unicode", xml_declaration=False)
 
 
+def build_model(source_folder: str, root_name: str) -> tuple[str, int]:
+    """One .rbxmx with a single Folder holding the INCLUDE scripts of a folder."""
+    root = ET.Element(
+        "roblox",
+        {
+            "xmlns:xmime": "http://www.w3.org/2005/05/xmlmime",
+            "xmlns:xsi": "http://www.w3.org/2001/XMLSchema-instance",
+            "xsi:noNamespaceSchemaLocation": "http://www.roblox.com/roblox.xsd",
+            "version": "4",
+        },
+    )
+    folder, _ = new_item(root, "Folder", root_name)
+    count = 0
+    for relative in INCLUDE:
+        parts = pathlib.PurePosixPath(relative)
+        if str(parts.parent) != source_folder:
+            continue
+        path = SOURCE / relative
+        class_name, name = script_class_and_name(path)
+        _, properties = new_item(folder, class_name, name)
+        ET.SubElement(properties, "ProtectedString", {"name": "Source"}).text = path.read_text(encoding="utf-8")
+        count += 1
+    ET.indent(root, space="\t")
+    return ET.tostring(root, encoding="unicode", xml_declaration=False), count
+
+
 def main() -> None:
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT.write_text(build() + "\n", encoding="utf-8")
     ET.parse(OUTPUT)  # fail loudly if the result is not well-formed XML
     print(f"Wrote {OUTPUT.relative_to(ROOT)} with {len(INCLUDE)} scripts.")
+
+    IMPORT_DIR.mkdir(parents=True, exist_ok=True)
+    total = 0
+    written = []
+    for file_name, source_folder, root_name in MODELS:
+        text, count = build_model(source_folder, root_name)
+        target = IMPORT_DIR / file_name
+        target.write_text(text + "\n", encoding="utf-8")
+        ET.parse(target)
+        total += count
+        written.append(target)
+        print(f"Wrote {target.relative_to(ROOT)} with {count} scripts.")
+    if total != len(INCLUDE):
+        raise SystemExit(f"Model files hold {total} scripts, expected {len(INCLUDE)}.")
+    readme = IMPORT_DIR / "README.txt"
+    readme.write_text(IMPORT_README, encoding="utf-8")
+
+    with zipfile.ZipFile(IMPORT_ZIP, "w", zipfile.ZIP_DEFLATED) as archive:
+        for path in [*written, readme, OUTPUT]:
+            info = zipfile.ZipInfo(f"AOT_Studio_Import/{path.name}", date_time=(2026, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            archive.writestr(info, path.read_bytes())
+    print(f"Wrote {IMPORT_ZIP.relative_to(ROOT)}.")
 
 
 if __name__ == "__main__":

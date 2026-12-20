@@ -4,6 +4,24 @@
 
 The game is **not in any experience yet**. It isn't on Roblox. It's a file on your computer called **`AOT_Playtest.rbxlx`**, so you won't find it in Studio's list of experiences or recent places.
 
+## Quickest: the import folder
+
+Download **`AOT_Studio_Import.zip`** (log in to GitHub first) and unzip it:
+https://github.com/unshodh/Attack-on-titan-/raw/claude/kind-cannon-wrgtjf/build/AOT_Studio_Import.zip
+
+Inside are the place file plus three drop-in files, and a `README.txt`:
+
+- **Easiest:** open `AOT_Playtest.rbxlx` with File → Open from File.
+- **Or add the game to a place you already have open.** In Explorer, right-click each service, choose **Insert from File…**, and pick:
+
+| Right-click | Insert this file | It adds |
+| --- | --- | --- |
+| ReplicatedStorage | `1_ReplicatedStorage.rbxmx` | AOT_Shared (14 modules) |
+| ServerScriptService | `2_ServerScriptService.rbxmx` | AOT_Server (11 scripts) |
+| StarterPlayer → StarterPlayerScripts | `3_StarterPlayerScripts.rbxmx` | AOT_Client (8 scripts) |
+
+Don't drag the files into the 3D view: that puts them in Workspace, where they don't run. After inserting them, set the avatar type to **R15** (Home → Game Settings → Avatar) and delete the Baseplate. Then go to step 3 below.
+
 ## 1. Get the file
 
 Pick one:
@@ -31,7 +49,7 @@ In the **Explorer** panel (View → Explorer), you should see:
 | --- | --- | --- |
 | ReplicatedStorage → **AOT_Shared** | Modules like AOT_ODMConfig, AOT_Settings | 14 |
 | **ServerScriptService** | Scripts like AOT_DistrictSetup, AOT_TitanService | 11 |
-| StarterPlayer → **StarterPlayerScripts** | Scripts like AOT_ODMClient, AOT_MenuClient | 8 |
+| StarterPlayer → **StarterPlayerScripts** (or its AOT_Client folder) | Scripts like AOT_ODMClient, AOT_MenuClient | 8 |
 
 If they're missing, you opened a different place. Go back to step 2.
 

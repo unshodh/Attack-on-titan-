@@ -1,0 +1,3386 @@
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
+	<Item class="Folder" referent="RBX00000036">
+		<Properties>
+			<string name="Name">AOT_Server</string>
+		</Properties>
+		<Item class="Script" referent="RBX00000037">
+			<Properties>
+				<string name="Name">AOT_ODMMovementServer</string>
+				<ProtectedString name="Source">-- AOT ODM movement server.
+-- Script: ServerScriptService/AOT_ODMMovementServer
+-- Requires: ReplicatedStorage/AOT_Shared/AOT_ODMConfig, AOT_ODMPhysics
+--
+-- Server responsibilities:
+--   * validates every hook request (range, line of sight, cooldown, gas, gear)
+--   * owns the hook anchors and cables, so every player sees them
+--   * owns gas: drains it while hooked/boosting, regenerates it on the ground
+--   * warns (never kicks) about sustained impossible speeds
+-- The client owns its own character physics (standard Roblox network
+-- ownership) and applies the swing/reel forces for responsive movement.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local shared = ReplicatedStorage:WaitForChild("AOT_Shared")
+local Config = require(shared:WaitForChild("AOT_ODMConfig"))
+local Physics = require(shared:WaitForChild("AOT_ODMPhysics"))
+local SupplyStations = require(shared:WaitForChild("AOT_SupplyStations"))
+
+-- Remotes ---------------------------------------------------------------------
+
+local remotes = ReplicatedStorage:FindFirstChild(Config.RemotesFolderName)
+if not remotes then
+	remotes = Instance.new("Folder")
+	remotes.Name = Config.RemotesFolderName
+	remotes.Parent = ReplicatedStorage
+end
+
+local function getRemote(name: string): RemoteEvent
+	local remote = remotes:FindFirstChild(name)
+	if not remote then
+		remote = Instance.new("RemoteEvent")
+		remote.Name = name
+		remote.Parent = remotes
+	end
+	return remote
+end
+
+local fireHookRemote = getRemote(Config.FireHookRemote)
+local releaseHookRemote = getRemote(Config.ReleaseHookRemote)
+local boostRemote = getRemote(Config.BoostRemote)
+
+-- Per-player state ------------------------------------------------------------
+
+type SideState = {
+	anchorValue: ObjectValue,
+	anchor: Attachment?,
+	beam: Beam?,
+	anchorConnection: RBXScriptConnection?,
+	lastFire: number,
+	requestId: number, -- bumped on release so in-flight hooks are cancelled
+}
+
+type PlayerState = {
+	character: Model,
+	humanoid: Humanoid,
+	root: BasePart,
+	sides: { [string]: SideState },
+	boosting: boolean,
+	gas: number,
+	publishedGas: number,
+	maxGas: number, -- MaxGas × the player's rank perk, fixed for this life
+	overSpeedTime: number,
+	lastSpeedWarn: number,
+}
+
+local states: { [Player]: PlayerState } = {}
+
+local function isValidSide(side: any): boolean
+	return side == "Left" or side == "Right"
+end
+
+local function isFiniteVector(value: any): boolean
+	if typeof(value) ~= "Vector3" then
+		return false
+	end
+	for _, component in ipairs({ value.X, value.Y, value.Z }) do
+		if component ~= component or math.abs(component) == math.huge then
+			return false
+		end
+	end
+	return true
+end
+
+local function hasNoHookTag(instance: Instance): boolean
+	local current: Instance? = instance
+	while current and current ~= workspace do
+		if CollectionService:HasTag(current, Config.NoHookTag) then
+			return true
+		end
+		current = current.Parent
+	end
+	return false
+end
+
+local function isAlive(state: PlayerState): boolean
+	return state.humanoid.Health &gt; 0 and state.character.Parent ~= nil
+end
+
+local function hasRequiredGear(state: PlayerState): boolean
+	if not Config.RequireEquippedGear then
+		return true
+	end
+	local gear = state.character:FindFirstChild(Config.RequiredGearAccessoryName)
+	return gear ~= nil and gear:IsA("Accessory")
+end
+
+-- Gas changes every frame; only replicate it in half-unit steps (and always at
+-- empty/full) to keep network traffic low.
+local function setGas(state: PlayerState, gas: number)
+	state.gas = math.clamp(gas, 0, state.maxGas)
+	local atLimit = state.gas == 0 or state.gas == state.maxGas
+	if math.abs(state.gas - state.publishedGas) &gt;= 0.5 or (atLimit and state.gas ~= state.publishedGas) then
+		state.publishedGas = state.gas
+		state.character:SetAttribute(Config.GasAttribute, state.gas)
+	end
+end
+
+local function releaseSide(state: PlayerState, side: string)
+	local sideState = state.sides[side]
+	sideState.requestId += 1
+	if sideState.anchorConnection then
+		sideState.anchorConnection:Disconnect()
+		sideState.anchorConnection = nil
+	end
+	if sideState.beam then
+		sideState.beam:Destroy()
+		sideState.beam = nil
+	end
+	if sideState.anchor then
+		sideState.anchor:Destroy()
+		sideState.anchor = nil
+	end
+	sideState.anchorValue.Value = nil
+end
+
+local function releaseAll(state: PlayerState)
+	for _, side in ipairs(Config.Sides) do
+		releaseSide(state, side)
+	end
+	state.boosting = false
+end
+
+local function attachedHookCount(state: PlayerState): number
+	local count = 0
+	for _, side in ipairs(Config.Sides) do
+		if state.sides[side].anchor then
+			count += 1
+		end
+	end
+	return count
+end
+
+local function characterExclusionList(): { Instance }
+	local list = {}
+	for _, player in ipairs(Players:GetPlayers()) do
+		if player.Character then
+			table.insert(list, player.Character)
+		end
+	end
+	return list
+end
+
+local function createCable(state: PlayerState, side: string, anchor: Attachment): Beam?
+	local bodyPartName = side == "Left" and Config.LeftCableBodyPart or Config.RightCableBodyPart
+	local attachmentName = side == "Left" and Config.LeftCableAttachment or Config.RightCableAttachment
+	local bodyPart = state.character:FindFirstChild(bodyPartName)
+	local handAttachment = bodyPart and bodyPart:FindFirstChild(attachmentName)
+	if not handAttachment or not handAttachment:IsA("Attachment") then
+		warn(("[AOT ODM] %s has no %s.%s; cable not drawn."):format(state.character.Name, bodyPartName, attachmentName))
+		return nil
+	end
+
+	local beam = Instance.new("Beam")
+	beam.Name = "ODM_Cable_" .. side
+	beam.Attachment0 = handAttachment
+	beam.Attachment1 = anchor
+	beam.Width0 = Config.CableWidth
+	beam.Width1 = Config.CableWidth
+	beam.Color = ColorSequence.new(Config.CableColor)
+	beam.FaceCamera = true
+	beam.Segments = 1
+	beam.LightInfluence = 1
+	beam.Parent = state.character
+	return beam
+end
+
+-- Places the anchor at the server's own raycast result, never at the client's
+-- requested point.
+local function attachHook(state: PlayerState, side: string, result: RaycastResult)
+	local sideState = state.sides[side]
+	local hitPart = result.Instance
+
+	local anchor = Instance.new("Attachment")
+	anchor.Name = ("ODM_Anchor_%s_%s"):format(state.character.Name, side)
+	if hitPart:IsA("Terrain") then
+		anchor.Position = result.Position
+		anchor.Parent = workspace.Terrain
+	else
+		-- Parenting to the hit part makes the hook follow moving targets
+		-- such as Titans.
+		anchor.Position = hitPart.CFrame:PointToObjectSpace(result.Position)
+		anchor.Parent = hitPart
+	end
+
+	sideState.anchor = anchor
+	sideState.beam = createCable(state, side, anchor)
+	sideState.anchorValue.Value = anchor
+
+	-- If the hooked part is destroyed (building collapse, dead Titan), let go.
+	sideState.anchorConnection = anchor.AncestryChanged:Connect(function(_, parent)
+		if parent == nil and sideState.anchor == anchor then
+			sideState.anchor = nil
+			releaseSide(state, side)
+		end
+	end)
+end
+
+local function onFireHook(player: Player, side: any, target: any)
+	local state = states[player]
+	if not state or not isValidSide(side) or not isFiniteVector(target) then
+		return
+	end
+	if not isAlive(state) or not hasRequiredGear(state) or state.gas &lt;= 0 then
+		return
+	end
+	if state.character:GetAttribute(Config.GrabbedAttribute) then
+		return
+	end
+
+	local sideState = state.sides[side]
+	local now = os.clock()
+	if now - sideState.lastFire &lt; Config.HookCooldown then
+		return
+	end
+	sideState.lastFire = now
+
+	local origin = state.root.Position
+	local offset = target - origin
+	local distance = offset.Magnitude
+	if distance &lt; Config.MinHookRange or distance &gt; Config.MaxHookRange + Config.HookServerTolerance then
+		return
+	end
+
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = characterExclusionList()
+	params.IgnoreWater = true
+
+	local castLength = math.min(distance + Config.HookServerTolerance, Config.MaxHookRange)
+	local result = workspace:Raycast(origin, offset.Unit * castLength, params)
+	if not result then
+		return
+	end
+	if (result.Position - target).Magnitude &gt; Config.HookServerTolerance then
+		return -- something is in the way, or the client asked for a point it cannot reach
+	end
+	if hasNoHookTag(result.Instance) then
+		return
+	end
+
+	-- Replace any existing hook on this side, then wait for the hook's flight.
+	releaseSide(state, side)
+	local requestId = sideState.requestId
+	task.delay((result.Position - origin).Magnitude / Config.HookTravelSpeed, function()
+		if states[player] ~= state or sideState.requestId ~= requestId then
+			return -- released or respawned while the hook was flying
+		end
+		if not isAlive(state) or result.Instance.Parent == nil then
+			return
+		end
+		attachHook(state, side, result)
+	end)
+end
+
+local function onReleaseHook(player: Player, side: any)
+	local state = states[player]
+	if state and isValidSide(side) then
+		releaseSide(state, side)
+	end
+end
+
+local function onBoost(player: Player, boosting: any)
+	local state = states[player]
+	if state and typeof(boosting) == "boolean" then
+		state.boosting = boosting and isAlive(state) and state.gas &gt; 0
+	end
+end
+
+fireHookRemote.OnServerEvent:Connect(onFireHook)
+releaseHookRemote.OnServerEvent:Connect(onReleaseHook)
+boostRemote.OnServerEvent:Connect(onBoost)
+
+-- Character lifecycle -----------------------------------------------------------
+
+local function clearPlayer(player: Player)
+	local state = states[player]
+	if state then
+		releaseAll(state)
+		states[player] = nil
+	end
+end
+
+local function setupCharacter(player: Player, character: Model)
+	clearPlayer(player)
+
+	local humanoid = character:WaitForChild("Humanoid", 10)
+	local root = character:WaitForChild("HumanoidRootPart", 10)
+	if not humanoid or not root or player.Character ~= character then
+		return
+	end
+	if humanoid.RigType ~= Enum.HumanoidRigType.R15 then
+		warn(("[AOT ODM] %s is not R15; ODM movement disabled."):format(player.Name))
+		return
+	end
+
+	local stateFolder = character:FindFirstChild(Config.StateFolderName) or Instance.new("Folder")
+	stateFolder.Name = Config.StateFolderName
+	stateFolder.Parent = character
+
+	local sides = {}
+	for _, side in ipairs(Config.Sides) do
+		local value = stateFolder:FindFirstChild(side .. "Anchor") or Instance.new("ObjectValue")
+		value.Name = side .. "Anchor"
+		value.Value = nil
+		value.Parent = stateFolder
+		sides[side] = {
+			anchorValue = value,
+			anchor = nil,
+			beam = nil,
+			anchorConnection = nil,
+			lastFire = 0,
+			requestId = 0,
+		}
+	end
+
+	local state: PlayerState = {
+		character = character,
+		humanoid = humanoid,
+		root = root,
+		sides = sides,
+		boosting = false,
+		gas = 0,
+		publishedGas = 0,
+		maxGas = Config.MaxGas,
+		overSpeedTime = 0,
+		lastSpeedWarn = -math.huge,
+	}
+	-- Rank perk (set by AOT_ProgressionService); applies from this spawn on.
+	local perk = player:GetAttribute(Config.GasPerkAttribute)
+	if typeof(perk) == "number" and perk &gt; 0 then
+		state.maxGas = Config.MaxGas * perk
+	end
+	state.gas = state.maxGas
+	state.publishedGas = state.maxGas
+	states[player] = state
+	character:SetAttribute(Config.MaxGasAttribute, state.maxGas)
+	character:SetAttribute(Config.GasAttribute, state.maxGas)
+
+	humanoid.Died:Connect(function()
+		if states[player] == state then
+			releaseAll(state)
+		end
+	end)
+
+	-- A Titan grabbing the player cuts their cables.
+	character:GetAttributeChangedSignal(Config.GrabbedAttribute):Connect(function()
+		if states[player] == state and character:GetAttribute(Config.GrabbedAttribute) then
+			releaseAll(state)
+		end
+	end)
+end
+
+local function bindPlayer(player: Player)
+	player.CharacterAdded:Connect(function(character)
+		setupCharacter(player, character)
+	end)
+	player.CharacterRemoving:Connect(function()
+		clearPlayer(player)
+	end)
+	if player.Character then
+		task.spawn(setupCharacter, player, player.Character)
+	end
+end
+
+Players.PlayerAdded:Connect(bindPlayer)
+Players.PlayerRemoving:Connect(clearPlayer)
+for _, player in ipairs(Players:GetPlayers()) do
+	bindPlayer(player)
+end
+
+-- Gas and sanity loop ------------------------------------------------------------
+
+local speedWarnLimit = Config.MaxSpeed * Config.ServerSpeedWarnMultiplier
+
+RunService.Heartbeat:Connect(function(dt)
+	for player, state in pairs(states) do
+		if not isAlive(state) then
+			continue
+		end
+
+		local hooks = attachedHookCount(state)
+		local grounded = state.humanoid.FloorMaterial ~= Enum.Material.Air
+		local rate = Physics.GasRate(hooks, state.boosting, grounded, Config)
+		if hooks == 0 and not state.boosting and SupplyStations.IsNear(state.root.Position) then
+			rate = Config.SupplyGasPerSecond
+		end
+		if rate ~= 0 then
+			local before = state.gas
+			setGas(state, before + rate * dt)
+			if state.gas &lt;= 0 and before &gt; 0 then
+				state.boosting = false -- hooks stay attached; the rope just stops reeling
+			end
+		end
+
+		-- Replicate boosting (only on change) so every client can draw gas puffs.
+		if state.character:GetAttribute(Config.BoostingAttribute) ~= state.boosting then
+			state.character:SetAttribute(Config.BoostingAttribute, state.boosting)
+		end
+
+		if state.root.AssemblyLinearVelocity.Magnitude &gt; speedWarnLimit then
+			state.overSpeedTime += dt
+			local now = os.clock()
+			if state.overSpeedTime &gt;= Config.ServerSpeedWarnSeconds and now - state.lastSpeedWarn &gt; 10 then
+				state.lastSpeedWarn = now
+				warn(("[AOT ODM] %s exceeded %.0f studs/s for %.1fs."):format(
+					player.Name,
+					speedWarnLimit,
+					state.overSpeedTime
+				))
+			end
+		else
+			state.overSpeedTime = 0
+		end
+	end
+end)
+</ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="Script" referent="RBX00000038">
+			<Properties>
+				<string name="Name">AOT_CombatServer</string>
+				<ProtectedString name="Source">-- AOT blade combat server.
+-- Script: ServerScriptService/AOT_CombatServer
+-- Requires: ReplicatedStorage/AOT_Shared/AOT_CombatConfig, AOT_CombatMath
+--
+-- Server responsibilities:
+--   * validates every slash: cooldown, blades, target is a living Titan part,
+--     and the part is within reach of the server's view of the player
+--   * computes damage from the server's view of relative speed
+--   * owns blade durability, spare blades, reloads, nape health and kills
+--   * fires ServerStorage/AOT_ServerEvents/TitanKilled(killer, titan); kill
+--     counts and XP are handled by AOT_ProgressionService
+--   * applies rank perks (blade durability, spares, reload time, damage)
+--     from Player attributes when a character spawns
+-- The client only proposes which part it is cutting.
+
+local CollectionService = game:GetService("CollectionService")
+local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local shared = ReplicatedStorage:WaitForChild("AOT_Shared")
+local Config = require(shared:WaitForChild("AOT_CombatConfig"))
+local CombatMath = require(shared:WaitForChild("AOT_CombatMath"))
+local SupplyStations = require(shared:WaitForChild("AOT_SupplyStations"))
+local Feedback = Config.Feedback
+
+-- Remotes and server events -------------------------------------------------------
+
+local function getOrCreate(parent: Instance, className: string, name: string): Instance
+	local existing = parent:FindFirstChild(name)
+	if existing then
+		return existing
+	end
+	local created = Instance.new(className)
+	created.Name = name
+	created.Parent = parent
+	return created
+end
+
+local remotes = getOrCreate(ReplicatedStorage, "Folder", Config.RemotesFolderName)
+local slashRemote = getOrCreate(remotes, "RemoteEvent", Config.SlashRemote) :: RemoteEvent
+local reloadRemote = getOrCreate(remotes, "RemoteEvent", Config.ReloadRemote) :: RemoteEvent
+local feedbackRemote = getOrCreate(remotes, "RemoteEvent", Config.FeedbackRemote) :: RemoteEvent
+
+local serverEvents = getOrCreate(ServerStorage, "Folder", Config.ServerEventsFolderName)
+local titanKilledEvent = getOrCreate(serverEvents, "BindableEvent", Config.TitanKilledEvent) :: BindableEvent
+
+-- Per-character combat state ---------------------------------------------------------
+
+type CombatState = {
+	character: Model,
+	humanoid: Humanoid,
+	root: BasePart,
+	durability: number,
+	spares: number,
+	reloading: boolean,
+	lastSlash: number,
+	nearSupplySince: number?,
+	-- Per-life values including rank perks.
+	maxDurability: number,
+	maxSpares: number,
+	reloadSeconds: number,
+	damageMultiplier: number,
+}
+
+local states: { [Player]: CombatState } = {}
+
+-- Titans with a damaged nape, for regeneration: titan -&gt; last nape hit time.
+local damagedNapes: { [Model]: number } = {}
+
+local function publish(state: CombatState)
+	state.character:SetAttribute(Config.BladeMaxAttribute, state.maxDurability)
+	state.character:SetAttribute(Config.DurabilityAttribute, state.durability)
+	state.character:SetAttribute(Config.SpareBladesAttribute, state.spares)
+	state.character:SetAttribute(Config.ReloadingAttribute, state.reloading)
+end
+
+local function isAlive(state: CombatState): boolean
+	return state.humanoid.Health &gt; 0 and state.character.Parent ~= nil
+end
+
+local function hasRequiredGear(state: CombatState): boolean
+	if not Config.RequireEquippedGear then
+		return true
+	end
+	local gear = state.character:FindFirstChild(Config.RequiredGearAccessoryName)
+	return gear ~= nil and gear:IsA("Accessory")
+end
+
+local function findTitan(part: Instance): Model?
+	local current: Instance? = part.Parent
+	while current and current ~= workspace do
+		if current:IsA("Model") and CollectionService:HasTag(current, Config.TitanTag) then
+			return current
+		end
+		current = current.Parent
+	end
+	return nil
+end
+
+local function isTitanAlive(titan: Model): boolean
+	if titan:GetAttribute(Config.DeadAttribute) == true or not titan:IsDescendantOf(workspace) then
+		return false
+	end
+	local humanoid = titan:FindFirstChildOfClass("Humanoid")
+	return humanoid == nil or humanoid.Health &gt; 0
+end
+
+local function napeMaxHealth(titan: Model): number
+	local max = titan:GetAttribute(Config.NapeMaxHealthAttribute)
+	return typeof(max) == "number" and max &gt; 0 and max or Config.DefaultNapeHealth
+end
+
+local function napeHealth(titan: Model): number
+	local health = titan:GetAttribute(Config.NapeHealthAttribute)
+	return typeof(health) == "number" and health or napeMaxHealth(titan)
+end
+
+-- Titan steam bursting from the cut. Uses the default particle texture until
+-- a production steam texture is imported.
+local function spawnCutEffect(position: Vector3, isNape: boolean)
+	local attachment = Instance.new("Attachment")
+	attachment.WorldPosition = position
+	attachment.Parent = workspace.Terrain
+
+	local steam = Instance.new("ParticleEmitter")
+	steam.Color = ColorSequence.new(Color3.fromRGB(235, 225, 225), Color3.fromRGB(150, 40, 35))
+	steam.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, isNape and 2.5 or 1.5),
+		NumberSequenceKeypoint.new(1, isNape and 7 or 4),
+	})
+	steam.Transparency = NumberSequence.new(0.2, 1)
+	steam.Lifetime = NumberRange.new(0.6, 1.2)
+	steam.Speed = NumberRange.new(10, 22)
+	steam.SpreadAngle = Vector2.new(60, 60)
+	steam.Drag = 4
+	steam.Enabled = false
+	steam.Parent = attachment
+	steam:Emit(isNape and 40 or 16)
+
+	-- Blood spray: heavy red droplets that fall, then evaporate into the steam.
+	local blood = Instance.new("ParticleEmitter")
+	blood.Color = ColorSequence.new(Color3.fromRGB(150, 20, 20), Color3.fromRGB(90, 10, 10))
+	blood.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, isNape and 0.6 or 0.4),
+		NumberSequenceKeypoint.new(1, 0.1),
+	})
+	blood.Transparency = NumberSequence.new(0, 0.6)
+	blood.Lifetime = NumberRange.new(0.5, 0.9)
+	blood.Speed = NumberRange.new(18, 34)
+	blood.SpreadAngle = Vector2.new(50, 50)
+	blood.Acceleration = Vector3.new(0, -workspace.Gravity * 0.5, 0)
+	blood.Enabled = false
+	blood.Parent = attachment
+	blood:Emit(isNape and 45 or 14)
+
+	Debris:AddItem(attachment, 2)
+end
+
+local function killTitan(titan: Model, killer: Player)
+	titan:SetAttribute(Config.NapeHealthAttribute, 0)
+	titan:SetAttribute(Config.DeadAttribute, true)
+	damagedNapes[titan] = nil
+	local humanoid = titan:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.Health = 0
+	end
+	titanKilledEvent:Fire(killer, titan)
+end
+
+-- Slash -----------------------------------------------------------------------
+
+local function onSlash(player: Player, part: any)
+	local state = states[player]
+	if not state or not isAlive(state) or state.reloading or not hasRequiredGear(state) then
+		return
+	end
+	if state.character:GetAttribute(Config.GrabbedAttribute) then
+		return
+	end
+
+	local now = os.clock()
+	if now - state.lastSlash &lt; Config.SlashCooldown then
+		return
+	end
+	state.lastSlash = now
+
+	if state.durability &lt;= 0 then
+		feedbackRemote:FireClient(player, Feedback.NoBlades, state.spares)
+		return
+	end
+	-- Every client draws a blade arc when this changes.
+	state.character:SetAttribute(Config.SlashAttribute, workspace:GetServerTimeNow())
+
+	-- A swing at nothing is allowed (the cooldown still applies).
+	if typeof(part) ~= "Instance" or not part:IsA("BasePart") then
+		return
+	end
+	local titan = findTitan(part)
+	if not titan or not isTitanAlive(titan) then
+		return
+	end
+
+	local relativeSpeed = (state.root.AssemblyLinearVelocity - part.AssemblyLinearVelocity).Magnitude
+	local countedSpeed = math.min(relativeSpeed, Config.SpeedCap)
+	local reach = Config.SlashRange + Config.SlashServerTolerance + countedSpeed * Config.SlashServerSpeedTolerance
+	local hitPoint = CombatMath.ClosestPointOnBox(state.root.Position, part.CFrame, part.Size)
+	if (hitPoint - state.root.Position).Magnitude &gt; reach then
+		return
+	end
+
+	local damage = CombatMath.Damage(relativeSpeed, Config) * state.damageMultiplier
+	local kind = CombatMath.ClassifyPart(part.Name, Config.NapePartName)
+
+	if kind == "Nape" then
+		local health = napeHealth(titan) - damage
+		if health &lt;= 0 then
+			killTitan(titan, player)
+			feedbackRemote:FireClient(player, Feedback.NapeKill, math.floor(damage + 0.5))
+		else
+			titan:SetAttribute(Config.NapeHealthAttribute, health)
+			damagedNapes[titan] = now
+			feedbackRemote:FireClient(player, Feedback.NapeHit, math.floor(damage + 0.5), health / napeMaxHealth(titan))
+		end
+	elseif kind == "Leg" or kind == "Arm" then
+		local attribute = kind == "Leg" and Config.CrippledUntilAttribute or Config.DisarmedUntilAttribute
+		titan:SetAttribute(attribute, workspace:GetServerTimeNow() + Config.LimbEffectSeconds)
+		feedbackRemote:FireClient(player, Feedback.LimbHit, math.floor(damage + 0.5), kind)
+	else
+		feedbackRemote:FireClient(player, Feedback.BodyHit, math.floor(damage + 0.5))
+	end
+	spawnCutEffect(hitPoint, kind == "Nape")
+
+	state.durability -= 1
+	publish(state)
+	if state.durability &lt;= 0 then
+		feedbackRemote:FireClient(player, Feedback.BladeBroken, state.spares)
+	end
+end
+
+local function onReload(player: Player)
+	local state = states[player]
+	if not state or not isAlive(state) or state.reloading then
+		return
+	end
+	if state.durability &gt;= state.maxDurability then
+		return
+	end
+	if state.spares &lt;= 0 then
+		feedbackRemote:FireClient(player, Feedback.NoBlades, 0)
+		return
+	end
+
+	state.reloading = true
+	publish(state)
+	task.delay(state.reloadSeconds, function()
+		if states[player] ~= state then
+			return -- died or respawned mid-reload
+		end
+		state.reloading = false
+		if isAlive(state) then
+			state.durability = state.maxDurability
+			state.spares -= 1
+			feedbackRemote:FireClient(player, Feedback.Reloaded, state.spares)
+		end
+		publish(state)
+	end)
+end
+
+slashRemote.OnServerEvent:Connect(onSlash)
+reloadRemote.OnServerEvent:Connect(onReload)
+
+-- Player lifecycle ------------------------------------------------------------
+
+local function setupCharacter(player: Player, character: Model)
+	states[player] = nil
+	local humanoid = character:WaitForChild("Humanoid", 10)
+	local root = character:WaitForChild("HumanoidRootPart", 10)
+	if not humanoid or not root or player.Character ~= character then
+		return
+	end
+	-- Rank perks (set by AOT_ProgressionService); fixed for this life.
+	local function perk(attribute: string, default: number): number
+		local value = player:GetAttribute(attribute)
+		return typeof(value) == "number" and value or default
+	end
+	local maxDurability = Config.BladeDurability + math.max(0, perk(Config.Perks.ExtraBladeDurability, 0))
+	local maxSpares = Config.SpareBladeSets + math.max(0, perk(Config.Perks.ExtraSpareBlades, 0))
+	local state: CombatState = {
+		character = character,
+		humanoid = humanoid,
+		root = root,
+		durability = maxDurability,
+		spares = maxSpares,
+		reloading = false,
+		lastSlash = 0,
+		nearSupplySince = nil,
+		maxDurability = maxDurability,
+		maxSpares = maxSpares,
+		reloadSeconds = Config.ReloadSeconds * math.clamp(perk(Config.Perks.ReloadMultiplier, 1), 0.2, 2),
+		damageMultiplier = math.clamp(perk(Config.Perks.DamageMultiplier, 1), 0.5, 2),
+	}
+	states[player] = state
+	publish(state)
+end
+
+local function bindPlayer(player: Player)
+	player.CharacterAdded:Connect(function(character)
+		setupCharacter(player, character)
+	end)
+	player.CharacterRemoving:Connect(function()
+		states[player] = nil
+	end)
+	if player.Character then
+		task.spawn(setupCharacter, player, player.Character)
+	end
+end
+
+Players.PlayerAdded:Connect(bindPlayer)
+Players.PlayerRemoving:Connect(function(player)
+	states[player] = nil
+end)
+for _, player in ipairs(Players:GetPlayers()) do
+	bindPlayer(player)
+end
+
+-- Supply stations: restock blades after standing at one briefly ----------------
+
+task.spawn(function()
+	while true do
+		task.wait(0.25)
+		local now = os.clock()
+		for player, state in pairs(states) do
+			if not isAlive(state) or state.reloading or not SupplyStations.IsNear(state.root.Position) then
+				state.nearSupplySince = nil
+			elseif not state.nearSupplySince then
+				state.nearSupplySince = now
+			elseif now - state.nearSupplySince &gt;= Config.SupplyRefillSeconds then
+				state.nearSupplySince = now
+				if state.durability &lt; state.maxDurability or state.spares &lt; state.maxSpares then
+					state.durability = state.maxDurability
+					state.spares = state.maxSpares
+					publish(state)
+					feedbackRemote:FireClient(player, Feedback.Resupplied, state.spares)
+				end
+			end
+		end
+	end
+end)
+
+-- Nape regeneration -----------------------------------------------------------
+
+local REGEN_TICK = 0.25
+task.spawn(function()
+	while true do
+		task.wait(REGEN_TICK)
+		local now = os.clock()
+		for titan, lastHit in pairs(damagedNapes) do
+			if not isTitanAlive(titan) then
+				damagedNapes[titan] = nil
+			elseif now - lastHit &gt;= Config.NapeRegenDelay then
+				local max = napeMaxHealth(titan)
+				local health = math.min(max, napeHealth(titan) + Config.NapeRegenPerSecond * REGEN_TICK)
+				titan:SetAttribute(Config.NapeHealthAttribute, health)
+				if health &gt;= max then
+					damagedNapes[titan] = nil
+				end
+			end
+		end
+	end
+end)
+</ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="Script" referent="RBX00000039">
+			<Properties>
+				<string name="Name">AOT_TrainingDummyService</string>
+				<ProtectedString name="Source">-- AOT training dummies.
+-- Script: ServerScriptService/AOT_TrainingDummyService
+-- Requires: ReplicatedStorage/AOT_Shared/AOT_CombatConfig
+--
+-- Builds a wooden training Titan on every part tagged "AOT_DummySpawn" (Tag
+-- Editor). The dummy faces the spawn part's front face. It follows the Titan
+-- convention used by AOT_CombatServer: Model tagged AOT_Titan, a "Nape" part,
+-- and limbs named after the R15 part family. Cut the nape to topple it; it
+-- rebuilds after DummyRespawnSeconds.
+-- These are placeholder practice targets, not Titan art.
+
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("AOT_Shared"):WaitForChild("AOT_CombatConfig"))
+
+local WOOD = Color3.fromRGB(150, 110, 72)
+local DARK_WOOD = Color3.fromRGB(105, 75, 48)
+local NAPE_MARK = Color3.fromRGB(170, 40, 35)
+
+local spawned: { [BasePart]: Model } = {}
+
+local function addPart(model: Model, name: string, size: Vector3, cframe: CFrame, color: Color3): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Size = size
+	part.CFrame = cframe
+	part.Anchored = true
+	part.Material = Enum.Material.WoodPlanks
+	part.Color = color
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Parent = model
+	return part
+end
+
+local function buildDummy(spawnPart: BasePart): Model
+	local h = Config.DummyHeight
+	-- Ground point at the top of the spawn part, facing its front.
+	local base = spawnPart.CFrame * CFrame.new(0, spawnPart.Size.Y / 2, 0)
+
+	local model = Instance.new("Model")
+	model.Name = "AOT_TrainingDummy"
+
+	local legHeight = h * 0.42
+	local legSize = Vector3.new(h * 0.08, legHeight, h * 0.08)
+	local hipWidth = h * 0.11
+	addPart(model, "LeftUpperLeg", legSize, base * CFrame.new(-hipWidth, legHeight / 2, 0), DARK_WOOD)
+	addPart(model, "RightUpperLeg", legSize, base * CFrame.new(hipWidth, legHeight / 2, 0), DARK_WOOD)
+
+	local torsoHeight = h * 0.34
+	local torsoSize = Vector3.new(h * 0.34, torsoHeight, h * 0.1)
+	local torsoCenter = legHeight + torsoHeight / 2
+	local torso = addPart(model, "UpperTorso", torsoSize, base * CFrame.new(0, torsoCenter, 0), WOOD)
+
+	local armSize = Vector3.new(h * 0.3, h * 0.06, h * 0.06)
+	local shoulderY = legHeight + torsoHeight * 0.85
+	local armOffset = torsoSize.X / 2 + armSize.X / 2
+	addPart(model, "LeftUpperArm", armSize, base * CFrame.new(-armOffset, shoulderY, 0), DARK_WOOD)
+	addPart(model, "RightUpperArm", armSize, base * CFrame.new(armOffset, shoulderY, 0), DARK_WOOD)
+
+	local headSize = h * 0.16
+	local neckY = legHeight + torsoHeight
+	addPart(model, "Head", Vector3.new(headSize, headSize, headSize), base * CFrame.new(0, neckY + headSize / 2, 0), WOOD)
+
+	-- Nape: red plank across the back of the neck, sticking out behind the
+	-- body (+Z is the back when the dummy faces the spawn's LookVector).
+	local napeSize = Vector3.new(h * 0.14, h * 0.09, h * 0.04)
+	local napeZ = math.max(torsoSize.Z, headSize) / 2 + napeSize.Z / 2
+	addPart(model, Config.NapePartName, napeSize, base * CFrame.new(0, neckY, napeZ), NAPE_MARK)
+
+	model.PrimaryPart = torso
+	model:SetAttribute(Config.TrainingDummyAttribute, true)
+	model:SetAttribute(Config.NapeMaxHealthAttribute, Config.DummyNapeHealth)
+	model:SetAttribute(Config.NapeHealthAttribute, Config.DummyNapeHealth)
+	CollectionService:AddTag(model, Config.TitanTag)
+	model.Parent = workspace
+	return model
+end
+
+local function topple(model: Model)
+	for _, part in ipairs(model:GetDescendants()) do
+		if part:IsA("BasePart") then
+			part.Anchored = false
+			part.CanCollide = true
+			-- Small random shove so the pieces scatter instead of dropping straight.
+			part.AssemblyLinearVelocity = Vector3.new(math.random(-12, 12), math.random(4, 12), math.random(-12, 12))
+		end
+	end
+end
+
+local function manageSpawn(spawnPart: Instance)
+	if not spawnPart:IsA("BasePart") or spawned[spawnPart] then
+		return
+	end
+
+	local function spawnOne()
+		if not spawnPart:IsDescendantOf(workspace) or not CollectionService:HasTag(spawnPart, Config.DummySpawnTag) then
+			spawned[spawnPart] = nil
+			return
+		end
+		local model = buildDummy(spawnPart)
+		spawned[spawnPart] = model
+
+		local connection
+		connection = model:GetAttributeChangedSignal(Config.DeadAttribute):Connect(function()
+			if model:GetAttribute(Config.DeadAttribute) ~= true then
+				return
+			end
+			connection:Disconnect()
+			topple(model)
+			task.delay(Config.DummyRespawnSeconds, function()
+				model:Destroy()
+				if spawned[spawnPart] == model then
+					spawnOne()
+				end
+			end)
+		end)
+	end
+
+	spawnOne()
+end
+
+local function removeSpawn(spawnPart: Instance)
+	local model = spawnPart:IsA("BasePart") and spawned[spawnPart]
+	if model then
+		spawned[spawnPart] = nil
+		model:Destroy()
+	end
+end
+
+CollectionService:GetInstanceAddedSignal(Config.DummySpawnTag):Connect(manageSpawn)
+CollectionService:GetInstanceRemovedSignal(Config.DummySpawnTag):Connect(removeSpawn)
+for _, spawnPart in ipairs(CollectionService:GetTagged(Config.DummySpawnTag)) do
+	manageSpawn(spawnPart)
+end
+</ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="ModuleScript" referent="RBX0000003A">
+			<Properties>
+				<string name="Name">AOT_TitanBuilder</string>
+				<ProtectedString name="Source">-- AOT Titan builder.
+-- ModuleScript: ServerScriptService/AOT_TitanBuilder
+-- Requires: ReplicatedStorage/AOT_Shared/AOT_TitanConfig
+--
+-- Builder.Create(typeName) returns a new Titan Model, not yet parented.
+-- It prefers an imported template from ServerStorage/AOT_ServerAssets/Titans/&lt;type&gt;.
+-- Without one, it generates a placeholder: a standard R15 rig from
+-- Players:CreateHumanoidModelFromDescription, scaled up with Model:ScaleTo,
+-- with a Nape hit box welded behind the head. Placeholders are cached per
+-- type, so the slow rig creation happens once.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("AOT_Shared"):WaitForChild("AOT_TitanConfig"))
+
+local Builder = {}
+
+local placeholderCache: { [string]: Model } = {}
+
+local function findImportedTemplate(typeName: string): Model?
+	local folder: Instance? = ServerStorage
+	for _, name in ipairs(Config.TemplateFolderPath) do
+		folder = folder and folder:FindFirstChild(name)
+	end
+	local template = folder and folder:FindFirstChild(typeName)
+	if not template or not template:IsA("Model") then
+		return nil
+	end
+	local humanoid = template:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.RigType ~= Enum.HumanoidRigType.R15 then
+		warn(("[AOT Titan] Template %s is not an R15 Humanoid model; using placeholder."):format(typeName))
+		return nil
+	end
+	local root = template:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		warn(("[AOT Titan] Template %s has no HumanoidRootPart; using placeholder."):format(typeName))
+		return nil
+	end
+	if not template:FindFirstChild(Config.NapePartName, true) then
+		warn(("[AOT Titan] Template %s has no %s part; using placeholder."):format(typeName, Config.NapePartName))
+		return nil
+	end
+	return template
+end
+
+local function addNape(model: Model)
+	local head = model:FindFirstChild("Head") :: BasePart
+	local nape = Instance.new("Part")
+	nape.Name = Config.NapePartName
+	-- Head-relative box at the back of the neck, slightly oversized so it is
+	-- fair to hit at speed.
+	nape.Size = Vector3.new(head.Size.X * 0.9, head.Size.Y * 0.55, head.Size.Z * 0.45)
+	nape.CFrame = head.CFrame * CFrame.new(0, -head.Size.Y * 0.45, head.Size.Z * 0.5 + nape.Size.Z * 0.3)
+	nape.CanCollide = false
+	nape.Massless = true
+	nape.Material = Enum.Material.SmoothPlastic
+	nape.Color = Color3.fromRGB(170, 45, 40)
+	nape.Transparency = Config.ShowPlaceholderNape and 0.45 or 1
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = head
+	weld.Part1 = nape
+	weld.Parent = nape
+	nape.Parent = model
+end
+
+local function buildPlaceholder(typeName: string, typeConfig): Model?
+	local description = Instance.new("HumanoidDescription")
+	description.WidthScale = typeConfig.BodyWidth
+	description.DepthScale = typeConfig.BodyWidth
+	for _, property in ipairs({
+		"HeadColor",
+		"TorsoColor",
+		"LeftArmColor",
+		"RightArmColor",
+		"LeftLegColor",
+		"RightLegColor",
+	}) do
+		(description :: any)[property] = typeConfig.SkinColor
+	end
+
+	local ok, result = pcall(function()
+		return Players:CreateHumanoidModelFromDescription(description, Enum.HumanoidRigType.R15)
+	end)
+	if not ok or not result then
+		warn("[AOT Titan] Could not create placeholder rig: " .. tostring(result))
+		return nil
+	end
+	local model = result :: Model
+	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
+
+	local hipHeightBefore = humanoid.HipHeight
+	local scale = typeConfig.Height / model:GetExtentsSize().Y
+	model:ScaleTo(scale)
+	-- ScaleTo normally scales HipHeight too; fix it if this engine version didn't.
+	if math.abs(humanoid.HipHeight - hipHeightBefore) &lt; 1e-3 then
+		humanoid.HipHeight = hipHeightBefore * scale
+	end
+
+	-- The placeholder has no clothing or accessories; strip the default face
+	-- decal so it reads as a Titan stand-in rather than a player.
+	local head = model:FindFirstChild("Head")
+	local face = head and head:FindFirstChild("face")
+	if face then
+		face:Destroy()
+	end
+
+	addNape(model)
+	return model
+end
+
+-- Settings every Titan gets, imported or placeholder.
+local function prepare(model: Model, typeName: string, typeConfig)
+	model.Name = "Titan_" .. typeName
+	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	humanoid.BreakJointsOnDeath = false -- topple in one piece, then steam away
+	humanoid.MaxHealth = 1e6 -- only nape cuts kill Titans
+	humanoid.Health = 1e6
+	humanoid.WalkSpeed = typeConfig.WalkSpeed
+	humanoid.UseJumpPower = true
+	humanoid.JumpPower = 50 + typeConfig.Height
+
+	if not humanoid:FindFirstChildOfClass("Animator") then
+		Instance.new("Animator").Parent = humanoid
+	end
+
+	model:SetAttribute(Config.TitanTypeAttribute, typeName)
+	model:SetAttribute(Config.NapeMaxHealthAttribute, typeConfig.NapeHealth)
+	model:SetAttribute(Config.NapeHealthAttribute, typeConfig.NapeHealth)
+	model:SetAttribute(Config.DeadAttribute, false)
+	CollectionService:AddTag(model, Config.TitanTag)
+end
+
+function Builder.Create(typeName: string): Model?
+	local typeConfig = Config.Types[typeName]
+	if not typeConfig then
+		warn("[AOT Titan] Unknown Titan type: " .. tostring(typeName))
+		return nil
+	end
+
+	local source = findImportedTemplate(typeName)
+	if not source then
+		source = placeholderCache[typeName]
+		if not source then
+			source = buildPlaceholder(typeName, typeConfig)
+			if not source then
+				return nil
+			end
+			placeholderCache[typeName] = source
+		end
+	end
+
+	local model = source:Clone()
+	prepare(model, typeName, typeConfig)
+	return model
+end
+
+return Builder
+</ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="ModuleScript" referent="RBX0000003B">
+			<Properties>
+				<string name="Name">AOT_TitanController</string>
+				<ProtectedString name="Source">-- AOT Titan AI controller.
+-- ModuleScript: ServerScriptService/AOT_TitanController
+-- Requires: ReplicatedStorage/AOT_Shared/AOT_TitanConfig
+--
+-- One controller per Titan, updated by AOT_TitanService every TickSeconds.
+-- Behaviour:
+--   wander  - stroll to random points around the spawn when nobody is near
+--   chase   - walk at the chosen player (Abnormals sometimes pick a random one
+--             and charge); head turns to watch the target
+--   grab    - telegraphed: the right arm rises for GrabWindup seconds, then
+--             catches anyone near the hand
+--   hold    - the player is held in the hand for HoldSeconds; cutting the arm
+--             (AOT_DisarmedUntil) frees them, otherwise they are eaten
+--   limbs   - leg cuts (AOT_CrippledUntil) stop it walking; arm cuts stop grabs
+--   death   - when AOT_Dead is set (nape cut) it topples, steams and fades
+-- Movement follows PathfindingService paths through the streets, and goes
+-- straight at nearby goals or when no path exists.
+
+local PathfindingService = game:GetService("PathfindingService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Config = require(ReplicatedStorage:WaitForChild("AOT_Shared"):WaitForChild("AOT_TitanConfig"))
+
+local Controller = {}
+Controller.__index = Controller
+
+local DEFAULT_R15_HEIGHT = 5.3 -- approximate height of an unscaled R15 rig
+local MAX_NECK_YAW = math.rad(70)
+local MAX_NECK_PITCH = math.rad(45)
+local ARM_RAISE_ANGLE = math.rad(100)
+
+local function flat(v: Vector3): Vector3
+	return Vector3.new(v.X, 0, v.Z)
+end
+
+local function aliveCharacterRoot(player: Player): (Model?, Humanoid?, BasePart?)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if humanoid and humanoid.Health &gt; 0 and root and root:IsA("BasePart") then
+		return character, humanoid, root
+	end
+	return nil, nil, nil
+end
+
+function Controller.new(model: Model, spawnPosition: Vector3, wanderRadius: number, onRemoved: () -&gt; ())
+	local typeName = model:GetAttribute(Config.TitanTypeAttribute)
+	local typeConfig = Config.Types[typeName] or Config.Types.Pure
+	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
+	local head = model:FindFirstChild("Head") :: BasePart
+	local upperTorso = model:FindFirstChild("UpperTorso") :: BasePart
+	local rightUpperArm = model:FindFirstChild("RightUpperArm")
+	local neck = head and head:FindFirstChild("Neck")
+	local shoulder = rightUpperArm and rightUpperArm:FindFirstChild("RightShoulder")
+
+	local self = setmetatable({
+		model = model,
+		typeConfig = typeConfig,
+		height = typeConfig.Height,
+		humanoid = humanoid,
+		root = model:FindFirstChild("HumanoidRootPart") :: BasePart,
+		head = head,
+		upperTorso = upperTorso,
+		rightHand = model:FindFirstChild("RightHand") :: BasePart,
+		neck = neck and neck:IsA("Motor6D") and neck or nil,
+		shoulder = shoulder and shoulder:IsA("Motor6D") and shoulder or nil,
+		spawnPosition = spawnPosition,
+		wanderRadius = wanderRadius,
+		onRemoved = onRemoved,
+
+		dead = false,
+		target = nil :: Player?,
+		retargetAt = 0,
+		wanderGoal = nil :: Vector3?,
+		nextWanderAt = 0,
+		unstickUntil = 0,
+		progressPosition = Vector3.zero,
+		progressTime = os.clock(),
+		chargeUntil = 0,
+		nextChargeAt = 0,
+		windupEndsAt = nil :: number?,
+		grabCooldownUntil = 0,
+		held = nil,
+		neckYaw = 0,
+		neckPitch = 0,
+		armRaise = 0,
+		animations = {},
+
+		path = nil :: Path?,
+		pathPending = false,
+		waypoints = nil :: { Vector3 }?,
+		waypointIndex = 0,
+		pathGoal = nil :: Vector3?,
+		pathExpiresAt = 0,
+	}, Controller)
+
+	if Config.UsePathfinding then
+		self.path = PathfindingService:CreatePath({
+			AgentRadius = typeConfig.Height * Config.PathAgentRadiusFraction,
+			AgentHeight = typeConfig.Height,
+			AgentCanJump = false,
+			AgentCanClimb = false,
+			WaypointSpacing = 12,
+		})
+	end
+
+	self.neckC0 = self.neck and self.neck.C0
+	self.shoulderC0 = self.shoulder and self.shoulder.C0
+	self.progressPosition = self.root.Position
+	self:_loadAnimations()
+
+	humanoid.Died:Connect(function()
+		self:_die()
+	end)
+	return self
+end
+
+-- Animations ------------------------------------------------------------------
+
+function Controller:_loadAnimations()
+	local animator = self.humanoid:FindFirstChildOfClass("Animator")
+	if not animator then
+		return
+	end
+	for key, id in pairs({ idle = Config.IdleAnimationId, walk = Config.WalkAnimationId }) do
+		local animation = Instance.new("Animation")
+		animation.AnimationId = id
+		local ok, track = pcall(function()
+			return animator:LoadAnimation(animation)
+		end)
+		if ok and track then
+			track.Looped = true
+			self.animations[key] = track
+		end
+	end
+	if self.animations.idle then
+		self.animations.idle:Play()
+	end
+end
+
+function Controller:_updateAnimations()
+	local walk = self.animations.walk
+	if not walk then
+		return
+	end
+	local speed = flat(self.root.AssemblyLinearVelocity).Magnitude
+	if speed &gt; 0.5 then
+		if not walk.IsPlaying then
+			walk:Play(0.3)
+		end
+		-- Match stride to size: a default rig walks at 16 studs/s at speed 1.
+		local scale = self.height / DEFAULT_R15_HEIGHT
+		walk:AdjustSpeed(math.clamp(speed / (16 * scale), 0.05, 3))
+	elseif walk.IsPlaying then
+		walk:Stop(0.4)
+	end
+end
+
+-- Targeting ---------------------------------------------------------------------
+
+function Controller:_isValidTarget(player: Player?, range: number): boolean
+	if not player or player.Parent == nil then
+		return false
+	end
+	local character, _, root = aliveCharacterRoot(player)
+	if not character or character:GetAttribute(Config.GrabbedAttribute) then
+		return false
+	end
+	return (root.Position - self.root.Position).Magnitude &lt;= range
+end
+
+function Controller:_chooseTarget(now: number)
+	local range = self.typeConfig.DetectionRange
+	if now &lt; self.retargetAt and self:_isValidTarget(self.target, range * 1.25) then
+		return -- keep chasing; a little extra range so targets aren't dropped at the edge
+	end
+
+	local candidates = {}
+	local nearest, nearestDistance = nil, math.huge
+	for _, player in ipairs(Players:GetPlayers()) do
+		if self:_isValidTarget(player, range) then
+			table.insert(candidates, player)
+			local _, _, root = aliveCharacterRoot(player)
+			local distance = (root.Position - self.root.Position).Magnitude
+			if distance &lt; nearestDistance then
+				nearest, nearestDistance = player, distance
+			end
+		end
+	end
+
+	if #candidates &gt; 1 and math.random() &lt; self.typeConfig.IgnoreNearestChance then
+		self.target = candidates[math.random(1, #candidates)]
+	else
+		self.target = nearest
+	end
+	self.retargetAt = now + self.typeConfig.RetargetSeconds
+end
+
+-- Grabbing ----------------------------------------------------------------------
+
+function Controller:_groundY(): number
+	return self.root.Position.Y - self.humanoid.HipHeight - self.root.Size.Y / 2
+end
+
+function Controller:_canStartGrab(targetRoot: BasePart, now: number, disarmed: boolean): boolean
+	if disarmed or now &lt; self.grabCooldownUntil or not self.rightHand then
+		return false
+	end
+	local horizontal = flat(targetRoot.Position - self.root.Position).Magnitude
+	local heightAboveGround = targetRoot.Position.Y - self:_groundY()
+	return horizontal &lt;= self.height * self.typeConfig.GrabTriggerFraction
+		and heightAboveGround &lt;= self.height * self.typeConfig.GrabReachFraction
+end
+
+function Controller:_resolveGrab(now: number)
+	self.windupEndsAt = nil
+	self.grabCooldownUntil = now + self.typeConfig.GrabCooldown
+	local radius = self.height * self.typeConfig.GrabRadiusFraction
+	local handPosition = self.rightHand.Position
+
+	-- Catch whoever is closest to the hand, not only the chased target.
+	local best, bestDistance = nil, radius
+	for _, player in ipairs(Players:GetPlayers()) do
+		local character, _, root = aliveCharacterRoot(player)
+		if character and not character:GetAttribute(Config.GrabbedAttribute) then
+			local distance = (root.Position - handPosition).Magnitude
+			if distance &lt;= bestDistance then
+				best, bestDistance = player, distance
+			end
+		end
+	end
+	if best then
+		self:_grab(best, now)
+	end
+end
+
+function Controller:_grab(player: Player, now: number)
+	local character, humanoid, root = aliveCharacterRoot(player)
+	if not character then
+		return
+	end
+	character:SetAttribute(Config.GrabbedAttribute, true)
+	humanoid.PlatformStand = true
+	pcall(function()
+		root:SetNetworkOwner(nil) -- the server moves a held player
+	end)
+
+	local weld = Instance.new("Weld")
+	weld.Name = "AOT_TitanGrip"
+	weld.Part0 = self.rightHand
+	weld.Part1 = root
+	weld.C0 = CFrame.new(0, -self.rightHand.Size.Y * 0.6, 0)
+	weld.Parent = self.rightHand
+
+	self.held = {
+		player = player,
+		character = character,
+		humanoid = humanoid,
+		root = root,
+		weld = weld,
+		releaseAt = now + self.typeConfig.HoldSeconds,
+	}
+end
+
+function Controller:_release(now: number)
+	local held = self.held
+	if not held then
+		return
+	end
+	self.held = nil
+	self.grabCooldownUntil = now + self.typeConfig.GrabCooldown
+	held.weld:Destroy()
+	if held.character.Parent then
+		held.character:SetAttribute(Config.GrabbedAttribute, nil)
+		held.humanoid.PlatformStand = false
+		-- Toss them clear so they aren't immediately grabbed again.
+		held.root.AssemblyLinearVelocity = self.root.CFrame.LookVector * 35 + Vector3.new(0, 45, 0)
+		if held.player.Parent then
+			pcall(function()
+				held.root:SetNetworkOwner(held.player)
+			end)
+		end
+	end
+end
+
+function Controller:_updateHold(now: number, disarmed: boolean)
+	local held = self.held
+	if disarmed or held.character.Parent == nil or held.humanoid.Health &lt;= 0 or held.player.Parent == nil then
+		self:_release(now) -- a teammate cut the arm, or the player is gone
+	elseif now &gt;= held.releaseAt then
+		held.humanoid:TakeDamage(self.typeConfig.EatDamage)
+		self:_release(now)
+	end
+end
+
+-- Movement ----------------------------------------------------------------------
+
+function Controller:_pickWanderGoal(now: number)
+	local angle = math.random() * math.pi * 2
+	local distance = math.sqrt(math.random()) * self.wanderRadius
+	self.wanderGoal = self.spawnPosition + Vector3.new(math.cos(angle) * distance, 0, math.sin(angle) * distance)
+	self.nextWanderAt = now + math.random(6, 11)
+end
+
+function Controller:_checkStuck(now: number, tryingToMove: boolean)
+	if not tryingToMove then
+		self.progressPosition = self.root.Position
+		self.progressTime = now
+		return
+	end
+	if flat(self.root.Position - self.progressPosition).Magnitude &gt; 2 then
+		self.progressPosition = self.root.Position
+		self.progressTime = now
+	elseif now - self.progressTime &gt; Config.StuckSeconds then
+		-- Blocked by something: hop and wander elsewhere for a moment.
+		self.humanoid.Jump = true
+		self:_pickWanderGoal(now)
+		self.unstickUntil = now + 3
+		self.progressPosition = self.root.Position
+		self.progressTime = now
+	end
+end
+
+-- Pathfinding -------------------------------------------------------------------
+
+function Controller:_requestPath(goal: Vector3, now: number)
+	self.pathPending = true
+	local start = self.root.Position
+	-- ComputeAsync yields, so it runs off the shared AI loop.
+	task.spawn(function()
+		local ok = pcall(function()
+			self.path:ComputeAsync(start, goal)
+		end)
+		if self.dead then
+			return
+		end
+		self.pathPending = false
+		self.pathGoal = goal
+		if ok and self.path.Status == Enum.PathStatus.Success then
+			self.waypoints = {}
+			for _, waypoint in ipairs(self.path:GetWaypoints()) do
+				table.insert(self.waypoints, waypoint.Position)
+			end
+			self.waypointIndex = 2 -- the first waypoint is the start position
+			self.pathExpiresAt = os.clock() + Config.PathRecomputeSeconds
+		else
+			-- No route (often a target on a rooftop): walk straight and let the
+			-- stuck handling take over; retry less often.
+			self.waypoints = nil
+			self.pathExpiresAt = os.clock() + Config.PathRecomputeSeconds * 2
+		end
+	end)
+end
+
+function Controller:_moveToward(goal: Vector3, now: number)
+	if not self.path or flat(goal - self.root.Position).Magnitude &lt;= Config.PathDirectRange then
+		self.humanoid:MoveTo(goal)
+		return
+	end
+
+	local goalMoved = not self.pathGoal or flat(goal - self.pathGoal).Magnitude &gt; Config.PathGoalMoveThreshold
+	if not self.pathPending and (goalMoved or now &gt;= self.pathExpiresAt) then
+		self:_requestPath(goal, now)
+	end
+
+	local waypoints = self.waypoints
+	if not waypoints or goalMoved then
+		self.humanoid:MoveTo(goal) -- until a fresh path arrives
+		return
+	end
+	while self.waypointIndex &lt;= #waypoints
+		and flat(waypoints[self.waypointIndex] - self.root.Position).Magnitude &lt;= Config.PathWaypointReach do
+		self.waypointIndex += 1
+	end
+	if self.waypointIndex &gt; #waypoints then
+		self.humanoid:MoveTo(goal)
+	else
+		self.humanoid:MoveTo(waypoints[self.waypointIndex])
+	end
+end
+
+-- Head and arm poses --------------------------------------------------------------
+
+function Controller:_updatePose(dt: number, lookAt: Vector3?, armTarget: number)
+	local blend = math.clamp(dt * 6, 0, 1)
+
+	if self.neck and self.neckC0 and self.upperTorso then
+		local yaw, pitch = 0, 0
+		if lookAt then
+			local direction = self.upperTorso.CFrame:VectorToObjectSpace(lookAt - self.head.Position)
+			if direction.Magnitude &gt; 1e-3 then
+				direction = direction.Unit
+				yaw = math.clamp(math.atan2(-direction.X, -direction.Z), -MAX_NECK_YAW, MAX_NECK_YAW)
+				pitch = math.clamp(math.asin(direction.Y), -MAX_NECK_PITCH, MAX_NECK_PITCH)
+			end
+		end
+		self.neckYaw += (yaw - self.neckYaw) * blend
+		self.neckPitch += (pitch - self.neckPitch) * blend
+		self.neck.C0 = self.neckC0 * CFrame.Angles(0, self.neckYaw, 0) * CFrame.Angles(self.neckPitch, 0, 0)
+	end
+
+	if self.shoulder and self.shoulderC0 then
+		self.armRaise += (armTarget - self.armRaise) * math.clamp(dt * 8, 0, 1)
+		self.shoulder.C0 = self.shoulderC0 * CFrame.Angles(ARM_RAISE_ANGLE * self.armRaise, 0, 0)
+	end
+end
+
+-- Main update ---------------------------------------------------------------------
+
+function Controller:Update(now: number, dt: number)
+	if self.dead then
+		return
+	end
+	if not self.model.Parent or not self.root.Parent then
+		self:_die()
+		return
+	end
+	if self.model:GetAttribute(Config.DeadAttribute) == true or self.humanoid.Health &lt;= 0 then
+		self:_die()
+		return
+	end
+
+	local serverNow = workspace:GetServerTimeNow()
+	local crippled = (self.model:GetAttribute(Config.CrippledUntilAttribute) or 0) &gt; serverNow
+	local disarmed = (self.model:GetAttribute(Config.DisarmedUntilAttribute) or 0) &gt; serverNow
+	local config = self.typeConfig
+
+	local lookAt: Vector3? = nil
+	local armTarget = 0
+	local speed = config.WalkSpeed
+	local moveGoal: Vector3? = nil
+
+	if self.held then
+		self:_updateHold(now, disarmed)
+		armTarget = self.held and 0.75 or 0
+		speed = 0
+		lookAt = self.rightHand.Position
+	else
+		self:_chooseTarget(now)
+		local targetRoot: BasePart? = nil
+		if self.target then
+			targetRoot = select(3, aliveCharacterRoot(self.target))
+		end
+
+		if self.windupEndsAt then
+			if disarmed then
+				self.windupEndsAt = nil -- arm cut mid-reach
+				self.grabCooldownUntil = now + config.GrabCooldown
+			elseif now &gt;= self.windupEndsAt then
+				self:_resolveGrab(now)
+			else
+				armTarget = 1
+				speed = config.WalkSpeed * 0.3 -- keep turning toward the target
+			end
+		end
+
+		if targetRoot and now &gt;= self.unstickUntil then
+			lookAt = targetRoot.Position
+			moveGoal = targetRoot.Position
+			if not self.windupEndsAt and not self.held and self:_canStartGrab(targetRoot, now, disarmed) then
+				self.windupEndsAt = now + config.GrabWindup
+				armTarget = 1
+			end
+
+			if config.ChargeSpeed then
+				local distance = flat(targetRoot.Position - self.root.Position).Magnitude
+				if now &gt;= self.nextChargeAt and distance &gt; config.ChargeMinDistance then
+					self.chargeUntil = now + config.ChargeSeconds
+					self.nextChargeAt = now + config.ChargeCooldown
+				end
+				if now &lt; self.chargeUntil and not self.windupEndsAt then
+					speed = config.ChargeSpeed
+					if math.random() &lt; 0.1 * Config.TickSeconds then
+						self.humanoid.Jump = true -- Abnormals lurch unpredictably
+					end
+				end
+			end
+		else
+			if not self.wanderGoal or now &gt;= self.nextWanderAt
+				or flat(self.wanderGoal - self.root.Position).Magnitude &lt; 8 then
+				self:_pickWanderGoal(now)
+			end
+			moveGoal = self.wanderGoal
+			speed = config.WalkSpeed * 0.6
+		end
+	end
+
+	if crippled then
+		speed = 0
+	end
+	self.humanoid.WalkSpeed = speed
+	if moveGoal and speed &gt; 0 then
+		self:_moveToward(moveGoal, now)
+	else
+		self.humanoid:MoveTo(self.root.Position)
+	end
+
+	self:_checkStuck(now, moveGoal ~= nil and speed &gt; 0)
+	self:_updatePose(dt, lookAt, armTarget)
+	self:_updateAnimations()
+end
+
+-- Death ---------------------------------------------------------------------------
+
+function Controller:_die()
+	if self.dead then
+		return
+	end
+	self.dead = true
+	self:_release(os.clock())
+	for _, track in pairs(self.animations) do
+		track:Stop(0.2)
+	end
+	if self.humanoid.Parent and self.humanoid.Health &gt; 0 then
+		self.humanoid.Health = 0
+	end
+	self.model:SetAttribute(Config.DeadAttribute, true)
+
+	if self.model.Parent and self.upperTorso and self.upperTorso.Parent then
+		local steam = Instance.new("ParticleEmitter")
+		steam.Name = "DeathSteam"
+		steam.Color = ColorSequence.new(Color3.fromRGB(240, 235, 235))
+		steam.Size = NumberSequence.new(self.height * 0.08, self.height * 0.3)
+		steam.Transparency = NumberSequence.new(0.3, 1)
+		steam.Lifetime = NumberRange.new(1.5, 3)
+		steam.Speed = NumberRange.new(4, 10)
+		steam.Rate = 30
+		steam.SpreadAngle = Vector2.new(180, 180)
+		steam.Parent = self.upperTorso
+
+		local fade = TweenInfo.new(Config.DespawnSeconds * 0.8, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, Config.DespawnSeconds * 0.2)
+		for _, part in ipairs(self.model:GetDescendants()) do
+			if part:IsA("BasePart") and part.Transparency &lt; 1 then
+				TweenService:Create(part, fade, { Transparency = 1 }):Play()
+			end
+		end
+	end
+
+	task.delay(Config.DespawnSeconds, function()
+		self.model:Destroy()
+		self.onRemoved()
+	end)
+end
+
+return Controller
+</ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="Script" referent="RBX0000003C">
+			<Properties>
+				<string name="Name">AOT_TitanService</string>
+				<ProtectedString name="Source">-- AOT Titan service.
+-- Script: ServerScriptService/AOT_TitanService
+-- Requires: ServerScriptService/AOT_TitanBuilder, AOT_TitanController
+--           ReplicatedStorage/AOT_Shared/AOT_TitanConfig
+--
+-- Keeps Titans alive at every part tagged "AOT_TitanSpawn" and runs all
+-- Titan AI from one loop. Missions pause spawning and scale Titan counts via
+-- Workspace attributes (see below). Spawn parts can set attributes TitanType
+-- ("Pure", "Abnormal", "Random"), MaxAlive, RespawnSeconds and WanderRadius.
+-- Titans are placed in Workspace/AOT_World/Runtime/Titans.
+
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Config = require(ReplicatedStorage:WaitForChild("AOT_Shared"):WaitForChild("AOT_TitanConfig"))
+local Builder = require(script.Parent:WaitForChild("AOT_TitanBuilder"))
+local Controller = require(script.Parent:WaitForChild("AOT_TitanController"))
+
+local function getOrCreateFolder(parent: Instance, name: string): Folder
+	local folder = parent:FindFirstChild(name)
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = name
+		folder.Parent = parent
+	end
+	return folder
+end
+
+local titanFolder = getOrCreateFolder(
+	getOrCreateFolder(getOrCreateFolder(workspace, "AOT_World"), "Runtime"),
+	"Titans"
+)
+
+local controllers = {} -- set of active controllers
+local spawnCounts: { [BasePart]: number } = {}
+
+local TYPE_NAMES = {}
+for name in pairs(Config.Types) do
+	table.insert(TYPE_NAMES, name)
+end
+table.sort(TYPE_NAMES)
+
+local function attribute(part: Instance, name: string, default: any): any
+	local value = part:GetAttribute(name)
+	if value == nil then
+		return default
+	end
+	return value
+end
+
+local function isActiveSpawn(part: Instance): boolean
+	return part:IsA("BasePart") and part:IsDescendantOf(workspace) and CollectionService:HasTag(part, Config.SpawnTag)
+end
+
+local function chooseType(spawnPart: BasePart): string
+	local typeName = attribute(spawnPart, "TitanType", Config.DefaultTitanType)
+	if typeName == "Random" then
+		return TYPE_NAMES[math.random(1, #TYPE_NAMES)]
+	end
+	if not Config.Types[typeName] then
+		warn(("[AOT Titan] %s has unknown TitanType %q; using %s."):format(
+			spawnPart:GetFullName(),
+			tostring(typeName),
+			Config.DefaultTitanType
+		))
+		return Config.DefaultTitanType
+	end
+	return typeName
+end
+
+-- Spawn control shared with missions (attributes on Workspace):
+--   AOT_TitansEnabled (bool, default true): false stops all spawning
+--   AOT_TitanCountMultiplier (number, default 1): scales every MaxAlive
+local function titansEnabled(): boolean
+	return workspace:GetAttribute(Config.TitansEnabledAttribute) ~= false
+end
+
+local function targetCount(spawnPart: BasePart): number
+	local multiplier = workspace:GetAttribute(Config.TitanCountMultiplierAttribute)
+	if typeof(multiplier) ~= "number" or multiplier &lt; 0 then
+		multiplier = 1
+	end
+	return math.ceil(attribute(spawnPart, "MaxAlive", Config.DefaultMaxAlive) * multiplier)
+end
+
+local nextSpawnAllowed: { [BasePart]: number } = {}
+
+local function spawnTitan(spawnPart: BasePart)
+	-- Claim the slot before building: rig creation can yield.
+	spawnCounts[spawnPart] = (spawnCounts[spawnPart] or 0) + 1
+	local model = Builder.Create(chooseType(spawnPart))
+	if not model or not isActiveSpawn(spawnPart) or not titansEnabled() then
+		if model then
+			model:Destroy()
+		end
+		spawnCounts[spawnPart] -= 1
+		nextSpawnAllowed[spawnPart] = os.clock() + attribute(spawnPart, "RespawnSeconds", Config.DefaultRespawnSeconds)
+		return
+	end
+
+	-- Stand on top of the spawn part, facing its front, with a little spread
+	-- when several Titans share a spawn.
+	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
+	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
+	local spread = Vector3.new(math.random(-15, 15), 0, math.random(-15, 15))
+	local groundPosition = spawnPart.Position + Vector3.new(0, spawnPart.Size.Y / 2, 0) + spread
+	local rootHeight = humanoid.HipHeight + root.Size.Y / 2
+	model:PivotTo(CFrame.new(groundPosition + Vector3.new(0, rootHeight, 0)) * spawnPart.CFrame.Rotation)
+	model.Parent = titanFolder
+	pcall(function()
+		root:SetNetworkOwner(nil) -- server-run AI must own its physics
+	end)
+
+	local controller
+	local ok, err = pcall(function()
+		controller = Controller.new(model, groundPosition, attribute(spawnPart, "WanderRadius", Config.DefaultWanderRadius), function()
+			controllers[controller] = nil
+			spawnCounts[spawnPart] = math.max(0, (spawnCounts[spawnPart] or 1) - 1)
+			nextSpawnAllowed[spawnPart] = os.clock() + attribute(spawnPart, "RespawnSeconds", Config.DefaultRespawnSeconds)
+		end)
+	end)
+	if not ok then
+		-- Give the slot back so the spawn isn't blocked by a Titan with no AI.
+		warn(("[AOT Titan] Could not start Titan AI for %s: %s"):format(model.Name, tostring(err)))
+		model:Destroy()
+		spawnCounts[spawnPart] = math.max(0, (spawnCounts[spawnPart] or 1) - 1)
+		nextSpawnAllowed[spawnPart] = os.clock() + attribute(spawnPart, "RespawnSeconds", Config.DefaultRespawnSeconds)
+		return
+	end
+	controllers[controller] = true
+end
+
+-- Top up every spawn to its target count. Runs often enough to react to
+-- missions changing the multiplier; each spawn still waits RespawnSeconds
+-- after a death before replacing it.
+task.spawn(function()
+	while true do
+		if titansEnabled() then
+			local now = os.clock()
+			for _, spawnPart in ipairs(CollectionService:GetTagged(Config.SpawnTag)) do
+				if isActiveSpawn(spawnPart) and now &gt;= (nextSpawnAllowed[spawnPart] or 0) then
+					local missing = targetCount(spawnPart) - (spawnCounts[spawnPart] or 0)
+					for _ = 1, missing do
+						task.spawn(spawnTitan, spawnPart) -- rig creation can yield
+					end
+				end
+			end
+		end
+		task.wait(1)
+	end
+end)
+
+-- AI loop ---------------------------------------------------------------------
+
+local accumulated = 0
+RunService.Heartbeat:Connect(function(dt)
+	accumulated += dt
+	if accumulated &lt; Config.TickSeconds then
+		return
+	end
+	local step = accumulated
+	accumulated = 0
+	local now = os.clock()
+	for controller in pairs(controllers) do
+		local ok, err = pcall(controller.Update, controller, now, step)
+		if not ok then
+			warn("[AOT Titan] AI update failed: " .. tostring(err))
+		end
+	end
+end)
+</ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="ModuleScript" referent="RBX0000003D">
+			<Properties>
+				<string name="Name">AOT_DistrictBuilder</string>
+				<ProtectedString name="Source">-- AOT District 01 builder: the first playable map, built from Parts.
+-- ModuleScript: ServerScriptService/AOT_DistrictBuilder
+--
+-- Builder.Build() creates Workspace/AOT_World/Districts/District_01 (or
+-- returns it if it already exists). Run it once from the Studio Command Bar
+-- to bake the map into the place for editing:
+--     require(game.ServerScriptService.AOT_DistrictBuilder).Build()
+-- AOT_DistrictSetup also calls it at server start if the map is missing.
+--
+-- Layout (north = -Z):
+--   * a square district enclosed by the Wall (100 studs high)
+--   * the north (outer) gate is breached; Titans roam the field beyond it
+--     and walk in through the breach
+--   * players spawn on top of the south Wall, above the closed inner gate
+--   * main avenue (N-S), cross street (E-W), central plaza, side streets and
+--     a ring road inside the Wall; building blocks with narrow alleys
+--   * supply stations: south Wall top, south avenue, plaza
+--   * a training yard with dummies in the south-west block
+-- This is blockout geometry. Swap in modular meshes per
+-- docs/modular-wall-building-asset-specification.md as they are imported.
+
+local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
+
+local Builder = {}
+
+-- Layout constants (studs) ---------------------------------------------------------
+
+local DISTRICT_NAME = "District_01"
+local SEED = 1845 -- fixed seed: the same layout every build
+
+local HALF = 320 -- district interior is [-HALF, HALF] on X and Z
+local WALL_HEIGHT = 100
+local WALL_THICKNESS = 24
+local WALL_CENTER = HALF + WALL_THICKNESS / 2
+local WALL_OUTER = HALF + WALL_THICKNESS
+
+local GATE_WIDTH = 48
+local BREACH_HEIGHT = 64 -- opening height in the north Wall
+
+local FIELD_DEPTH = 320 -- open field north of the Wall
+
+local AVENUE_WIDTH = 48 -- x = 0, north-south
+local CROSS_WIDTH = 40 -- z = 0, east-west
+local SIDE_STREET_WIDTH = 28 -- x = ±160 and z = ±160
+local SIDE_STREET_AT = 160
+local RING_ROAD_WIDTH = 24 -- just inside the Wall
+local PLAZA_HALF = 60
+
+local BUILDING_CELL = 40 -- buildings sit on this sub-grid inside each block
+local ALLEY = 8 -- gap between neighbouring buildings
+local MIN_BUILDING_HEIGHT = 24
+local MAX_BUILDING_HEIGHT = 56
+
+local SUPPLY_TAG = "AOT_SupplyStation"
+local TITAN_SPAWN_TAG = "AOT_TitanSpawn"
+local DUMMY_SPAWN_TAG = "AOT_DummySpawn"
+
+-- Palette, after the Blender district blockout materials.
+local COLORS = {
+	wall = Color3.fromRGB(150, 140, 118), -- pale limestone
+	wallCap = Color3.fromRGB(170, 160, 138),
+	building = { Color3.fromRGB(196, 186, 162), Color3.fromRGB(181, 168, 140), Color3.fromRGB(205, 197, 178) },
+	timber = Color3.fromRGB(72, 46, 28),
+	roof = { Color3.fromRGB(128, 52, 34), Color3.fromRGB(110, 44, 30), Color3.fromRGB(96, 58, 44) },
+	road = Color3.fromRGB(92, 88, 80), -- worn cobblestone
+	plaza = Color3.fromRGB(120, 114, 100),
+	ground = Color3.fromRGB(108, 100, 78),
+	field = Color3.fromRGB(96, 120, 70),
+	gateIron = Color3.fromRGB(38, 42, 44),
+	rubble = Color3.fromRGB(132, 124, 106),
+	crate = Color3.fromRGB(120, 86, 52),
+	canister = Color3.fromRGB(150, 155, 160),
+}
+
+-- Helpers ---------------------------------------------------------------------
+
+local function folder(parent: Instance, name: string): Folder
+	local f = Instance.new("Folder")
+	f.Name = name
+	f.Parent = parent
+	return f
+end
+
+local function part(parent: Instance, name: string, size: Vector3, cframe: CFrame, color: Color3, material: Enum.Material, className: string?): BasePart
+	local p = Instance.new(className or "Part") :: BasePart
+	p.Name = name
+	p.Anchored = true
+	p.Size = size
+	p.CFrame = cframe
+	p.Color = color
+	p.Material = material
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = parent
+	return p
+end
+
+-- Invisible marker part for spawns (not hookable, no collision). Its top face
+-- sits at `position`, because spawners place things on top of the part.
+local function marker(parent: Instance, name: string, position: Vector3, tag: string, attributes: { [string]: any }?)
+	local p = part(parent, name, Vector3.new(6, 1, 6), CFrame.new(position - Vector3.new(0, 0.5, 0)), Color3.new(1, 0, 0), Enum.Material.SmoothPlastic)
+	p.Transparency = 1
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	for key, value in pairs(attributes or {}) do
+		p:SetAttribute(key, value)
+	end
+	CollectionService:AddTag(p, tag)
+	return p
+end
+
+local function rangesOverlap(aMin: number, aMax: number, bMin: number, bMax: number): boolean
+	return aMin &lt; bMax and bMin &lt; aMax
+end
+
+-- Ground and streets ------------------------------------------------------------
+
+local function buildGround(root: Instance)
+	local ground = folder(root, "Ground")
+	local fieldSouth = -WALL_OUTER
+	local fieldNorth = fieldSouth - FIELD_DEPTH
+
+	-- District floor (inside and under the Wall).
+	part(ground, "DistrictFloor", Vector3.new(WALL_OUTER * 2, 4, WALL_OUTER * 2), CFrame.new(0, -2, 0), COLORS.ground, Enum.Material.Ground)
+	-- Open field north of the Wall where Titans roam.
+	local fieldLength = fieldSouth - fieldNorth
+	part(ground, "OuterField", Vector3.new(WALL_OUTER * 2, 4, fieldLength), CFrame.new(0, -2, (fieldSouth + fieldNorth) / 2), COLORS.field, Enum.Material.Grass)
+
+	-- Invisible boundary around the field so nothing walks off the map.
+	-- CanQuery = false: hooks pass straight through them.
+	local function barrier(name: string, size: Vector3, position: Vector3)
+		local b = part(ground, name, size, CFrame.new(position), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic)
+		b.Transparency = 1
+		b.CanQuery = false
+	end
+	local barrierHeight = 200
+	barrier("FieldBarrierNorth", Vector3.new(WALL_OUTER * 2, barrierHeight, 4), Vector3.new(0, barrierHeight / 2, fieldNorth - 2))
+	barrier("FieldBarrierWest", Vector3.new(4, barrierHeight, fieldLength), Vector3.new(-WALL_OUTER - 2, barrierHeight / 2, (fieldSouth + fieldNorth) / 2))
+	barrier("FieldBarrierEast", Vector3.new(4, barrierHeight, fieldLength), Vector3.new(WALL_OUTER + 2, barrierHeight / 2, (fieldSouth + fieldNorth) / 2))
+
+	-- Streets are flush, non-colliding overlays so they never trip anyone.
+	local streets = folder(root, "Streets")
+	local function street(name: string, size: Vector2, center: Vector2, color: Color3?)
+		local s = part(streets, name, Vector3.new(size.X, 0.2, size.Y), CFrame.new(center.X, 0.1, center.Y), color or COLORS.road, Enum.Material.Cobblestone)
+		s.CanCollide = false
+		s.CanQuery = false
+	end
+	local full = HALF * 2
+	street("MainAvenue", Vector2.new(AVENUE_WIDTH, full), Vector2.new(0, 0))
+	street("CrossStreet", Vector2.new(full, CROSS_WIDTH), Vector2.new(0, 0))
+	for _, offset in ipairs({ -SIDE_STREET_AT, SIDE_STREET_AT }) do
+		street("SideStreetNS_" .. offset, Vector2.new(SIDE_STREET_WIDTH, full), Vector2.new(offset, 0))
+		street("SideStreetEW_" .. offset, Vector2.new(full, SIDE_STREET_WIDTH), Vector2.new(0, offset))
+	end
+	local ringCenter = HALF - RING_ROAD_WIDTH / 2
+	street("RingNorth", Vector2.new(full, RING_ROAD_WIDTH), Vector2.new(0, -ringCenter))
+	street("RingSouth", Vector2.new(full, RING_ROAD_WIDTH), Vector2.new(0, ringCenter))
+	street("RingWest", Vector2.new(RING_ROAD_WIDTH, full), Vector2.new(-ringCenter, 0))
+	street("RingEast", Vector2.new(RING_ROAD_WIDTH, full), Vector2.new(ringCenter, 0))
+	street("Plaza", Vector2.new(PLAZA_HALF * 2, PLAZA_HALF * 2), Vector2.new(0, 0), COLORS.plaza)
+	-- Road through the breach into the field.
+	street("BreachRoad", Vector2.new(GATE_WIDTH, WALL_THICKNESS + 60), Vector2.new(0, -WALL_CENTER - 30))
+end
+
+-- The Wall ---------------------------------------------------------------------
+
+local function buildWall(root: Instance, rng: Random)
+	local walls = folder(root, "Walls")
+
+	-- One straight wall run along X (north/south sides) or Z (east/west),
+	-- from a to b, with a cap and an outer parapet.
+	local function wallRun(name: string, alongX: boolean, fixed: number, a: number, b: number, outward: number, baseY: number?, height: number?)
+		local h = height or WALL_HEIGHT
+		local y0 = baseY or 0
+		local length = b - a
+		local mid = (a + b) / 2
+		local size = alongX and Vector3.new(length, h, WALL_THICKNESS) or Vector3.new(WALL_THICKNESS, h, length)
+		local center = alongX and Vector3.new(mid, y0 + h / 2, fixed) or Vector3.new(fixed, y0 + h / 2, mid)
+		part(walls, name, size, CFrame.new(center), COLORS.wall, Enum.Material.Slate)
+
+		if y0 + h &gt;= WALL_HEIGHT then
+			-- Wall-walk cap and outer parapet on top.
+			local capSize = alongX and Vector3.new(length, 1, WALL_THICKNESS + 2) or Vector3.new(WALL_THICKNESS + 2, 1, length)
+			local capCenter = alongX and Vector3.new(mid, WALL_HEIGHT + 0.5, fixed) or Vector3.new(fixed, WALL_HEIGHT + 0.5, mid)
+			part(walls, name .. "_Cap", capSize, CFrame.new(capCenter), COLORS.wallCap, Enum.Material.Concrete)
+
+			local parapetOffset = outward * (WALL_THICKNESS / 2 - 1)
+			local parapetSize = alongX and Vector3.new(length, 4, 2) or Vector3.new(2, 4, length)
+			local parapetCenter = alongX and Vector3.new(mid, WALL_HEIGHT + 3, fixed + parapetOffset)
+				or Vector3.new(fixed + parapetOffset, WALL_HEIGHT + 3, mid)
+			part(walls, name .. "_Parapet", parapetSize, CFrame.new(parapetCenter), COLORS.wallCap, Enum.Material.Concrete)
+		end
+	end
+
+	local halfGate = GATE_WIDTH / 2
+	-- North: breached outer gate. Two runs plus a lintel over the opening.
+	wallRun("NorthWall_West", true, -WALL_CENTER, -WALL_OUTER, -halfGate, -1)
+	wallRun("NorthWall_East", true, -WALL_CENTER, halfGate, WALL_OUTER, -1)
+	wallRun("NorthWall_Lintel", true, -WALL_CENTER, -halfGate, halfGate, -1, BREACH_HEIGHT, WALL_HEIGHT - BREACH_HEIGHT)
+	-- South: closed inner gate (solid wall with an iron gate face).
+	wallRun("SouthWall", true, WALL_CENTER, -WALL_OUTER, WALL_OUTER, 1)
+	part(walls, "SouthGate_Iron", Vector3.new(GATE_WIDTH, BREACH_HEIGHT, 1), CFrame.new(0, BREACH_HEIGHT / 2, HALF - 0.4), COLORS.gateIron, Enum.Material.DiamondPlate)
+	-- East and west, between the north and south runs.
+	wallRun("WestWall", false, -WALL_CENTER, -HALF, HALF, -1)
+	wallRun("EastWall", false, WALL_CENTER, -HALF, HALF, 1)
+
+	-- Corner towers.
+	for _, x in ipairs({ -WALL_CENTER, WALL_CENTER }) do
+		for _, z in ipairs({ -WALL_CENTER, WALL_CENTER }) do
+			part(walls, "Tower", Vector3.new(36, WALL_HEIGHT + 16, 36), CFrame.new(x, (WALL_HEIGHT + 16) / 2, z), COLORS.wallCap, Enum.Material.Slate)
+		end
+	end
+
+	-- Rubble from the breach, kept to the sides so the gap stays passable.
+	local rubble = folder(root, "Rubble")
+	for i = 1, 14 do
+		local side = i % 2 == 0 and 1 or -1
+		local x = side * (halfGate + rng:NextNumber(-6, 26))
+		local z = -WALL_CENTER + rng:NextNumber(-40, 40)
+		if math.abs(x) &lt; halfGate - 2 then
+			x = side * (halfGate - 2)
+		end
+		local s = rng:NextNumber(5, 14)
+		local chunk = part(
+			rubble,
+			"BreachRubble",
+			Vector3.new(s, s * rng:NextNumber(0.5, 0.9), s * rng:NextNumber(0.7, 1.2)),
+			CFrame.new(x, s * 0.3, z) * CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, math.pi), rng:NextNumber(-0.4, 0.4)),
+			COLORS.rubble,
+			Enum.Material.Slate
+		)
+		chunk.CanQuery = true
+	end
+end
+
+-- Buildings --------------------------------------------------------------------
+
+local function buildHouse(parent: Instance, rng: Random, center: Vector3, width: number, depth: number, height: number)
+	local model = Instance.new("Model")
+	model.Name = "AOT_Building_Blockout"
+	model.Parent = parent
+
+	local wallColor = COLORS.building[rng:NextInteger(1, #COLORS.building)]
+	local body = part(model, "Body", Vector3.new(width, height, depth), CFrame.new(center + Vector3.new(0, height / 2, 0)), wallColor, Enum.Material.Brick)
+	model.PrimaryPart = body
+
+	-- Timber band at the first floor line.
+	local bandY = math.min(14, height * 0.45)
+	part(model, "TimberBand", Vector3.new(width + 0.6, 1.4, depth + 0.6), CFrame.new(center + Vector3.new(0, bandY, 0)), COLORS.timber, Enum.Material.WoodPlanks)
+
+	local roofColor = COLORS.roof[rng:NextInteger(1, #COLORS.roof)]
+	if rng:NextNumber() &lt; 0.6 then
+		-- Gable roof: two wedges meeting at a ridge along the longer side.
+		local ridgeAlongX = width &gt;= depth
+		local span = ridgeAlongX and depth or width
+		local length = ridgeAlongX and width or depth
+		local roofHeight = span * 0.45
+		local top = height + roofHeight / 2
+		for _, side in ipairs({ -1, 1 }) do
+			local offset = side * span / 4
+			-- A wedge is tallest at its +Z face; turn each half so that face
+			-- points at the ridge.
+			local yaw
+			if ridgeAlongX then
+				yaw = side &lt; 0 and 0 or math.pi
+			else
+				-- Yaw +90° turns local +Z to world +X.
+				yaw = side &lt; 0 and math.pi / 2 or -math.pi / 2
+			end
+			local position = ridgeAlongX and Vector3.new(0, top, offset) or Vector3.new(offset, top, 0)
+			part(model, "Roof", Vector3.new(length + 1, roofHeight, span / 2 + 0.5), CFrame.new(center + position) * CFrame.Angles(0, yaw, 0), roofColor, Enum.Material.Slate, "WedgePart")
+		end
+	else
+		-- Flat roof with a low parapet lip: good landing spots.
+		part(model, "RoofSlab", Vector3.new(width + 1, 1, depth + 1), CFrame.new(center + Vector3.new(0, height + 0.5, 0)), roofColor, Enum.Material.Slate)
+	end
+
+	if rng:NextNumber() &lt; 0.35 then
+		part(model, "Chimney", Vector3.new(3, 8, 3), CFrame.new(center + Vector3.new(width * 0.3, height + 4, depth * 0.25)), COLORS.timber, Enum.Material.Brick)
+	end
+end
+
+-- Axis-aligned areas kept free of buildings.
+local function isReserved(xMin: number, xMax: number, zMin: number, zMax: number): boolean
+	local reserved = {
+		{ -PLAZA_HALF, PLAZA_HALF, -PLAZA_HALF, PLAZA_HALF }, -- plaza
+		{ -HALF + RING_ROAD_WIDTH, -SIDE_STREET_AT - SIDE_STREET_WIDTH / 2, SIDE_STREET_AT + SIDE_STREET_WIDTH / 2, HALF - RING_ROAD_WIDTH }, -- training yard (SW block)
+	}
+	for _, r in ipairs(reserved) do
+		if rangesOverlap(xMin, xMax, r[1], r[2]) and rangesOverlap(zMin, zMax, r[3], r[4]) then
+			return true
+		end
+	end
+	return false
+end
+
+-- Street-bounded block edges along one axis.
+local function blockSpans(centerStreetWidth: number): { { number } }
+	local inner = HALF - RING_ROAD_WIDTH
+	local sideMin = SIDE_STREET_AT - SIDE_STREET_WIDTH / 2
+	local sideMax = SIDE_STREET_AT + SIDE_STREET_WIDTH / 2
+	local center = centerStreetWidth / 2
+	return {
+		{ -inner, -sideMax },
+		{ -sideMin, -center },
+		{ center, sideMin },
+		{ sideMax, inner },
+	}
+end
+
+local function buildBlocks(root: Instance, rng: Random)
+	local buildings = folder(root, "Buildings")
+	local spansX = blockSpans(AVENUE_WIDTH)
+	local spansZ = blockSpans(CROSS_WIDTH)
+
+	for _, spanX in ipairs(spansX) do
+		for _, spanZ in ipairs(spansZ) do
+			local blockWidth = spanX[2] - spanX[1]
+			local blockDepth = spanZ[2] - spanZ[1]
+			local cellsX = math.max(1, math.floor((blockWidth + ALLEY) / BUILDING_CELL))
+			local cellsZ = math.max(1, math.floor((blockDepth + ALLEY) / BUILDING_CELL))
+			local cellW = (blockWidth + ALLEY) / cellsX
+			local cellD = (blockDepth + ALLEY) / cellsZ
+
+			for ix = 0, cellsX - 1 do
+				for iz = 0, cellsZ - 1 do
+					local xMin = spanX[1] + ix * cellW
+					local zMin = spanZ[1] + iz * cellD
+					local xMax = xMin + cellW - ALLEY
+					local zMax = zMin + cellD - ALLEY
+					if not isReserved(xMin, xMax, zMin, zMax) and rng:NextNumber() &gt; 0.08 then
+						local height = rng:NextInteger(MIN_BUILDING_HEIGHT, MAX_BUILDING_HEIGHT)
+						local center = Vector3.new((xMin + xMax) / 2, 0, (zMin + zMax) / 2)
+						buildHouse(buildings, rng, center, xMax - xMin, zMax - zMin, height)
+					end
+				end
+			end
+		end
+	end
+end
+
+-- Gameplay markers and props ---------------------------------------------------------
+
+local function supplyStation(parent: Instance, name: string, position: Vector3)
+	local model = Instance.new("Model")
+	model.Name = name
+	model.Parent = parent
+
+	local base = part(model, "Wagon", Vector3.new(10, 2, 6), CFrame.new(position + Vector3.new(0, 1, 0)), COLORS.crate, Enum.Material.WoodPlanks)
+	model.PrimaryPart = base
+	for i, offset in ipairs({ Vector3.new(-3, 3.5, 0), Vector3.new(0.5, 3.5, 0) }) do
+		part(model, "Crate" .. i, Vector3.new(3, 3, 3), CFrame.new(position + offset), COLORS.crate, Enum.Material.WoodPlanks)
+	end
+	for i, x in ipairs({ 3, 4.4 }) do
+		part(model, "GasCanister" .. i, Vector3.new(4, 1.2, 1.2), CFrame.new(position + Vector3.new(x, 2.6, 0)) * CFrame.Angles(0, 0, math.pi / 2), COLORS.canister, Enum.Material.Metal, "Part").Shape = Enum.PartType.Cylinder
+	end
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Size = UDim2.fromOffset(120, 28)
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, 8, 0)
+	billboard.MaxDistance = 250
+	billboard.AlwaysOnTop = true
+	billboard.Parent = base
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBold
+	label.TextSize = 16
+	label.TextColor3 = Color3.fromRGB(255, 230, 150)
+	label.TextStrokeTransparency = 0.4
+	label.Text = "SUPPLY"
+	label.Parent = billboard
+
+	CollectionService:AddTag(model, SUPPLY_TAG)
+	return model
+end
+
+local function buildGameplay(root: Instance)
+	local gameplay = folder(root, "Gameplay")
+
+	-- Player spawns on the south Wall walk.
+	for i, x in ipairs({ -60, 0, 60 }) do
+		local spawn = Instance.new("SpawnLocation")
+		spawn.Name = "WallSpawn_" .. i
+		spawn.Anchored = true
+		spawn.Size = Vector3.new(10, 1, 10)
+		spawn.CFrame = CFrame.new(x, WALL_HEIGHT + 1.5, WALL_CENTER) * CFrame.Angles(0, math.pi, 0) -- face north
+		spawn.Neutral = true
+		spawn.Duration = 0
+		spawn.Color = COLORS.wallCap
+		spawn.Material = Enum.Material.Concrete
+		spawn.Parent = gameplay
+	end
+
+	supplyStation(gameplay, "Supply_WallSouth", Vector3.new(30, WALL_HEIGHT + 1, WALL_CENTER - 4))
+	supplyStation(gameplay, "Supply_SouthAvenue", Vector3.new(-AVENUE_WIDTH / 2 + 7, 0, HALF - RING_ROAD_WIDTH - 20))
+	supplyStation(gameplay, "Supply_Plaza", Vector3.new(0, 0, 0))
+
+	-- Breach marker for the "Seal the Breach" mission: the repair zone sits
+	-- just inside the gap; attributes describe the gap so it can be sealed.
+	marker(gameplay, "Mission_Breach", Vector3.new(0, 0, -HALF + 12), "AOT_MissionBreach", {
+		GapWidth = GATE_WIDTH,
+		GapHeight = BREACH_HEIGHT,
+		WallCenterZ = -WALL_CENTER,
+		WallThickness = WALL_THICKNESS,
+	})
+
+	-- Titan spawns: three groups in the outer field, two already inside.
+	local field = -WALL_OUTER - FIELD_DEPTH / 2
+	marker(gameplay, "TitanSpawn_FieldWest", Vector3.new(-200, 0, field), TITAN_SPAWN_TAG, { TitanType = "Pure", MaxAlive = 2, WanderRadius = 110 })
+	marker(gameplay, "TitanSpawn_FieldEast", Vector3.new(200, 0, field), TITAN_SPAWN_TAG, { TitanType = "Pure", MaxAlive = 2, WanderRadius = 110 })
+	marker(gameplay, "TitanSpawn_FieldNorth", Vector3.new(0, 0, field - 80), TITAN_SPAWN_TAG, { TitanType = "Abnormal", MaxAlive = 1, WanderRadius = 70 })
+	marker(gameplay, "TitanSpawn_BreachInside", Vector3.new(0, 0, -HALF + 70), TITAN_SPAWN_TAG, { TitanType = "Pure", MaxAlive = 1, WanderRadius = 50, RespawnSeconds = 25 })
+	marker(gameplay, "TitanSpawn_EastRing", Vector3.new(HALF - RING_ROAD_WIDTH / 2, 0, -100), TITAN_SPAWN_TAG, { TitanType = "Random", MaxAlive = 1, WanderRadius = 40, RespawnSeconds = 30 })
+
+	-- Training yard dummies (south-west block). They face north, so players
+	-- arriving from the south Wall approach their napes from behind.
+	local yardX = -(SIDE_STREET_AT + HALF) / 2
+	local yardZ = (SIDE_STREET_AT + HALF) / 2
+	for i, offset in ipairs({ Vector3.new(-30, 0, -25), Vector3.new(30, 0, -25), Vector3.new(-30, 0, 30), Vector3.new(30, 0, 30) }) do
+		marker(gameplay, "DummySpawn_" .. i, Vector3.new(yardX, 0, yardZ) + offset, DUMMY_SPAWN_TAG)
+	end
+	-- Climbing posts in the yard so players can practise hook-and-cut runs.
+	for i, offset in ipairs({ Vector3.new(0, 0, -55), Vector3.new(0, 0, 55) }) do
+		part(gameplay, "YardPost_" .. i, Vector3.new(4, 50, 4), CFrame.new(Vector3.new(yardX, 25, yardZ) + offset), COLORS.timber, Enum.Material.WoodPlanks)
+	end
+end
+
+local function setupLighting()
+	Lighting.ClockTime = 15.5
+	Lighting.Brightness = 2.5
+	Lighting.OutdoorAmbient = Color3.fromRGB(128, 120, 110)
+	Lighting.EnvironmentDiffuseScale = 0.6
+	Lighting.EnvironmentSpecularScale = 0.4
+	if not Lighting:FindFirstChildOfClass("Atmosphere") then
+		local atmosphere = Instance.new("Atmosphere")
+		atmosphere.Density = 0.32
+		atmosphere.Offset = 0.1
+		atmosphere.Haze = 1.6
+		atmosphere.Color = Color3.fromRGB(214, 200, 176)
+		atmosphere.Decay = Color3.fromRGB(120, 105, 90)
+		atmosphere.Parent = Lighting
+	end
+end
+
+-- Public -----------------------------------------------------------------------
+
+function Builder.Find(): Instance?
+	local world = workspace:FindFirstChild("AOT_World")
+	local districts = world and world:FindFirstChild("Districts")
+	return districts and districts:FindFirstChild(DISTRICT_NAME)
+end
+
+function Builder.Build(): Instance
+	local existing = Builder.Find()
+	if existing then
+		return existing
+	end
+
+	local rng = Random.new(SEED)
+	-- Build detached, then parent once: faster, and tag listeners see the
+	-- finished district.
+	local district = Instance.new("Folder")
+	district.Name = DISTRICT_NAME
+	buildGround(district)
+	buildWall(district, rng)
+	buildBlocks(district, rng)
+	buildGameplay(district)
+	setupLighting()
+
+	local world = workspace:FindFirstChild("AOT_World") or Instance.new("Folder")
+	world.Name = "AOT_World"
+	world.Parent = workspace
+	local districts = world:FindFirstChild("Districts") or Instance.new("Folder")
+	districts.Name = "Districts"
+	districts.Parent = world
+	district.Parent = districts
+	return district
+end
+
+-- Removes the district so it can be rebuilt (e.g. after changing constants).
+function Builder.Clear()
+	local existing = Builder.Find()
+	if existing then
+		existing:Destroy()
+	end
+end
+
+return Builder
+</ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="Script" referent="RBX0000003E">
+			<Properties>
+				<string name="Name">AOT_DistrictSetup</string>
+				<ProtectedString name="Source">-- AOT district setup.
+-- Script: ServerScriptService/AOT_DistrictSetup
+-- Requires: ServerScriptService/AOT_DistrictBuilder
+-- Builds District 01 at server start unless it is already in the place
+-- (for example, baked in from the Command Bar). Titan, dummy and supply
+-- systems pick up the district's tagged markers as soon as it appears.
+
+local Builder = require(script.Parent:WaitForChild("AOT_DistrictBuilder"))
+
+if not Builder.Find() then
+	local started = os.clock()
+	Builder.Build()
+	print(("[AOT District] Built District_01 in %.2fs."):format(os.clock() - started))
+end
+</ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="ModuleScript" referent="RBX0000003F">
+			<Properties>
+				<string name="Name">AOT_Missions</string>
+				<ProtectedString name="Source">-- AOT mission objectives.
+-- ModuleScript: ServerScriptService/AOT_Missions
+-- Requires: ReplicatedStorage/AOT_Shared/AOT_MissionConfig
+--
+-- Each mission is a table of functions that AOT_MissionService calls:
+--   Start(ctx) -&gt; goal | nil      set up; nil means "can't run on this map"
+--   Update(ctx, dt) -&gt; status?    advance ctx.progress; optional status text
+--   OnTitanKilled(ctx, killer, titan)   optional
+--   Cleanup(ctx)                  remove anything the mission created
+-- ctx = { def = &lt;config entry&gt;, playerCount, progress, goal, data = {} }
+-- The service declares success when ctx.progress &gt;= ctx.goal.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("AOT_Shared"):WaitForChild("AOT_MissionConfig"))
+
+local TITAN_TAG = "AOT_Titan"
+local DEAD_ATTRIBUTE = "AOT_Dead"
+local DUMMY_ATTRIBUTE = "AOT_TrainingDummy"
+local GRABBED_ATTRIBUTE = "AOT_Grabbed"
+
+local Missions = {}
+
+-- Shared helpers ------------------------------------------------------------------
+
+-- Credits one player with a progress event (XP and stats in
+-- AOT_ProgressionService). Silent when that service isn't installed.
+local function creditPlayer(player: Player, kind: string)
+	local events = ServerStorage:FindFirstChild("AOT_ServerEvents")
+	local event = events and events:FindFirstChild("ProgressEvent")
+	if event then
+		event:Fire(player, kind)
+	end
+end
+
+local function flatDistance(a: Vector3, b: Vector3): number
+	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
+end
+
+-- Living player roots that can act (alive, not held by a titan).
+local function activePlayerRoots(): { [Player]: BasePart }
+	local roots = {}
+	for _, player in ipairs(Players:GetPlayers()) do
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if humanoid and humanoid.Health &gt; 0 and root and not character:GetAttribute(GRABBED_ATTRIBUTE) then
+			roots[player] = root
+		end
+	end
+	return roots
+end
+
+local function isRealTitan(titan: Instance): boolean
+	return titan:IsA("Model") and titan:GetAttribute(DUMMY_ATTRIBUTE) ~= true
+end
+
+local function livingTitanRoots(): { BasePart }
+	local roots = {}
+	for _, titan in ipairs(CollectionService:GetTagged(TITAN_TAG)) do
+		if isRealTitan(titan) and titan:IsDescendantOf(workspace) and titan:GetAttribute(DEAD_ATTRIBUTE) ~= true then
+			local root = titan:FindFirstChild("HumanoidRootPart")
+			if root then
+				table.insert(roots, root)
+			end
+		end
+	end
+	return roots
+end
+
+-- Extermination ---------------------------------------------------------------------
+
+Missions.Extermination = {
+	Start = function(ctx)
+		local def = ctx.def
+		return def.BaseGoal + def.GoalPerExtraPlayer * math.max(0, ctx.playerCount - 1)
+	end,
+	OnTitanKilled = function(ctx, _killer, titan)
+		if isRealTitan(titan) then
+			ctx.progress += 1
+		end
+	end,
+	Update = function(ctx)
+		return ("%d titans left to kill"):format(math.max(0, ctx.goal - ctx.progress))
+	end,
+	Cleanup = function() end,
+}
+
+-- Seal the Breach ---------------------------------------------------------------------
+
+local ZONE_COLORS = {
+	repairing = Color3.fromRGB(80, 160, 255),
+	blocked = Color3.fromRGB(230, 70, 60),
+	idle = Color3.fromRGB(170, 170, 170),
+}
+
+local function findBreachMarker(): BasePart?
+	for _, marker in ipairs(CollectionService:GetTagged(Config.BreachTag)) do
+		if marker:IsA("BasePart") and marker:IsDescendantOf(workspace) then
+			return marker
+		end
+	end
+	return nil
+end
+
+Missions.SealBreach = {
+	Start = function(ctx)
+		local marker = findBreachMarker()
+		if not marker then
+			return nil
+		end
+		local def = ctx.def
+		local ground = marker.Position + Vector3.new(0, marker.Size.Y / 2, 0)
+
+		-- Flat glowing disc marking the defend zone (Cylinder axis is X, so
+		-- roll it upright).
+		local zone = Instance.new("Part")
+		zone.Name = "AOT_BreachRepairZone"
+		zone.Shape = Enum.PartType.Cylinder
+		zone.Size = Vector3.new(0.4, def.DefendRadius * 2, def.DefendRadius * 2)
+		zone.CFrame = CFrame.new(ground + Vector3.new(0, 0.25, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+		zone.Anchored = true
+		zone.CanCollide = false
+		zone.CanQuery = false
+		zone.CanTouch = false
+		zone.Material = Enum.Material.Neon
+		zone.Transparency = 0.75
+		zone.Color = ZONE_COLORS.idle
+		zone.Parent = workspace
+
+		ctx.data.marker = marker
+		ctx.data.center = ground
+		ctx.data.zone = zone
+		return 100
+	end,
+
+	Update = function(ctx, dt)
+		local def, data = ctx.def, ctx.data
+		local defenders = 0
+		for _, root in pairs(activePlayerRoots()) do
+			if flatDistance(root.Position, data.center) &lt;= def.DefendRadius then
+				defenders += 1
+			end
+		end
+		local blocked = false
+		for _, root in ipairs(livingTitanRoots()) do
+			if flatDistance(root.Position, data.center) &lt;= def.BlockRadius then
+				blocked = true
+				break
+			end
+		end
+
+		local status
+		if defenders == 0 then
+			data.zone.Color = ZONE_COLORS.idle
+			status = "Nobody is guarding the engineers"
+		elseif blocked then
+			data.zone.Color = ZONE_COLORS.blocked
+			status = "Titans at the breach! Repairs stopped"
+		else
+			data.zone.Color = ZONE_COLORS.repairing
+			local rate = def.RepairPercentPerSecond * (1 + def.RepairBonusPerExtraDefender * (defenders - 1))
+			ctx.progress = math.min(ctx.goal, ctx.progress + rate * dt)
+			status = ("Repairing: %d defender%s"):format(defenders, defenders == 1 and "" or "s")
+		end
+
+		-- Sealed: fill the gap so titans outside can no longer get in.
+		if ctx.progress &gt;= ctx.goal and not data.seal then
+			local marker = data.marker
+			local seal = Instance.new("Part")
+			seal.Name = "AOT_BreachSeal"
+			seal.Anchored = true
+			seal.Material = Enum.Material.Slate
+			seal.Color = Color3.fromRGB(120, 112, 96)
+			seal.Size = Vector3.new(marker:GetAttribute("GapWidth") or 48, marker:GetAttribute("GapHeight") or 64, marker:GetAttribute("WallThickness") or 24)
+			seal.CFrame = CFrame.new(marker.Position.X, seal.Size.Y / 2, marker:GetAttribute("WallCenterZ") or marker.Position.Z)
+			seal.Parent = workspace
+			data.seal = seal
+			status = "The breach is sealed!"
+		end
+		return status
+	end,
+
+	Cleanup = function(ctx)
+		for _, key in ipairs({ "zone", "seal" }) do
+			if ctx.data[key] then
+				ctx.data[key]:Destroy()
+				ctx.data[key] = nil
+			end
+		end
+	end,
+}
+
+-- Rooftop Rescue -------------------------------------------------------------------
+
+local function flatRoofs(): { BasePart }
+	local roofs = {}
+	local world = workspace:FindFirstChild("AOT_World")
+	local districts = world and world:FindFirstChild("Districts")
+	if not districts then
+		return roofs
+	end
+	for _, district in ipairs(districts:GetChildren()) do
+		local buildings = district:FindFirstChild("Buildings")
+		for _, building in ipairs(buildings and buildings:GetChildren() or {}) do
+			local slab = building:FindFirstChild("RoofSlab")
+			if slab and slab:IsA("BasePart") then
+				table.insert(roofs, slab)
+			end
+		end
+	end
+	return roofs
+end
+
+local function spawnPositions(): { Vector3 }
+	local positions = {}
+	for _, descendant in ipairs(workspace:GetDescendants()) do
+		if descendant:IsA("SpawnLocation") then
+			table.insert(positions, descendant.Position)
+		end
+	end
+	return positions
+end
+
+local function makeSoldier(roof: BasePart): Model
+	local top = roof.Position + Vector3.new(0, roof.Size.Y / 2, 0)
+	local model = Instance.new("Model")
+	model.Name = "AOT_StrandedSoldier"
+
+	local function piece(name: string, size: Vector3, offsetY: number, color: Color3): Part
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.CFrame = CFrame.new(top + Vector3.new(0, offsetY, 0))
+		p.Anchored = true
+		p.CanCollide = false
+		p.Color = color
+		p.Material = Enum.Material.SmoothPlastic
+		p.Parent = model
+		return p
+	end
+	local body = piece("Body", Vector3.new(2, 3.2, 1.2), 1.6, Color3.fromRGB(46, 74, 52)) -- green cloak
+	local head = piece("Head", Vector3.new(1.4, 1.4, 1.4), 3.9, Color3.fromRGB(214, 176, 150))
+	model.PrimaryPart = body
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Size = UDim2.fromOffset(90, 26)
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, 3, 0)
+	billboard.AlwaysOnTop = true
+	billboard.MaxDistance = 1500
+	billboard.Parent = head
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBlack
+	label.TextSize = 18
+	label.TextColor3 = Color3.fromRGB(120, 255, 140)
+	label.TextStrokeTransparency = 0.3
+	label.Text = "HELP!"
+	label.Parent = billboard
+
+	-- Green signal-flare smoke so soldiers can be spotted across the district.
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Color = ColorSequence.new(Color3.fromRGB(90, 220, 110))
+	smoke.Size = NumberSequence.new(2, 6)
+	smoke.Transparency = NumberSequence.new(0.3, 1)
+	smoke.Lifetime = NumberRange.new(3, 4)
+	smoke.Speed = NumberRange.new(12, 16)
+	smoke.SpreadAngle = Vector2.new(6, 6)
+	smoke.EmissionDirection = Enum.NormalId.Top
+	smoke.Rate = 12
+	smoke.Parent = head
+
+	model.Parent = workspace
+	return model
+end
+
+Missions.Rescue = {
+	Start = function(ctx)
+		local def = ctx.def
+		local spawns = spawnPositions()
+		local candidates = {}
+		for _, roof in ipairs(flatRoofs()) do
+			local farEnough = true
+			for _, spawnPosition in ipairs(spawns) do
+				if flatDistance(roof.Position, spawnPosition) &lt; def.MinDistanceFromSpawn then
+					farEnough = false
+					break
+				end
+			end
+			if farEnough then
+				table.insert(candidates, roof)
+			end
+		end
+		if #candidates == 0 then
+			return nil
+		end
+
+		local goal = def.BaseGoal + def.GoalPerTwoExtraPlayers * math.floor(math.max(0, ctx.playerCount - 1) / 2)
+		goal = math.min(goal, def.MaxGoal, #candidates)
+
+		local soldiers = {}
+		for _ = 1, goal do
+			local roof = table.remove(candidates, math.random(1, #candidates))
+			table.insert(soldiers, makeSoldier(roof))
+		end
+		ctx.data.soldiers = soldiers
+		return goal
+	end,
+
+	Update = function(ctx)
+		local roots = activePlayerRoots()
+		local soldiers = ctx.data.soldiers
+		for index = #soldiers, 1, -1 do
+			local soldier = soldiers[index]
+			local position = soldier:GetPivot().Position
+			for player, root in pairs(roots) do
+				if (root.Position - position).Magnitude &lt;= ctx.def.RescueRadius then
+					soldier:Destroy()
+					table.remove(soldiers, index)
+					ctx.progress += 1
+					creditPlayer(player, "SoldierRescued")
+					break
+				end
+			end
+		end
+		return ("%d soldier%s still stranded"):format(#soldiers, #soldiers == 1 and "" or "s")
+	end,
+
+	Cleanup = function(ctx)
+		for _, soldier in ipairs(ctx.data.soldiers or {}) do
+			soldier:Destroy()
+		end
+		ctx.data.soldiers = {}
+	end,
+}
+
+return Missions
+</ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="Script" referent="RBX00000040">
+			<Properties>
+				<string name="Name">AOT_MissionService</string>
+				<ProtectedString name="Source">-- AOT mission service: round flow.
+-- Script: ServerScriptService/AOT_MissionService
+-- Requires: ServerScriptService/AOT_Missions
+--           ReplicatedStorage/AOT_Shared/AOT_MissionConfig
+--           ServerStorage/AOT_ServerEvents/TitanKilled (created by AOT_CombatServer)
+--
+-- Loop: Intermission (on the Wall, no titans) -&gt; Active mission -&gt; Result.
+-- State is published as attributes on ReplicatedStorage/AOT_MissionState for
+-- AOT_MissionClient to show. Titan spawning is controlled through Workspace
+-- attributes read by AOT_TitanService.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("AOT_Shared"):WaitForChild("AOT_MissionConfig"))
+local Missions = require(script.Parent:WaitForChild("AOT_Missions"))
+local Phases = Config.Phases
+
+local TITAN_TAG = "AOT_Titan"
+local DEAD_ATTRIBUTE = "AOT_Dead"
+local DUMMY_ATTRIBUTE = "AOT_TrainingDummy"
+local TITANS_ENABLED_ATTRIBUTE = "AOT_TitansEnabled"
+local TITAN_MULTIPLIER_ATTRIBUTE = "AOT_TitanCountMultiplier"
+
+local getProgressEvent -- defined with the server events below
+
+-- Shared state ----------------------------------------------------------------
+
+local state = ReplicatedStorage:FindFirstChild(Config.StateFolderName) or Instance.new("Folder")
+state.Name = Config.StateFolderName
+state.Parent = ReplicatedStorage
+
+local function publish(values: { [string]: any })
+	for key, value in pairs(values) do
+		if key ~= "Phase" then
+			state:SetAttribute(key, value)
+		end
+	end
+	-- Phase last: clients react to Phase changes and read Result, Status and
+	-- MissionTitle then, so those must already be set.
+	if values.Phase ~= nil then
+		state:SetAttribute("Phase", values.Phase)
+	end
+end
+
+local phase = Phases.Intermission
+local ctx = nil -- current mission context while Active
+local lives = 0
+
+-- Titans ----------------------------------------------------------------------
+
+local function setTitans(enabled: boolean, multiplier: number?)
+	workspace:SetAttribute(TITANS_ENABLED_ATTRIBUTE, enabled)
+	workspace:SetAttribute(TITAN_MULTIPLIER_ATTRIBUTE, multiplier or 1)
+end
+
+-- Kill every real titan (dummies stay). Titan AI plays its death steam.
+local function clearTitans()
+	for _, titan in ipairs(CollectionService:GetTagged(TITAN_TAG)) do
+		if titan:IsA("Model") and titan:GetAttribute(DUMMY_ATTRIBUTE) ~= true then
+			titan:SetAttribute(DEAD_ATTRIBUTE, true)
+		end
+	end
+end
+
+-- Players ---------------------------------------------------------------------
+
+local function bindPlayer(player: Player)
+	player.CharacterAdded:Connect(function(character)
+		local humanoid = character:WaitForChild("Humanoid", 10)
+		if not humanoid then
+			return
+		end
+		humanoid.Died:Connect(function()
+			if phase == Phases.Active then
+				lives = math.max(0, lives - 1)
+				publish({ Lives = lives })
+			end
+		end)
+	end)
+end
+
+Players.PlayerAdded:Connect(bindPlayer)
+for _, player in ipairs(Players:GetPlayers()) do
+	task.spawn(bindPlayer, player)
+end
+
+-- Server events -----------------------------------------------------------------
+
+-- ProgressEvent(player, kind) is consumed by AOT_ProgressionService. Created
+-- here too so missions work even before that service is installed.
+function getProgressEvent(): BindableEvent
+	local events = ServerStorage:FindFirstChild("AOT_ServerEvents")
+	if not events then
+		events = Instance.new("Folder")
+		events.Name = "AOT_ServerEvents"
+		events.Parent = ServerStorage
+	end
+	local event = events:FindFirstChild("ProgressEvent")
+	if not event then
+		event = Instance.new("BindableEvent")
+		event.Name = "ProgressEvent"
+		event.Parent = events
+	end
+	return event
+end
+
+
+task.spawn(function()
+	local titanKilled = ServerStorage:WaitForChild("AOT_ServerEvents"):WaitForChild("TitanKilled")
+	titanKilled.Event:Connect(function(killer, titan)
+		if phase == Phases.Active and ctx and ctx.mission.OnTitanKilled then
+			ctx.mission.OnTitanKilled(ctx, killer, titan)
+		end
+	end)
+end)
+
+-- Mission selection -----------------------------------------------------------
+
+local missionIds = {}
+for id in pairs(Config.Missions) do
+	if Missions[id] then
+		table.insert(missionIds, id)
+	else
+		warn(("[AOT Mission] %s is configured but has no objective code."):format(id))
+	end
+end
+table.sort(missionIds)
+
+local lastMissionId: string? = nil
+local orderIndex = 0
+
+local function nextMissionOrder(): { string }
+	local order = {}
+	if Config.Rotation == "InOrder" then
+		for i = 1, #missionIds do
+			table.insert(order, missionIds[(orderIndex + i - 1) % #missionIds + 1])
+		end
+		orderIndex += 1
+	else
+		local pool = table.clone(missionIds)
+		while #pool &gt; 0 do
+			table.insert(order, table.remove(pool, math.random(1, #pool)))
+		end
+		-- Avoid repeating the last mission unless it's the only option.
+		if #order &gt; 1 and order[1] == lastMissionId then
+			order[1], order[2] = order[2], order[1]
+		end
+	end
+	return order
+end
+
+-- Starts the first mission in `order` that can run on this map.
+local function startMission(order: { string }): boolean
+	local playerCount = #Players:GetPlayers()
+	for _, id in ipairs(order) do
+		local def = Config.Missions[id]
+		local newCtx = {
+			id = id,
+			def = def,
+			mission = Missions[id],
+			playerCount = playerCount,
+			progress = 0,
+			goal = 0,
+			data = {},
+		}
+		local ok, goal = pcall(newCtx.mission.Start, newCtx)
+		if ok and typeof(goal) == "number" and goal &gt; 0 then
+			newCtx.goal = goal
+			ctx = newCtx
+			lastMissionId = id
+			return true
+		elseif not ok then
+			warn(("[AOT Mission] %s failed to start: %s"):format(id, tostring(goal)))
+		end
+		pcall(newCtx.mission.Cleanup, newCtx)
+	end
+	return false
+end
+
+local function cleanupMission()
+	if ctx then
+		pcall(ctx.mission.Cleanup, ctx)
+		ctx = nil
+	end
+end
+
+-- Round loop ------------------------------------------------------------------
+
+local function serverNow(): number
+	return workspace:GetServerTimeNow()
+end
+
+local function runIntermission(seconds: number, preview: string?)
+	phase = Phases.Intermission
+	setTitans(false)
+	clearTitans()
+	local previewDef = preview and Config.Missions[preview]
+	local endsAt = serverNow() + seconds
+	publish({
+		Phase = phase,
+		MissionTitle = previewDef and previewDef.Title or "",
+		Briefing = previewDef and previewDef.Briefing or "",
+		ObjectiveLabel = "",
+		Status = "Prepare on the Wall. Resupply and practise in the training yard.",
+		Progress = 0,
+		Goal = 0,
+		Lives = 0,
+		Result = "",
+		PhaseEndsAt = endsAt,
+	})
+	while serverNow() &lt; endsAt or #Players:GetPlayers() &lt; Config.MinPlayers do
+		if #Players:GetPlayers() &lt; Config.MinPlayers then
+			endsAt = serverNow() + seconds
+			publish({ PhaseEndsAt = endsAt, Status = "Waiting for players..." })
+		end
+		task.wait(0.5)
+	end
+end
+
+local function runMission(order: { string }): (boolean, string)
+	cleanupMission()
+	if not startMission(order) then
+		return false, "No mission could start on this map."
+	end
+
+	local def = ctx.def
+	local playerCount = ctx.playerCount
+	lives = Config.BaseLives + Config.LivesPerExtraPlayer * math.max(0, playerCount - 1)
+
+	-- Fresh characters on the Wall: full gas and blades.
+	for _, player in ipairs(Players:GetPlayers()) do
+		task.spawn(function()
+			pcall(player.LoadCharacter, player)
+		end)
+	end
+
+	phase = Phases.Active
+	setTitans(true, def.TitanMultiplier)
+	local endsAt = serverNow() + def.TimeLimit
+	publish({
+		Phase = phase,
+		MissionTitle = def.Title,
+		Briefing = def.Briefing,
+		ObjectiveLabel = def.ObjectiveLabel,
+		ProgressAsPercent = def.ProgressAsPercent == true,
+		Progress = 0,
+		Goal = ctx.goal,
+		Lives = lives,
+		Result = "",
+		PhaseEndsAt = endsAt,
+	})
+
+	local last = os.clock()
+	while true do
+		task.wait(0.25)
+		local now = os.clock()
+		local ok, status = pcall(ctx.mission.Update, ctx, now - last)
+		last = now
+		if not ok then
+			warn(("[AOT Mission] %s update failed: %s"):format(ctx.id, tostring(status)))
+			status = nil
+		end
+		publish({ Progress = ctx.progress, Status = status or "" })
+
+		if ctx.progress &gt;= ctx.goal then
+			return true, "Objective complete."
+		elseif lives &lt;= 0 then
+			return false, "The squad was wiped out."
+		elseif serverNow() &gt;= endsAt then
+			return false, "Time ran out."
+		elseif #Players:GetPlayers() == 0 then
+			return false, "Everyone left."
+		end
+	end
+end
+
+local function runResult(success: boolean, reason: string)
+	phase = Phases.Result
+	setTitans(false)
+	-- XP and mission stats for everyone present (AOT_ProgressionService).
+	local progressEvent = getProgressEvent()
+	for _, player in ipairs(Players:GetPlayers()) do
+		progressEvent:Fire(player, success and "MissionSuccess" or "MissionFailed")
+	end
+	publish({
+		Phase = phase,
+		Result = success and "Success" or "Failed",
+		Status = reason,
+		PhaseEndsAt = serverNow() + Config.ResultSeconds,
+	})
+	task.wait(Config.ResultSeconds)
+end
+
+if #missionIds == 0 then
+	warn("[AOT Mission] No missions available; round loop not started.")
+	return
+end
+
+local first = true
+while true do
+	local order = nextMissionOrder()
+	runIntermission(first and Config.FirstIntermissionSeconds or Config.IntermissionSeconds, order[1])
+	first = false
+	local success, reason = runMission(order)
+	runResult(success, reason)
+	-- Leave the sealed breach etc. in place through the result screen; clean
+	-- up before the next intermission.
+	cleanupMission()
+end
+</ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="Script" referent="RBX00000041">
+			<Properties>
+				<string name="Name">AOT_ProgressionService</string>
+				<ProtectedString name="Source">-- AOT progression service: saved stats, XP, ranks and perks.
+-- Script: ServerScriptService/AOT_ProgressionService
+-- Requires: ReplicatedStorage/AOT_Shared/AOT_Progression, AOT_SettingsConfig
+--
+-- * Loads each player's saved data from a DataStore, saves on leave, every
+--   AUTOSAVE_SECONDS and on server shutdown.
+-- * Awards XP for titan kills (ServerStorage/AOT_ServerEvents/TitanKilled) and
+--   for mission events (AOT_ServerEvents/ProgressEvent(player, kind)), where
+--   kind is "MissionSuccess", "MissionFailed" or "SoldierRescued".
+-- * Publishes XP, rank and perks as Player attributes, and owns leaderstats
+--   (Rank, Kills, Missions).
+-- * Saves each player's menu settings with their data: validates changes sent
+--   on ReplicatedStorage/AOT_Remotes/Settings_Set and publishes saved values
+--   as Player attributes (AOT_Setting_&lt;key&gt;).
+-- In places that can't use DataStores (unpublished, or Studio without API
+-- access) progress works for the session but is not saved; the player's
+-- AOT_ProgressSaving attribute is false and the HUD says so.
+
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Progression = require(ReplicatedStorage:WaitForChild("AOT_Shared"):WaitForChild("AOT_Progression"))
+local SettingsConfig = require(ReplicatedStorage:WaitForChild("AOT_Shared"):WaitForChild("AOT_SettingsConfig"))
+local Attributes = Progression.Attributes
+
+local DATASTORE_NAME = "AOT_PlayerData_v1"
+local AUTOSAVE_SECONDS = 120
+local LOAD_ATTEMPTS = 3
+
+local DEFAULT_DATA = {
+	Version = 1,
+	XP = 0,
+	Kills = 0,
+	AbnormalKills = 0,
+	MissionsPlayed = 0,
+	MissionsWon = 0,
+	SoldiersRescued = 0,
+}
+
+-- Server events ------------------------------------------------------------------
+
+local function getOrCreate(parent: Instance, className: string, name: string): Instance
+	local existing = parent:FindFirstChild(name)
+	if existing then
+		return existing
+	end
+	local created = Instance.new(className)
+	created.Name = name
+	created.Parent = parent
+	return created
+end
+
+local serverEvents = getOrCreate(ServerStorage, "Folder", "AOT_ServerEvents")
+local titanKilledEvent = getOrCreate(serverEvents, "BindableEvent", "TitanKilled") :: BindableEvent
+local progressEvent = getOrCreate(serverEvents, "BindableEvent", "ProgressEvent") :: BindableEvent
+
+-- DataStore -------------------------------------------------------------------
+
+-- PlaceId 0 means an unpublished place: DataStores can't work, so don't wait
+-- on failing calls.
+local store: DataStore? = nil
+if game.PlaceId ~= 0 then
+	local ok, result = pcall(function()
+		return DataStoreService:GetDataStore(DATASTORE_NAME)
+	end)
+	if ok then
+		store = result
+	else
+		warn("[AOT Progression] DataStores unavailable; progress will not be saved: " .. tostring(result))
+	end
+else
+	warn("[AOT Progression] Unpublished place: progress works this session but is not saved.")
+end
+
+local function keyFor(player: Player): string
+	return "player_" .. player.UserId
+end
+
+local function withDefaults(saved: any)
+	local data: { [string]: any } = table.clone(DEFAULT_DATA)
+	if typeof(saved) == "table" then
+		for key, default in pairs(DEFAULT_DATA) do
+			if typeof(saved[key]) == typeof(default) then
+				data[key] = saved[key]
+			end
+		end
+	end
+	-- Only settings the player changed are stored; the rest use defaults.
+	data.Settings = SettingsConfig.Sanitize(typeof(saved) == "table" and saved.Settings or nil)
+	return data
+end
+
+-- Profiles --------------------------------------------------------------------
+
+type Profile = {
+	data: { [string]: any }, -- numbers, plus the Settings table
+	ready: boolean, -- data loaded (or given up loading)
+	saving: boolean, -- false: never write (load failed or no DataStore)
+	dirty: boolean,
+	pending: { () -&gt; () }, -- rewards that arrived while loading
+}
+
+local profiles: { [Player]: Profile } = {}
+local activeSaves = 0 -- DataStore writes in flight (shutdown waits for them)
+
+local function leaderstat(player: Player, className: string, name: string): ValueBase
+	local leaderstats = getOrCreate(player, "Folder", "leaderstats")
+	return getOrCreate(leaderstats, className, name) :: ValueBase
+end
+
+local function publish(player: Player, profile: Profile)
+	local data = profile.data
+	local rankIndex = Progression.RankIndexForXP(data.XP)
+	local rank = Progression.Ranks[rankIndex]
+	local perks = Progression.PerksForRank(rankIndex)
+
+	player:SetAttribute(Attributes.XP, data.XP)
+	player:SetAttribute(Attributes.RankIndex, rankIndex)
+	player:SetAttribute(Attributes.RankName, rank.Name)
+	player:SetAttribute(Attributes.Saving, profile.saving)
+	for key, value in pairs(perks) do
+		player:SetAttribute(Attributes[key], value)
+	end
+
+	local rankStat = leaderstat(player, "StringValue", "Rank") :: StringValue
+	local killsStat = leaderstat(player, "IntValue", "Kills") :: IntValue
+	local missionsStat = leaderstat(player, "IntValue", "Missions") :: IntValue
+	rankStat.Value = rank.Name
+	killsStat.Value = data.Kills
+	missionsStat.Value = data.MissionsWon
+	for _, setting in ipairs(SettingsConfig.List) do
+		player:SetAttribute(SettingsConfig.AttributePrefix .. setting.Key, data.Settings[setting.Key])
+	end
+	-- Set last, so clients see the loaded values before the flag.
+	player:SetAttribute(Attributes.Loaded, profile.ready)
+end
+
+-- Runs `change` on the player's data now, or once loading finishes.
+local function modify(player: Player, change: (data: { [string]: any }) -&gt; ())
+	local profile = profiles[player]
+	if not profile then
+		return
+	end
+	local function apply()
+		change(profile.data)
+		profile.dirty = true
+		publish(player, profile)
+	end
+	if profile.ready then
+		apply()
+	else
+		table.insert(profile.pending, apply)
+	end
+end
+
+local function save(player: Player, profile: Profile)
+	if not store or not profile.saving or not profile.dirty then
+		return
+	end
+	local snapshot = table.clone(profile.data)
+	snapshot.Settings = table.clone(profile.data.Settings)
+	-- Clear before the yielding call: rewards that arrive while it is in
+	-- flight mark the profile dirty again and are saved next time.
+	profile.dirty = false
+	activeSaves += 1
+	local ok, err = pcall(function()
+		store:UpdateAsync(keyFor(player), function()
+			return snapshot
+		end)
+	end)
+	activeSaves -= 1
+	if not ok then
+		profile.dirty = true
+		warn(("[AOT Progression] Save failed for %s: %s"):format(player.Name, tostring(err)))
+	end
+end
+
+local function load(player: Player)
+	local profile: Profile = { data = withDefaults(nil), ready = false, saving = false, dirty = false, pending = {} }
+	profiles[player] = profile
+	publish(player, profile) -- leaderstats appear immediately as Trainee
+
+	if store then
+		for attempt = 1, LOAD_ATTEMPTS do
+			local ok, result = pcall(function()
+				return store:GetAsync(keyFor(player))
+			end)
+			if ok then
+				profile.data = withDefaults(result)
+				profile.saving = true
+				break
+			end
+			warn(("[AOT Progression] Load attempt %d failed for %s: %s"):format(attempt, player.Name, tostring(result)))
+			if attempt &lt; LOAD_ATTEMPTS then
+				task.wait(2 ^ attempt)
+			end
+		end
+		if not profile.saving then
+			-- Never overwrite saved progress we couldn't read.
+			warn(("[AOT Progression] %s plays this session without saving."):format(player.Name))
+		end
+	end
+
+	if profiles[player] ~= profile then
+		return -- left while loading
+	end
+	profile.ready = true
+	publish(player, profile)
+	for _, apply in ipairs(profile.pending) do
+		apply()
+	end
+	table.clear(profile.pending)
+end
+
+-- Settings -------------------------------------------------------------------
+
+local remotes = getOrCreate(ReplicatedStorage, "Folder", SettingsConfig.RemotesFolderName)
+local settingsRemote = getOrCreate(remotes, "RemoteEvent", SettingsConfig.RemoteName) :: RemoteEvent
+
+-- Each player may change at most SETTINGS_BURST settings at once, refilled
+-- at SETTINGS_PER_SECOND (the client already batches rapid changes).
+local SETTINGS_BURST = 20
+local SETTINGS_PER_SECOND = 4
+local settingsBudget: { [Player]: { tokens: number, at: number } } = {}
+
+settingsRemote.OnServerEvent:Connect(function(player, key, value)
+	if not SettingsConfig.IsValid(key, value) then
+		return
+	end
+	local now = os.clock()
+	local budget = settingsBudget[player] or { tokens = SETTINGS_BURST, at = now }
+	budget.tokens = math.min(SETTINGS_BURST, budget.tokens + (now - budget.at) * SETTINGS_PER_SECOND)
+	budget.at = now
+	settingsBudget[player] = budget
+	if budget.tokens &lt; 1 then
+		return
+	end
+	budget.tokens -= 1
+	modify(player, function(data)
+		data.Settings[key] = value
+	end)
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	settingsBudget[player] = nil
+end)
+
+Players.PlayerAdded:Connect(load)
+for _, player in ipairs(Players:GetPlayers()) do
+	task.spawn(load, player)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	local profile = profiles[player]
+	profiles[player] = nil
+	if profile and profile.ready then
+		save(player, profile)
+	end
+end)
+
+game:BindToClose(function()
+	for player, profile in pairs(profiles) do
+		if profile.ready then
+			task.spawn(save, player, profile)
+		end
+	end
+	-- Also waits for saves PlayerRemoving already started: at shutdown it can
+	-- run first and take players out of `profiles` before this loop.
+	local deadline = os.clock() + 25
+	while activeSaves &gt; 0 and os.clock() &lt; deadline do
+		task.wait(0.1)
+	end
+end)
+
+task.spawn(function()
+	while true do
+		task.wait(AUTOSAVE_SECONDS)
+		for player, profile in pairs(profiles) do
+			if profile.ready then
+				task.spawn(save, player, profile)
+			end
+		end
+	end
+end)
+
+-- Rewards ---------------------------------------------------------------------
+
+titanKilledEvent.Event:Connect(function(killer: Player, titan: Model)
+	if typeof(killer) ~= "Instance" or not killer:IsA("Player") or titan:GetAttribute("AOT_TrainingDummy") == true then
+		return
+	end
+	local typeName = titan:GetAttribute("AOT_TitanType")
+	local xp = Progression.XP.KillByType[typeName] or Progression.XP.KillDefault
+	modify(killer, function(data)
+		data.XP += xp
+		data.Kills += 1
+		if typeName == "Abnormal" then
+			data.AbnormalKills += 1
+		end
+	end)
+end)
+
+local PROGRESS_KINDS = {
+	MissionSuccess = function(data)
+		data.XP += Progression.XP.MissionSuccess
+		data.MissionsPlayed += 1
+		data.MissionsWon += 1
+	end,
+	MissionFailed = function(data)
+		data.XP += Progression.XP.MissionFailed
+		data.MissionsPlayed += 1
+	end,
+	SoldierRescued = function(data)
+		data.XP += Progression.XP.SoldierRescued
+		data.SoldiersRescued += 1
+	end,
+}
+
+progressEvent.Event:Connect(function(player: Player, kind: string)
+	local change = PROGRESS_KINDS[kind]
+	if change and typeof(player) == "Instance" and player:IsA("Player") then
+		modify(player, change)
+	else
+		warn("[AOT Progression] Unknown progress event: " .. tostring(kind))
+	end
+end)
+</ProtectedString>
+			</Properties>
+		</Item>
+	</Item>
+</roblox>
