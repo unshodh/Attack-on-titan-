@@ -173,6 +173,128 @@ Roblox developers usually build ODM in one of two ways. Either they use rope con
 - [Tribute Game City map (fan wiki)](https://attack-on-titan-tributegame.fandom.com/wiki/City)
 - [Tribute Game (Otapedia)](https://otakumode.com/otapedia/anime/attack_on_titan/tribute_game)
 
+## Round 4: ODM gear in Roblox games (AOT Venture and others)
+
+**How reliable this is:** page fetching was blocked in this session, so everything here comes from search-engine summaries of the pages. For AOT Venture (also called *Venture: AOT* / *Venture AOT*), the only detailed sources are three unofficial fan wikis (ventureaot.wiki, venture-aot.wiki, aotventure.wiki). They sometimes disagree with each other and say the game is in early development, so binds and numbers may change. None of the sources give exact numbers for hook range, speeds or gas capacity. No source described the gear model, cable look, smoke or sounds in any detail, so the "Visuals" rows are mostly unknown.
+
+### AOT Venture
+- **Who makes it:** Destructoid points to the developer's X/YouTube accounts (@apeworm7). Codes give Kroner (currency) and skill points; joining the Roblox group gives a 5% money and XP boost. Players can also become the Attack Titan and land back on their ODM gear after the shift ends.
+- **Default PC controls (fan wikis, may vary):**
+  - Q / E: left / right hook
+  - **Reel is a separate input:** hold Space or middle mouse. One wiki says reeling is "faster when you already have speed".
+  - Left Shift: airborne boost (one wiki says it works even with no gas left while airborne). Another wiki lists Space as the hooked boost, so the boost/reel keys are disputed.
+  - G: check gas. R: put new blades in after a pair snaps. Y: equip the gear (at the gear NPC). Left click: slash.
+  - Keys can be rebound: Tab menu → Settings → Keybinds.
+- **Boost direction while hooked:** W goes **up**, S goes **down**, A/D steer sideways, and **no movement key = forward pull** toward the hook. The wikis say beginners hold W expecting "forward" and fly up past the target.
+- **Four ODM movement skills** (from the in-game tutorial, per venture-aot.wiki):
+  1. **Burst:** a forward gas launch that uses a lot of gas.
+  2. **Back Burst:** S + Burst, launches backward; needs room behind you.
+  3. **Levi Spin:** airborne double tap, pushes you forward with the blades spinning.
+  4. **Reel In:** a launch along your attached hooks. Uses **no gas**, has a **2-second cooldown**, and gives more speed if you start it while moving away from the anchors.
+- **Hook tension:** hooking again and again can **temporarily disable your hooks**, with no visible timer. The fix the wikis give is to stop re-hooking constantly and let momentum carry you.
+- **Feel:** the wikis call it designed to be "the hardest AOT ODM on Roblox". The repeated advice: let go of movement keys and let the cable and physics carry you; momentum matters more than holding forward. Tightening the rope gives sharper turns near a surface; letting it out gives wider swings. A clean release into the next hook keeps speed; stopping to re-aim wastes gas and time.
+- **Gas:** limited and the main thing beginners waste ("dump their entire gas tank holding WASD"). A later test gave players more gas. Boost is meant for short bursts: crossing open ground, fixing a bad angle, escaping, closing in to attack. Low gas or broken blades = time to leave the fight.
+- **Gear tiers:** Generation One and Generation Two ODM gear; Gen Two "makes titan fights easier". No stats were given.
+- **Combat:** blind the titan (eyes), cripple it (legs), then cut the nape in one clean pass from behind or the side. A missed neck wastes blades and gas. A leg-crippled titan can still grab near its arms.
+- **Mobile:** on-screen buttons for camera, hooks, rope/reel, gas, blades and attack. Players can **resize, move and change the transparency** of the buttons (TOPBAR → LAYOUT); mobile hook behaviour is a separate option in SETTINGS. Wikis advise bigger hook/gas buttons and aiming at large, high anchor points on touch.
+- **Camera:** uses normal Roblox shift lock, according to one wiki page.
+- **HUD:** shows a gas meter (no description of its look). One screenshot caption mentions a visible gas trail.
+- **What players complain about (per the wikis):** spawning frozen on first join (press Y again), hooks "not working" (tension, or wrong binds), running out of gas, and the game being briefly taken down for Roblox review in June 2026. No independent reviews were found.
+
+### Other games
+- **Attack on Titan Revolution:** Q/E hooks aimed at the cursor; hold Space while hooked to boost; R reloads blades; B is "hook break"; C is slide (Nerd Stash). One unofficial wiki says double-tap Space is a boost dash and that "fire a hook, then double-tap Space" is the fastest way to travel, and that reloading in the air keeps momentum. Controller: LB/RB hooks, double-tap A to dash (unofficial). Gas drains when firing hooks and boosting; refill gas and blades at the map centre. ODM gear has 8 upgradeable stats over 15 grades (E- to A+), including ODM Control and ODM Range; guides say upgrade ODM Speed first. After a kill the hook detaches on its own (PC Invasion).
+- **Retake** (DevForum control post, last updated Nov 2023): while hooked, **A / D orbit left / right** around the anchor and **W / S orbit up / down**; Shift boosts while hooked. Gas lasts about **5 minutes normally, about 2.5 minutes while boosting**.
+- **AoT: Freedom Awaits:** Q/E hooks, **Shift fires both hooks at once**, Space spends gas for speed, 1 equips gear, R draws blades (Gamepur).
+- **AoT: Last Breath** (its Roblox page description): E/Q hooks, **Space + E/Q = gas boost**, double Space = double jump. Gamepur calls its ODM controls the best it had seen, and says it has gear upgrades and mounts.
+- **Untitled Attack on Titan:** 17 ODM gear options with different stats; tier lists rank them by stat boosts.
+- **AOT: Freedom War:** only a codes page was found; it mentions special weapons bought with GP. Nothing on ODM.
+- **AOT: Grand Rising** (unreleased): test footage shows live **speed, gas and grapple-distance readouts** on screen.
+- **DevForum builders:** people building ODM say rope and spring constraints "can get a little buggy", which is why many write their own physics (as we do).
+
+### Comparison
+| Feature | AOT Venture | Other games | Ours |
+| --- | --- | --- | --- |
+| Hook keys | Q / E | Q / E almost everywhere; LB/RB or LT/RT on controller | Q / E, LT / RT, touch L / R |
+| Reel | Separate input (hold Space / middle mouse) | Usually automatic while hooked | Automatic while the hook key is held |
+| Boost | Left Shift in the air (Space in some guides) | Space while hooked (AoTR), Shift (Retake), Space + hook (Last Breath) | Space, along the camera |
+| Boost steering while hooked | W up, S down, A/D sideways, no key = forward pull | Retake: A/D orbit sideways, W/S orbit up/down | **None**: boost always follows the camera |
+| Dash / burst | Burst, Back Burst (S + Burst) | AoTR double-tap Space dash | **None** |
+| Free launch | Reel In: no gas, 2 s cooldown, stronger when moving away | not found | **None** |
+| Spin move | Levi Spin (air double tap) | not found | **None** |
+| Both hooks at once | not stated | Freedom Awaits: Shift | **None** (press Q and E together) |
+| Hook break | not stated | AoTR: B; auto-detach after a kill | Let go of the key |
+| Spam protection | Hook tension: overuse disables hooks for a while | not found | 0.2 s cooldown per side |
+| Gas | Limited; low gas = leave; buffed after testing | Retake ~5 min, ~2.5 min boosting; AoTR refill at map centre | 100 gas; 4/s per hook, +18/s boosting; slow ground refill; supply wagons |
+| Gas check | G key + HUD meter | gas bar (AoTR blue bar) | bottom-left bar with %, low-gas colour and vignette |
+| Gear upgrades | Gen One → Gen Two | AoTR 8 stats × 15 grades; Untitled AoT 17 gears | rank perks (gas, blades) |
+| Nape / kill | blind → cripple legs → one nape cut | cut limbs first (Round 2) | nape assist 5°, speed-scaled damage, leg/arm crippling |
+| Blades | R after a pair snaps | R reload; refill stations | R reload, durability bar, spare sets |
+| Mobile | Resizable, movable, see-through buttons | not found | Fixed L / R / GAS buttons |
+| Rebinding | In-game keybind menu | AoTR has a keybind menu | Only in `AOT_InputConfig` (code) |
+| Camera / FX | Shift lock; gas trail seen | Grand Rising: speed/gas/range readouts | FOV 70→92 with speed, speed lines, shake, gas puffs, wind sound |
+| Gear look, cable, sounds | **No source found** | No source found | Blender gear v2 on R15, Beam cables, hook head |
+
+### What to build next (ranked)
+1. **Directional input while hooked.** While a hook is attached, use W/A/S/D to steer: A/D orbit around the anchor, W/S move up/down, no key = straight pull. Both Venture and Retake do some version of this, and it is how players do orbit attacks (Round 2 idea 3). Add it to `AOT_ODMPhysics` as a sideways force at right angles to the rope.
+2. **A short gas dash (Burst) plus Back Burst.** A one-off speed burst in the move direction (backward with S), with a gas cost and a short cooldown. Double-tap boost or a separate key. This also covers the "slingshot" idea from Round 2.
+3. **Free "Reel In" launch.** A no-gas pull along attached hooks with a ~2 s cooldown, stronger when you are swinging away from the anchor. It rewards momentum instead of holding boost, which is the core of Venture's feel.
+4. **Separate reel from hold.** Option where holding a hook only keeps the rope (pure swing) and a reel key (middle mouse / Space) shortens it. Keep our current "hold = reel" as the default for beginners, put the other in settings.
+5. **Rebind menu and movable mobile buttons.** Show `AOT_InputConfig` binds in the settings menu so players can change them, and let mobile players resize, move and fade the L / R / GAS buttons.
+6. **"Both hooks" key and a hook-break key.** One key (e.g. Shift or a gamepad button) fires both hooks at the crosshair; one key drops both. Auto-release hooks on a titan when it dies.
+7. **Hook spam limit.** A soft "tension" limit: too many hooks in a few seconds briefly weakens or blocks hooking, **with a visible indicator** (Venture players are confused because there is no timer).
+8. **Spin attack.** An air move with spinning blades for a nape pass (Levi Spin style), using our existing combat damage.
+9. **Gas balance pass.** Our tank empties in ~25 s of one-hook reeling; Retake lasts minutes. Venture raised gas after testing. Playtest and probably lower drain or raise `MaxGas`.
+10. **Small HUD extras.** Optional speed and hook-distance readout (Grand Rising), and a beginner tip that W while boosting means up, if we copy that layout.
+
+### Round 4 sources
+- [Venture AOT Wiki home (ventureaot.wiki)](https://ventureaot.wiki/)
+- [Venture AOT ODM Controls Guide (ventureaot.wiki)](https://ventureaot.wiki/guides/odm-controls/)
+- [Venture AOT Getting Started (ventureaot.wiki)](https://ventureaot.wiki/guides/getting-started/)
+- [Venture AOT Guides Hub (ventureaot.wiki)](https://ventureaot.wiki/guides/)
+- [Venture AOT Titan Rush Guide (ventureaot.wiki)](https://ventureaot.wiki/guides/titan-rush/)
+- [Venture AOT Colossal Titan (ventureaot.wiki)](https://ventureaot.wiki/guides/colossal-titan/)
+- [Venture AOT Wiki home (venture-aot.wiki)](https://venture-aot.wiki/)
+- [Venture AOT ODM Gear: Movement, Gas, and Skill Use (venture-aot.wiki)](https://venture-aot.wiki/odm)
+- [Four ODM Movement Tools Explained (venture-aot.wiki)](https://venture-aot.wiki/odm/skills)
+- [Venture AOT ODM Controls: Hooks and Boost Directions (venture-aot.wiki)](https://venture-aot.wiki/odm/odm-controls)
+- [Venture AOT Gas Burst: Forward and Backward Movement (venture-aot.wiki)](https://venture-aot.wiki/odm/gas-burst)
+- [Venture AOT Gas Management (venture-aot.wiki)](https://venture-aot.wiki/odm/gas-management)
+- [Venture AOT ODM Gear: Hooks, Momentum, and Routes (venture-aot.wiki)](https://venture-aot.wiki/odm/odm-gear)
+- [Venture AOT Hooks Not Working: Tension or Input? (venture-aot.wiki)](https://venture-aot.wiki/odm/hooks-not-working)
+- [Venture AOT Tutorial: Practice Hooks, Boost, and Returns (venture-aot.wiki)](https://venture-aot.wiki/guides/tutorial)
+- [Venture AOT: How to Play (venture-aot.wiki)](https://venture-aot.wiki/guides/how-to-play)
+- [Venture AOT Settings: Keybinds, Mobile Layout, and Appearance (venture-aot.wiki)](https://venture-aot.wiki/settings)
+- [Venture AOT Best ODM Gear: Generation One or Two (venture-aot.wiki)](https://venture-aot.wiki/tier-list/best-odm-gear)
+- [Venture AOT Tier Lists (venture-aot.wiki)](https://venture-aot.wiki/tier-list)
+- [AOT: Venture Wiki home (aotventure.wiki)](https://www.aotventure.wiki/)
+- [AOT Venture ODM Physics Controls (aotventure.wiki)](https://www.aotventure.wiki/controls/AOT-Venture-odm-physics-controls)
+- [AOT Venture Controls (aotventure.wiki)](https://www.aotventure.wiki/controls/AOT-Venture-controls)
+- [AOT Venture Keybinds (aotventure.wiki)](https://www.aotventure.wiki/controls/AOT-Venture-keybinds)
+- [AOT Venture Shift Lock (aotventure.wiki)](https://www.aotventure.wiki/controls/AOT-Venture-shift-lock)
+- [AOT Venture ODM Movement Guide (aotventure.wiki)](https://www.aotventure.wiki/guide/AOT-Venture-odm-movement-guide)
+- [AOT Venture How to Use ODM Gear (aotventure.wiki)](https://www.aotventure.wiki/guide/AOT-Venture-how-to-use-odm)
+- [AOT Venture How to Play (aotventure.wiki)](https://www.aotventure.wiki/guide/AOT-Venture-how-to-play)
+- [AOT Venture Mobile Gameplay (aotventure.wiki)](https://www.aotventure.wiki/mobile/AOT-Venture-mobile-gameplay)
+- [AOT Venture Mobile ODM Tips (aotventure.wiki)](https://www.aotventure.wiki/mobile/AOT-Venture-mobile-ODM-tips)
+- [AOT Venture Mobile Update (aotventure.wiki)](https://www.aotventure.wiki/mobile/AOT-Venture-mobile-update)
+- [AOT Venture Attack Titan combat guide (aotventure.wiki)](https://www.aotventure.wiki/titans/AOT-Venture-attack-titan)
+- [Venture AOT codes (Destructoid)](https://www.destructoid.com/venture-aot-codes/)
+- [Retake: Controls & Bulletin Board (Roblox DevForum)](https://devforum.roblox.com/t/retake-controls-bulletin-board/1737375)
+- [Attack on Titan Revolution controls (Gamezebo)](https://www.gamezebo.com/walkthroughs/attack-on-titan-revolution-controls/)
+- [Roblox Attack on Titan Revolution starter guide (The Nerd Stash)](https://thenerdstash.com/roblox-attack-on-titan-revolution-starter-guide)
+- [AoT Revolution beginners guide (unofficial wiki)](https://attack-on-titan-revolution-wiki.pages.dev/beginners-guide)
+- [AoT Revolution ODM gear (unofficial wiki)](https://attack-on-titan-revolution-wiki.pages.dev/odm-gear)
+- [Attack on Titan Revolution ODM Gear Guide (Roonby)](https://roonby.com/2024/07/18/attack-on-titan-revolution-odm-gear-guide/)
+- [AoT Revolution fastest way to upgrade ODM gear (ItemLevel)](https://itemlevel.net/aot-revolution-fastest-way-to-upgrade-odm-gear)
+- [Attack on Titan Revolution controls guide (TryHard Guides)](https://tryhardguides.com/attack-on-titan-revolution-controls-guide-pc-xbox-playstation/)
+- [Best Roblox Attack on Titan games (Gamepur)](https://www.gamepur.com/guides/best-roblox-attack-on-titan-games)
+- [AoT: Last Breath (Roblox game page)](https://www.roblox.com/games/3224790922)
+- [Best ODM gear tier list in Untitled Attack on Titan (ItemLevel)](https://itemlevel.net/best-odm-gear-tier-list-in-untitled-attack-on-titan-roblox/)
+- [Attack on Titan: Freedom War codes and tips (SuperCheats)](https://www.supercheats.com/attack-on-titan-freedom-war-codes-tips)
+- [AOT: Grand Rising, ODM gear testing (All Things How)](https://allthings.how/aot-grand-rising-on-roblox-beast-titan-animations-and-odm-gear-testing/)
+- [Attack on titan ODM gear movement feedback (Roblox DevForum)](https://devforum.roblox.com/t/attack-on-titan-odm-gear-movement-feedback/3362176)
+- [ODM Gear Movement Help (Roblox DevForum)](https://devforum.roblox.com/t/odm-gear-movement-help/929684)
+
 ## Sources
 
 - [Attack on Titan Revolution ODM gear guide (Gamezebo)](https://www.gamezebo.com/walkthroughs/attack-on-titan-revolution-odm-gear/)
