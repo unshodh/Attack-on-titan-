@@ -5,7 +5,59 @@ L=c.c_void_p(lib.luaL_newstate())
 lib.luaL_openlibs(L)
 s=open('src/client/ODM/SkyRun.client.lua',encoding='utf-8').read()
 assert lib.luaL_loadstring(L,s.encode())==0
-test=s[s.index('local function crossed'):s.index('listen(Run.PreSimulation',s.index('local function reelLength'))]+s[s.index('local function smooth'):s.index('local joints, originals')]+"""
+test=s[s.index('local function crossed'):s.index('listen(Run.PreSimulation',s.index('local function reelLength'))]+s[s.index('local function smooth'):s.index('local joints, originals')]+s[s.index('local function canSpend'):s.index('local wall,wallTime')]+'''
+local K={X="X",C="C",Q="Q",E="E",T="T"}
+local started,gas,hooks,held=true,100,{},{}
+local Enum={Material={Air="Air"}}
+local human={FloorMaterial="Air",MoveDirection={X=1,Y=0,Z=0,Magnitude=1}}
+local lastImpulse
+local root={AssemblyMass=2,AssemblyLinearVelocity={Dot=function() return 0 end},
+ ApplyImpulse=function(_,x) lastImpulse=x end}
+local course={}
+local workspace={Raycast=function() return {Instance={Parent=course,Name="Tower"},Normal={Y=0}} end}
+local Vector3={yAxis=1,new=function() return {Magnitude=30,Unit=setmetatable({Cross=function() return 1 end},{__mul=function(_,x) return x end}),Dot=function() return 0 end} end}
+'''+s[s.index('local wall,wallTime'):s.index('local function clear()')]+'''
+trick(K.X)
+assert(gas==82 and lastImpulse==110)
+trick(K.X)
+assert(gas==82)
+updateWall(0.7,{},true,nil)
+trick(K.C)
+assert(gas==70 and lastImpulse==58 and flipTime==0)
+trick(K.X)
+assert(gas==70)
+updateWall(0.1,{},true,{})
+assert(flipTime==nil)
+trick(K.C)
+assert(gas==70)
+hooks.Q={}
+trick(K.X)
+assert(gas==70)
+hooks.Q=nil
+human.FloorMaterial="Concrete"
+trick(K.X)
+assert(gas==70)
+held.T=true
+updateWall(0.5,{},true,nil)
+assert(wall and gas==63)
+updateWall(0.1,{},true,{})
+assert(not wall and wallLock>0 and gas==63)
+updateWall(0.1,{},true,nil)
+assert(not wall)
+stopTricks()
+assert(wall==nil and flipTime==nil)
+
+assert(not canSpend(false,nil,0,100,18))
+assert(not canSpend(true,{},0,100,18))
+assert(not canSpend(true,nil,0.2,100,18))
+assert(not canSpend(true,nil,0,17,18))
+assert(canSpend(true,nil,0,18,18))
+assert(wallEligible(22,0,0) and not wallEligible(21,0,0))
+assert(not wallEligible(45,30,0) and not wallEligible(45,0,1))
+assert(dashAmount(45)==55 and dashAmount(140)==25 and dashAmount(180)==0)
+local rot,curl=flipPose(0.28)
+assert(math.abs(rot+180)<1e-7 and curl==1)
+assert(flipPose(0)==0 and flipPose(0.6)==-360)
 assert(bankTarget(0,-50,10,-49,0.05)==1)
 assert(bankTarget(0,-50,-10,-49,0.05)==-1)
 assert(bankTarget(0,-50,0,-100,0.05)==0)
@@ -38,7 +90,9 @@ for i=1,10000 do
  local y=reelLength(b,x,span,4.25)
  assert(x+y>=span and x<=a and y<=b)
 end
-"""
+'''
 assert lib.luaL_loadstring(L,test.encode())==0
-assert lib.lua_pcallk(L,0,0,0,0,None)==0
-print("Lua 5.4 syntax, banking, FOV, smoothing, 6 crossing cases, single reel and 10000 paired reel cases passed")
+if lib.lua_pcallk(L,0,0,0,0,None):
+    lib.lua_tolstring.restype=c.c_char_p
+    raise AssertionError(lib.lua_tolstring(L,-1,None))
+print("Lua 5.4 syntax, trick math and mocked transitions, banking, FOV, smoothing, 6 crossing cases, single reel and 10000 paired reel cases passed")
