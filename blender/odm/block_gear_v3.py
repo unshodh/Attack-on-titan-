@@ -327,20 +327,21 @@ def make_shape(name, shape, size, matrix, mat):
         ob = bpy.context.active_object
         ob.scale = (sx, sy, sz)
         bpy.ops.object.transform_apply(scale=True)
-        bevel(ob, min(0.02, min(size) * 0.25))
+        if name.startswith("Body_"):
+            bevel(ob, 0.06)  # Roblox's blocky R15 body parts have rounded edges
     elif shape == "Cylinder":
         d = min(sy, sz)
         bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=d / 2, depth=sx, rotation=(0, PI / 2, 0))
         ob = bpy.context.active_object
         bpy.ops.object.transform_apply(rotation=True)
-        bevel(ob, min(0.015, d * 0.1, sx * 0.2))
     else:
         d = min(size)
         bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=d / 2)
         ob = bpy.context.active_object
     ob.name = name
     ob.matrix_world = R2B @ matrix
-    bpy.ops.object.shade_smooth()
+    if shape != "Block" or name.startswith("Body_"):
+        bpy.ops.object.shade_smooth()  # gear blocks stay flat-shaded, like Roblox Parts
     ob.data.materials.append(mat)
     return ob
 
@@ -359,6 +360,8 @@ for name, (centre, size) in R15.items():
     ob = make_shape("Body_" + name, "Block", size, roblox_matrix(centre, (0, 0, 0)),
                     material("body_" + name, UNIFORM[name], 0.0, 0.8))
     ob.modifiers["Bevel"].width = 0.06 if name != "Head" else 0.25
+# Gear parts get no bevel: Roblox Parts have sharp edges, so the renders show
+# them as they will look in game.
 
 for i, p in enumerate(PIECES):
     make_shape("%03d_%s" % (i, p["name"]), p["shape"], p["size"], roblox_matrix(p["pos"], p["rot"]),
