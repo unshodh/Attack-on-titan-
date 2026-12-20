@@ -43,3 +43,11 @@ For a wall run, swing into the outside lane beyond the right towers. Travel para
 Try a sideways dodge after dropping a hook, then flip high above the ground. Check that reattaching cancels the rotation and that R restores gas, cooldowns and the pose. The HUD shows the active move. Grounded attempts and attempts while hooked should spend no maneuver gas.
 
 The Lua harness checks maneuver math and simulates input, fuel, cooldowns and interruptions with mock objects. It cannot validate Studio collisions, visual alignment, or impulse feel.
+
+## Moving target drill
+
+After gate 3, aim for the gold bar at 35 studs above the ground, halfway to gate 4. It moves left and right. Approach from the spawn side. Click just before reaching the bar or press Z airborne to spin for 10 gas. Each attack spends one of six uses, including misses. B replaces the pair in 0.85 seconds. R resets the drill.
+
+The bar flashes cyan on a hit. Check that staying close scores only once per attack, approaching from the far side shows WRONG SIDE, and a late or distant cut shows OUT OF REACH. Try the sixth cut and check that replacement restores the blades.
+
+This local drill uses a swept reach estimate from the character root relative to the moving bar during 15–82% of each swing. Reach is 7 studs for a cut and 9 for a spin. The practice blades and target are visual guides. Actual blade contact, obstacles, enemy attacks and multiplayer damage validation are outside this drill. The tests simulate moving targets at 15, 30, 60 and 144 FPS.
