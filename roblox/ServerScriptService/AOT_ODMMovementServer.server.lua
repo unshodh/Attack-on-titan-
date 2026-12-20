@@ -3,7 +3,9 @@
 -- Requires: ReplicatedStorage/AOT_Shared/AOT_ODMConfig, AOT_ODMPhysics
 --
 -- Server responsibilities:
---   * validates every hook request (range, line of sight, cooldown, gas, gear)
+--   * validates every hook request (range, cooldown, gas, gear) and casts its
+--     own ray from the character: the hook catches the first thing on that line
+--   * flies every hook out visibly; a miss flies to full range and winds back
 --   * owns the hook anchors and cables, so every player sees them
 --   * owns gas: drains it while hooked/boosting, regenerates it on the ground
 --   * warns (never kicks) about sustained impossible speeds
@@ -52,6 +54,13 @@ type SideState = {
 	anchorConnection: RBXScriptConnection?,
 	lastFire: number,
 	requestId: number, -- bumped on release so in-flight hooks are cancelled
+	flight: Flight?, -- the hook while it flies out (or winds back after a miss)
+}
+
+type Flight = {
+	anchor: Attachment,
+	beam: Beam?,
+	connection: RBXScriptConnection?,
 }
 
 type PlayerState = {
@@ -119,9 +128,25 @@ local function setGas(state: PlayerState, gas: number)
 	end
 end
 
+local function stopFlight(sideState: SideState)
+	local flight = sideState.flight
+	if not flight then
+		return
+	end
+	sideState.flight = nil
+	if flight.connection then
+		flight.connection:Disconnect()
+	end
+	if flight.beam then
+		flight.beam:Destroy()
+	end
+	flight.anchor:Destroy()
+end
+
 local function releaseSide(state: PlayerState, side: string)
 	local sideState = state.sides[side]
 	sideState.requestId += 1
+	stopFlight(sideState)
 	if sideState.anchorConnection then
 		sideState.anchorConnection:Disconnect()
 		sideState.anchorConnection = nil
@@ -193,26 +218,26 @@ local function createCable(state: PlayerState, side: string, anchor: Attachment)
 	return beam
 end
 
--- Places the anchor at the server's own raycast result, never at the client's
--- requested point.
-local function attachHook(state: PlayerState, side: string, result: RaycastResult)
-	local sideState = state.sides[side]
-	local hitPart = result.Instance
+local function debugReject(player: Player, reason: string)
+	if Config.DebugHookRejections and RunService:IsStudio() then
+		print(("[AOT ODM] %s's hook was refused: %s"):format(player.Name, reason))
+	end
+end
 
-	local anchor = Instance.new("Attachment")
-	anchor.Name = ("ODM_Anchor_%s_%s"):format(state.character.Name, side)
+-- Turns a flown-out hook into an attached anchor on the part it hit.
+local function attachHook(state: PlayerState, side: string, anchor: Attachment, beam: Beam?, hitPart: BasePart, hitPosition: Vector3)
+	local sideState = state.sides[side]
 	if hitPart:IsA("Terrain") then
-		anchor.Position = result.Position
-		anchor.Parent = workspace.Terrain
+		anchor.WorldPosition = hitPosition
 	else
 		-- Parenting to the hit part makes the hook follow moving targets
 		-- such as Titans.
-		anchor.Position = hitPart.CFrame:PointToObjectSpace(result.Position)
 		anchor.Parent = hitPart
+		anchor.Position = hitPart.CFrame:PointToObjectSpace(hitPosition)
 	end
 
 	sideState.anchor = anchor
-	sideState.beam = createCable(state, side, anchor)
+	sideState.beam = beam
 	sideState.anchorValue.Value = anchor
 
 	-- If the hooked part is destroyed (building collapse, dead Titan), let go.
@@ -226,10 +251,19 @@ end
 
 local function onFireHook(player: Player, side: any, target: any)
 	local state = states[player]
-	if not state or not isValidSide(side) or not isFiniteVector(target) then
+	if not state then
+		debugReject(player, "no ODM state. Is the character R15, and has it finished spawning?")
 		return
 	end
-	if not isAlive(state) or not hasRequiredGear(state) or state.gas <= 0 then
+	if not isValidSide(side) or not isFiniteVector(target) or not isAlive(state) then
+		return
+	end
+	if not hasRequiredGear(state) then
+		debugReject(player, "RequireEquippedGear is on, and the character has no " .. Config.RequiredGearAccessoryName)
+		return
+	end
+	if state.gas <= 0 then
+		debugReject(player, "out of gas (refill at a SUPPLY wagon)")
 		return
 	end
 	if state.character:GetAttribute(Config.GrabbedAttribute) then
@@ -247,37 +281,80 @@ local function onFireHook(player: Player, side: any, target: any)
 	local offset = target - origin
 	local distance = offset.Magnitude
 	if distance < Config.MinHookRange or distance > Config.MaxHookRange + Config.HookServerTolerance then
+		debugReject(player, ("aim point %.0f studs away (allowed %d to %d)"):format(distance, Config.MinHookRange, Config.MaxHookRange))
 		return
 	end
+	local direction = offset.Unit
 
+	-- The server's own cast decides what the hook catches: the first thing on
+	-- the line from the character toward the aim point, within range.
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = characterExclusionList()
 	params.IgnoreWater = true
+	local result = workspace:Raycast(origin, direction * Config.MaxHookRange, params)
 
-	local castLength = math.min(distance + Config.HookServerTolerance, Config.MaxHookRange)
-	local result = workspace:Raycast(origin, offset.Unit * castLength, params)
-	if not result then
-		return
-	end
-	if (result.Position - target).Magnitude > Config.HookServerTolerance then
-		return -- something is in the way, or the client asked for a point it cannot reach
-	end
-	if hasNoHookTag(result.Instance) then
-		return
+	local hitPart: BasePart? = nil
+	local hitLocal = Vector3.zero -- hit point in the part's space (world space for Terrain)
+	if result and not hasNoHookTag(result.Instance) and (result.Position - origin).Magnitude >= Config.MinHookRange then
+		hitPart = result.Instance :: BasePart
+		hitLocal = if result.Instance:IsA("Terrain") then result.Position else result.Instance.CFrame:PointToObjectSpace(result.Position)
 	end
 
-	-- Replace any existing hook on this side, then wait for the hook's flight.
+	-- Replace any existing hook on this side, then fly the new one out.
 	releaseSide(state, side)
 	local requestId = sideState.requestId
-	task.delay((result.Position - origin).Magnitude / Config.HookTravelSpeed, function()
-		if states[player] ~= state or sideState.requestId ~= requestId then
-			return -- released or respawned while the hook was flying
-		end
-		if not isAlive(state) or result.Instance.Parent == nil then
+
+	local anchor = Instance.new("Attachment")
+	anchor.Name = ("ODM_Anchor_%s_%s"):format(state.character.Name, side)
+	anchor.Parent = workspace.Terrain
+	anchor.WorldPosition = origin
+	local beam = createCable(state, side, anchor)
+	local flight: Flight = { anchor = anchor, beam = beam, connection = nil }
+	sideState.flight = flight
+
+	local missPoint = origin + direction * Config.MaxHookRange
+	local retracting = false
+	flight.connection = RunService.Heartbeat:Connect(function(dt)
+		if states[player] ~= state or sideState.requestId ~= requestId or sideState.flight ~= flight or not isAlive(state) then
+			if sideState.flight == flight then
+				stopFlight(sideState)
+			end
 			return
 		end
-		attachHook(state, side, result)
+		local current = anchor.WorldPosition
+		if not retracting then
+			local destination = missPoint
+			if hitPart then
+				if hitPart.Parent == nil then
+					retracting = true -- the target vanished mid-flight
+					return
+				end
+				destination = if hitPart:IsA("Terrain") then hitLocal else hitPart.CFrame:PointToWorldSpace(hitLocal)
+			end
+			local toGo = destination - current
+			local step = Config.HookTravelSpeed * dt
+			if toGo.Magnitude > step then
+				anchor.WorldPosition = current + toGo.Unit * step
+			elseif hitPart then
+				sideState.flight = nil
+				if flight.connection then
+					flight.connection:Disconnect()
+				end
+				attachHook(state, side, anchor, beam, hitPart, destination)
+			else
+				anchor.WorldPosition = destination
+				retracting = true -- missed: wind back in
+			end
+		else
+			local toGo = state.root.Position - current
+			local step = Config.HookTravelSpeed * Config.HookRetractSpeedMultiplier * dt
+			if toGo.Magnitude <= step + 2 then
+				stopFlight(sideState)
+			else
+				anchor.WorldPosition = current + toGo.Unit * step
+			end
+		end
 	end)
 end
 
@@ -339,6 +416,7 @@ local function setupCharacter(player: Player, character: Model)
 			anchorConnection = nil,
 			lastFire = 0,
 			requestId = 0,
+			flight = nil,
 		}
 	end
 

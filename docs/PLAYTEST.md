@@ -46,6 +46,8 @@ Mark each one ✅ or ❌ and add a few words.
 
 **Gear and map**
 - [ ] Your character wears the uniform (tan jacket arms, white shirt and trousers, brown boots) and has gear: harness straps, belt, gas tanks on the back, a launcher on each hip, long blade boxes on the hips, and a blade in each hand.
+- [ ] Pressing Q or E always shoots a hook out from your hip. Aimed at nothing in range, it flies out and winds back.
+- [ ] Gas and blade bars sit at the bottom-left: blade segments drop with each hit, and gas shows a percentage.
 - [ ] CUSTOMIZE on the title screen shows your character, and each option (outfit, skin tone, regiment, cloak, hair) changes it straight away.
 - [ ] The district is misty and blue-grey, with giant trees in the field outside the Wall.
 - [ ] Titans have skin, hair and a big toothy grin, and a white diamond marks the nape when you're close.

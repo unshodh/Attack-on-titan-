@@ -17,9 +17,20 @@ local Config = {
 	MinHookRange = 4, -- closer than this is ignored (prevents self-snagging)
 	HookTravelSpeed = 650, -- hook flight speed; anchors after distance / speed
 	HookCooldown = 0.2, -- per-side minimum time between fire requests
-	-- Server tolerance between the client's requested point and the server's
-	-- own raycast hit. Covers latency and moving targets.
+	-- Extra reach the server allows on the client's requested point (latency).
 	HookServerTolerance = 6,
+	-- Hooks always fly out, even when nothing is in range: a miss flies to full
+	-- range and winds back in. The hook attaches to the first thing on the line
+	-- from your hips toward the crosshair (a ledge in the way catches it).
+	HookRetractSpeedMultiplier = 1.6, -- a missed hook winds back this much faster
+	-- Nape assist: aim within this many degrees of a titan's nape (and within
+	-- range) and the hook goes for the nape.
+	NapeAssistEnabled = true,
+	NapeAssistDegrees = 5,
+	TitanTag = "AOT_Titan",
+	NapePartName = "Nape",
+	-- Print why a hook request was refused to the Output window (Studio only).
+	DebugHookRejections = true,
 	-- Parts carrying this CollectionService tag (or a descendant of a model
 	-- carrying it) can never be hooked.
 	NoHookTag = "ODM_NoHook",

@@ -71,8 +71,17 @@ end
 
 local function buildPlaceholder(typeName: string, typeConfig): Model?
 	local description = Instance.new("HumanoidDescription")
-	description.WidthScale = typeConfig.BodyWidth
-	description.DepthScale = typeConfig.BodyWidth
+	-- Titans are deformed people: every placeholder gets its own build, from
+	-- skinny to bloated, often with an oversized head. The model is scaled to
+	-- the type's Height afterwards, so this only changes the proportions.
+	local rng = Random.new()
+	local build = rng:NextNumber(0.85, 1.35)
+	description.WidthScale = typeConfig.BodyWidth * build
+	description.DepthScale = typeConfig.BodyWidth * rng:NextNumber(0.9, 1.4)
+	description.HeightScale = rng:NextNumber(0.9, 1.05)
+	description.HeadScale = rng:NextNumber(1, 1.45)
+	description.BodyTypeScale = rng:NextNumber(0, 0.6)
+	description.ProportionScale = rng:NextNumber(0, 1)
 	for _, property in ipairs({
 		"HeadColor",
 		"TorsoColor",

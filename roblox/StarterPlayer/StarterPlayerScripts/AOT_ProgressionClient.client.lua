@@ -26,8 +26,8 @@ gui.Parent = player:WaitForChild("PlayerGui")
 
 local panel = Instance.new("Frame")
 panel.Name = "RankPanel"
-panel.AnchorPoint = Vector2.new(0, 1)
-panel.Position = UDim2.new(0, 12, 1, -12)
+panel.AnchorPoint = Vector2.new(0, 0)
+panel.Position = UDim2.new(0, 12, 0, 12)
 panel.Size = UDim2.fromOffset(230, 52)
 panel.BackgroundColor3 = Color3.fromRGB(18, 18, 20)
 panel.BackgroundTransparency = 0.35
@@ -95,8 +95,8 @@ end
 
 local function floatText(text: string)
 	local label = Instance.new("TextLabel")
-	label.AnchorPoint = Vector2.new(0, 1)
-	label.Position = UDim2.new(0, 16, 1, -72)
+	label.AnchorPoint = Vector2.new(0, 0)
+	label.Position = UDim2.new(0, 16, 0, 72)
 	label.Size = UDim2.fromOffset(200, 22)
 	label.BackgroundTransparency = 1
 	label.Font = Enum.Font.GothamBold
@@ -107,7 +107,7 @@ local function floatText(text: string)
 	label.Text = text
 	label.Parent = gui
 	local tween = TweenService:Create(label, TweenInfo.new(1.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Position = UDim2.new(0, 16, 1, -120),
+		Position = UDim2.new(0, 16, 0, 104),
 		TextTransparency = 1,
 		TextStrokeTransparency = 1,
 	})

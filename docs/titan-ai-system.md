@@ -57,7 +57,7 @@ Titans are placed in `Workspace/AOT_World/Runtime/Titans`.
 
 Until real titan models are imported, the builder makes a **placeholder**:
 - a standard Roblox R15 rig (`Players:CreateHumanoidModelFromDescription`), scaled to titan height with `Model:ScaleTo`
-- with a random skin tone, messy dark hair (some are bald) and a part-built face: a huge grin full of teeth, staring eyes, brows and a nose
+- with a random build (skinny to bloated, often with an oversized head), a random skin tone, messy dark hair (some are bald) and a part-built face: a huge grin full of teeth, staring eyes, brows and a nose
 - with a hidden **Nape** part. Players see a white diamond on it within 180 studs (`NapeMarkers` in `AOT_VFXConfig`). Set `ShowPlaceholderNape = true` to show the old red box instead
 
 Because it's a real R15 rig, it walks with Roblox's default R15 idle and walk animations, slowed to match its size.

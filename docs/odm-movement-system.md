@@ -23,23 +23,22 @@ The server script creates `ReplicatedStorage/AOT_Remotes` and its three RemoteEv
 
 Keys are set in `AOT_InputConfig.Bindings` (see [Xbox controller support](xbox-controller-support.md)).
 
-Hooks aim at the mouse cursor, or at the centre of the screen on touch, gamepad or shift-lock. On a gamepad, aim assist snaps the crosshair to a nearby valid hook point. Holding a hook keeps it attached and reels you in. Letting go detaches it. The crosshair is white when the target is in range and the server would accept it, and red otherwise.
+Hooks aim at the mouse cursor, or at the centre of the screen on touch, gamepad or shift-lock. Holding a hook keeps it attached and reels you in. Letting go detaches it.
 
-## Gear (placeholder)
+- **Hooks always fly out.** You see the hook and cable shoot from your hip. It catches the first thing on the line from your hips toward the crosshair, up to 220 studs. If nothing is in range, it flies to full range and winds back in.
+- **Crosshair:** white when a hook would catch something, red when it would miss.
+- **Nape assist:** aim within 5° of a titan's nape that's in range, and the hook goes for the nape (`NapeAssistEnabled`, `NapeAssistDegrees`).
+- **Aim assist (gamepad):** snaps to a nearby hookable point.
 
-Until the real ODM model is made in Blender, `ServerScriptService/AOT_ODMGear` (a Script) welds blockout gear to every R15 character:
-- belt, back motor unit and two gas tanks
-- a hook launcher on each hip; the cables shoot from `AOT_LeftCableOrigin` and `AOT_RightCableOrigin` on LowerTorso
-- a blade box by each thigh
-- a grip and blade in each hand; the blades hide while dull or reloading
+## Gear
 
-The parts are massless, don't collide, and hooks and slashes ignore them. When imported gear exists (`ServerStorage/AOT_ServerAssets/ODM`), the placeholder parts are skipped, but the cable origins stay. Without the gear script, cables fall back to the hands.
+The gear and harness on every character are built by `AOT_CharacterService`; see [Character look, ODM gear and customization](character-and-customization.md). The cables shoot from `AOT_LeftCableOrigin` and `AOT_RightCableOrigin` on LowerTorso, at the hip launchers. Without that script, cables fall back to the hands.
 
 ## How it works
 
 - **Client (feel):** every frame, the LocalScript reads the active anchors and calls `AOT_ODMPhysics.Step`, then writes the result to `HumanoidRootPart.AssemblyLinearVelocity`. The player's client already owns its character's physics in Roblox, so movement responds with no network delay.
 - **Rope model:** a rope never lengthens. While it is taut, any velocity away from the anchor is removed, which turns falling into a swing. With gas, the rope shortens at `ReelSpeed` and pulls you toward the anchor. Without gas, hooks still hold, so you can swing but not reel.
-- **Server (authority):** the server re-checks every hook request. It checks side name, number validity, cooldown, gas, alive state, optional gear requirement, range, and its *own* raycast from the character. It places the anchor at the server's hit point, not the client's. Anchors are Attachments parented to the hit part, so hooks follow moving targets such as Titans. If that part is destroyed, the hook releases. The server also draws the cables (Beams), so every player sees them.
+- **Server (authority):** the server re-checks every hook request. It checks side name, number validity, cooldown, gas, alive state, optional gear requirement and range, then casts its *own* ray from the character toward the aim point. The hook catches whatever that ray hits first, never the client's point. The server moves the flying hook every frame, so everyone sees it fly. In Studio, the Output window says why a hook was refused (`DebugHookRejections`). Anchors are Attachments parented to the hit part, so hooks follow moving targets such as Titans. If that part is destroyed, the hook releases. The server also draws the cables (Beams), so every player sees them.
 - **Gas:** owned by the server and stored in the character attribute `ODM_Gas`. It drains per attached hook and while boosting, and regenerates on the ground (`GroundGasRegenPerSecond`; set it to 0 once resupply stations exist).
 - **Anti-exploit:** the server logs a warning when a player stays faster than `MaxSpeed × ServerSpeedWarnMultiplier` for too long. It only warns and never kicks; tune the numbers before acting on these warnings.
 
@@ -62,7 +61,8 @@ To make it faster, raise `ReelSpeed`, `ReelPullAcceleration` and `MaxSpeed` toge
    - Aim at a building and hold Q: a cable appears and you're pulled in. Let go: the cable disappears.
    - Hook a high point, then let your character swing. Use both hooks one after the other to travel between buildings.
    - Hold Space in the air: you boost along the camera direction and the gas bar drains. Stand on the ground: gas refills.
-   - Aim at something more than 220 studs away: the crosshair turns red and nothing fires.
+   - Aim at something more than 220 studs away: the crosshair turns red, and the hook flies out to full range and winds back.
+   - Aim near a titan's nape: the hook catches the nape area.
    - Add the tag `ODM_NoHook` (Tag Editor) to a part: it can no longer be hooked.
    - Delete a hooked part while attached: the hook releases cleanly.
    - Die or reset while hooked: no cables or anchors are left behind (check Explorer for leftover `ODM_Anchor_*`).
@@ -72,7 +72,6 @@ To make it faster, raise `ReelSpeed`, `ReelPullAcceleration` and `MaxSpeed` toge
 ## Known limitations (v1)
 
 - No animations yet. The character uses the default fall pose while flying. Hook-throw and spin animations need animation assets.
-- Hooks attach after a short flight delay (`HookTravelSpeed`), but no flying-hook projectile is drawn yet.
 - No sound or gas-puff particle effects yet.
 - Holding Space while jumping also boosts, which spends a little gas.
 - `RequireEquippedGear` is off until the ODM Accessory templates are imported. Turn it on to require the `ODM_Belt` accessory from `AOT_ODMEquipmentService`.

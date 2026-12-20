@@ -21,9 +21,20 @@ local Config = {
 	MinHookRange = 4, -- closer than this is ignored (prevents self-snagging)
 	HookTravelSpeed = 650, -- hook flight speed; anchors after distance / speed
 	HookCooldown = 0.2, -- per-side minimum time between fire requests
-	-- Server tolerance between the client's requested point and the server's
-	-- own raycast hit. Covers latency and moving targets.
+	-- Extra reach the server allows on the client's requested point (latency).
 	HookServerTolerance = 6,
+	-- Hooks always fly out, even when nothing is in range: a miss flies to full
+	-- range and winds back in. The hook attaches to the first thing on the line
+	-- from your hips toward the crosshair (a ledge in the way catches it).
+	HookRetractSpeedMultiplier = 1.6, -- a missed hook winds back this much faster
+	-- Nape assist: aim within this many degrees of a titan's nape (and within
+	-- range) and the hook goes for the nape.
+	NapeAssistEnabled = true,
+	NapeAssistDegrees = 5,
+	TitanTag = "AOT_Titan",
+	NapePartName = "Nape",
+	-- Print why a hook request was refused to the Output window (Studio only).
+	DebugHookRejections = true,
 	-- Parts carrying this CollectionService tag (or a descendant of a model
 	-- carrying it) can never be hooked.
 	NoHookTag = "ODM_NoHook",
@@ -1152,7 +1163,9 @@ return Settings
 -- Requires: ReplicatedStorage/AOT_Shared/AOT_ODMConfig, AOT_ODMPhysics
 --
 -- Server responsibilities:
---   * validates every hook request (range, line of sight, cooldown, gas, gear)
+--   * validates every hook request (range, cooldown, gas, gear) and casts its
+--     own ray from the character: the hook catches the first thing on that line
+--   * flies every hook out visibly; a miss flies to full range and winds back
 --   * owns the hook anchors and cables, so every player sees them
 --   * owns gas: drains it while hooked/boosting, regenerates it on the ground
 --   * warns (never kicks) about sustained impossible speeds
@@ -1201,6 +1214,13 @@ type SideState = {
 	anchorConnection: RBXScriptConnection?,
 	lastFire: number,
 	requestId: number, -- bumped on release so in-flight hooks are cancelled
+	flight: Flight?, -- the hook while it flies out (or winds back after a miss)
+}
+
+type Flight = {
+	anchor: Attachment,
+	beam: Beam?,
+	connection: RBXScriptConnection?,
 }
 
 type PlayerState = {
@@ -1268,9 +1288,25 @@ local function setGas(state: PlayerState, gas: number)
 	end
 end
 
+local function stopFlight(sideState: SideState)
+	local flight = sideState.flight
+	if not flight then
+		return
+	end
+	sideState.flight = nil
+	if flight.connection then
+		flight.connection:Disconnect()
+	end
+	if flight.beam then
+		flight.beam:Destroy()
+	end
+	flight.anchor:Destroy()
+end
+
 local function releaseSide(state: PlayerState, side: string)
 	local sideState = state.sides[side]
 	sideState.requestId += 1
+	stopFlight(sideState)
 	if sideState.anchorConnection then
 		sideState.anchorConnection:Disconnect()
 		sideState.anchorConnection = nil
@@ -1342,26 +1378,26 @@ local function createCable(state: PlayerState, side: string, anchor: Attachment)
 	return beam
 end
 
--- Places the anchor at the server's own raycast result, never at the client's
--- requested point.
-local function attachHook(state: PlayerState, side: string, result: RaycastResult)
-	local sideState = state.sides[side]
-	local hitPart = result.Instance
+local function debugReject(player: Player, reason: string)
+	if Config.DebugHookRejections and RunService:IsStudio() then
+		print(("[AOT ODM] %s's hook was refused: %s"):format(player.Name, reason))
+	end
+end
 
-	local anchor = Instance.new("Attachment")
-	anchor.Name = ("ODM_Anchor_%s_%s"):format(state.character.Name, side)
+-- Turns a flown-out hook into an attached anchor on the part it hit.
+local function attachHook(state: PlayerState, side: string, anchor: Attachment, beam: Beam?, hitPart: BasePart, hitPosition: Vector3)
+	local sideState = state.sides[side]
 	if hitPart:IsA("Terrain") then
-		anchor.Position = result.Position
-		anchor.Parent = workspace.Terrain
+		anchor.WorldPosition = hitPosition
 	else
 		-- Parenting to the hit part makes the hook follow moving targets
 		-- such as Titans.
-		anchor.Position = hitPart.CFrame:PointToObjectSpace(result.Position)
 		anchor.Parent = hitPart
+		anchor.Position = hitPart.CFrame:PointToObjectSpace(hitPosition)
 	end
 
 	sideState.anchor = anchor
-	sideState.beam = createCable(state, side, anchor)
+	sideState.beam = beam
 	sideState.anchorValue.Value = anchor
 
 	-- If the hooked part is destroyed (building collapse, dead Titan), let go.
@@ -1375,10 +1411,19 @@ end
 
 local function onFireHook(player: Player, side: any, target: any)
 	local state = states[player]
-	if not state or not isValidSide(side) or not isFiniteVector(target) then
+	if not state then
+		debugReject(player, "no ODM state. Is the character R15, and has it finished spawning?")
 		return
 	end
-	if not isAlive(state) or not hasRequiredGear(state) or state.gas &lt;= 0 then
+	if not isValidSide(side) or not isFiniteVector(target) or not isAlive(state) then
+		return
+	end
+	if not hasRequiredGear(state) then
+		debugReject(player, "RequireEquippedGear is on, and the character has no " .. Config.RequiredGearAccessoryName)
+		return
+	end
+	if state.gas &lt;= 0 then
+		debugReject(player, "out of gas (refill at a SUPPLY wagon)")
 		return
 	end
 	if state.character:GetAttribute(Config.GrabbedAttribute) then
@@ -1396,37 +1441,80 @@ local function onFireHook(player: Player, side: any, target: any)
 	local offset = target - origin
 	local distance = offset.Magnitude
 	if distance &lt; Config.MinHookRange or distance &gt; Config.MaxHookRange + Config.HookServerTolerance then
+		debugReject(player, ("aim point %.0f studs away (allowed %d to %d)"):format(distance, Config.MinHookRange, Config.MaxHookRange))
 		return
 	end
+	local direction = offset.Unit
 
+	-- The server's own cast decides what the hook catches: the first thing on
+	-- the line from the character toward the aim point, within range.
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = characterExclusionList()
 	params.IgnoreWater = true
+	local result = workspace:Raycast(origin, direction * Config.MaxHookRange, params)
 
-	local castLength = math.min(distance + Config.HookServerTolerance, Config.MaxHookRange)
-	local result = workspace:Raycast(origin, offset.Unit * castLength, params)
-	if not result then
-		return
-	end
-	if (result.Position - target).Magnitude &gt; Config.HookServerTolerance then
-		return -- something is in the way, or the client asked for a point it cannot reach
-	end
-	if hasNoHookTag(result.Instance) then
-		return
+	local hitPart: BasePart? = nil
+	local hitLocal = Vector3.zero -- hit point in the part's space (world space for Terrain)
+	if result and not hasNoHookTag(result.Instance) and (result.Position - origin).Magnitude &gt;= Config.MinHookRange then
+		hitPart = result.Instance :: BasePart
+		hitLocal = if result.Instance:IsA("Terrain") then result.Position else result.Instance.CFrame:PointToObjectSpace(result.Position)
 	end
 
-	-- Replace any existing hook on this side, then wait for the hook's flight.
+	-- Replace any existing hook on this side, then fly the new one out.
 	releaseSide(state, side)
 	local requestId = sideState.requestId
-	task.delay((result.Position - origin).Magnitude / Config.HookTravelSpeed, function()
-		if states[player] ~= state or sideState.requestId ~= requestId then
-			return -- released or respawned while the hook was flying
-		end
-		if not isAlive(state) or result.Instance.Parent == nil then
+
+	local anchor = Instance.new("Attachment")
+	anchor.Name = ("ODM_Anchor_%s_%s"):format(state.character.Name, side)
+	anchor.Parent = workspace.Terrain
+	anchor.WorldPosition = origin
+	local beam = createCable(state, side, anchor)
+	local flight: Flight = { anchor = anchor, beam = beam, connection = nil }
+	sideState.flight = flight
+
+	local missPoint = origin + direction * Config.MaxHookRange
+	local retracting = false
+	flight.connection = RunService.Heartbeat:Connect(function(dt)
+		if states[player] ~= state or sideState.requestId ~= requestId or sideState.flight ~= flight or not isAlive(state) then
+			if sideState.flight == flight then
+				stopFlight(sideState)
+			end
 			return
 		end
-		attachHook(state, side, result)
+		local current = anchor.WorldPosition
+		if not retracting then
+			local destination = missPoint
+			if hitPart then
+				if hitPart.Parent == nil then
+					retracting = true -- the target vanished mid-flight
+					return
+				end
+				destination = if hitPart:IsA("Terrain") then hitLocal else hitPart.CFrame:PointToWorldSpace(hitLocal)
+			end
+			local toGo = destination - current
+			local step = Config.HookTravelSpeed * dt
+			if toGo.Magnitude &gt; step then
+				anchor.WorldPosition = current + toGo.Unit * step
+			elseif hitPart then
+				sideState.flight = nil
+				if flight.connection then
+					flight.connection:Disconnect()
+				end
+				attachHook(state, side, anchor, beam, hitPart, destination)
+			else
+				anchor.WorldPosition = destination
+				retracting = true -- missed: wind back in
+			end
+		else
+			local toGo = state.root.Position - current
+			local step = Config.HookTravelSpeed * Config.HookRetractSpeedMultiplier * dt
+			if toGo.Magnitude &lt;= step + 2 then
+				stopFlight(sideState)
+			else
+				anchor.WorldPosition = current + toGo.Unit * step
+			end
+		end
 	end)
 end
 
@@ -1488,6 +1576,7 @@ local function setupCharacter(player: Player, character: Model)
 			anchorConnection = nil,
 			lastFire = 0,
 			requestId = 0,
+			flight = nil,
 		}
 	end
 
@@ -2701,8 +2790,17 @@ end
 
 local function buildPlaceholder(typeName: string, typeConfig): Model?
 	local description = Instance.new("HumanoidDescription")
-	description.WidthScale = typeConfig.BodyWidth
-	description.DepthScale = typeConfig.BodyWidth
+	-- Titans are deformed people: every placeholder gets its own build, from
+	-- skinny to bloated, often with an oversized head. The model is scaled to
+	-- the type's Height afterwards, so this only changes the proportions.
+	local rng = Random.new()
+	local build = rng:NextNumber(0.85, 1.35)
+	description.WidthScale = typeConfig.BodyWidth * build
+	description.DepthScale = typeConfig.BodyWidth * rng:NextNumber(0.9, 1.4)
+	description.HeightScale = rng:NextNumber(0.9, 1.05)
+	description.HeadScale = rng:NextNumber(1, 1.45)
+	description.BodyTypeScale = rng:NextNumber(0, 0.6)
+	description.ProportionScale = rng:NextNumber(0, 1)
 	for _, property in ipairs({
 		"HeadColor",
 		"TorsoColor",
@@ -4774,11 +4872,16 @@ hud.ResetOnSpawn = false
 hud.IgnoreGuiInset = true -- so crosshair positions match viewport coordinates
 hud.Parent = player:WaitForChild("PlayerGui")
 
+-- Gear HUD, bottom-left: the gas bar here, the blade bar above it
+-- (AOT_CombatClient). Both have a small icon drawn from frames.
+local GAS_COLOR = Color3.fromRGB(120, 196, 236)
+local GAS_LOW_COLOR = Color3.fromRGB(220, 90, 70)
+
 local gasBack = Instance.new("Frame")
 gasBack.Name = "GasBar"
-gasBack.AnchorPoint = Vector2.new(0.5, 1)
-gasBack.Position = UDim2.new(0.5, 0, 1, -24)
-gasBack.Size = UDim2.fromOffset(260, 10)
+gasBack.AnchorPoint = Vector2.new(0, 1)
+gasBack.Position = UDim2.new(0, 58, 1, -26)
+gasBack.Size = UDim2.fromOffset(250, 12)
 gasBack.BackgroundColor3 = Color3.fromRGB(20, 20, 22)
 gasBack.BackgroundTransparency = 0.35
 gasBack.BorderSizePixel = 0
@@ -4788,16 +4891,17 @@ Instance.new("UICorner", gasBack).CornerRadius = UDim.new(1, 0)
 local gasFill = Instance.new("Frame")
 gasFill.Name = "Fill"
 gasFill.Size = UDim2.fromScale(1, 1)
-gasFill.BackgroundColor3 = Color3.fromRGB(225, 230, 235)
+gasFill.BackgroundColor3 = GAS_COLOR
 gasFill.BorderSizePixel = 0
 gasFill.Parent = gasBack
 Instance.new("UICorner", gasFill).CornerRadius = UDim.new(1, 0)
 
 local gasLabel = Instance.new("TextLabel")
 gasLabel.Name = "Label"
-gasLabel.AnchorPoint = Vector2.new(0.5, 1)
-gasLabel.Position = UDim2.new(0.5, 0, 0, -4)
+gasLabel.AnchorPoint = Vector2.new(0, 1)
+gasLabel.Position = UDim2.new(0, 0, 0, -3)
 gasLabel.Size = UDim2.fromOffset(120, 16)
+gasLabel.TextXAlignment = Enum.TextXAlignment.Left
 gasLabel.BackgroundTransparency = 1
 gasLabel.Font = Enum.Font.GothamMedium
 gasLabel.TextSize = 13
@@ -4805,6 +4909,33 @@ gasLabel.TextColor3 = Color3.fromRGB(235, 235, 235)
 gasLabel.TextStrokeTransparency = 0.6
 gasLabel.Text = "GAS"
 gasLabel.Parent = gasBack
+
+-- Gas canister icon: a tank with a valve on top.
+local gasIcon = Instance.new("Frame")
+gasIcon.Name = "GasIcon"
+gasIcon.AnchorPoint = Vector2.new(0, 1)
+gasIcon.Position = UDim2.new(0, 24, 1, -22)
+gasIcon.Size = UDim2.fromOffset(24, 30)
+gasIcon.BackgroundTransparency = 1
+gasIcon.Parent = hud
+local tank = Instance.new("Frame")
+tank.AnchorPoint = Vector2.new(0.5, 1)
+tank.Position = UDim2.fromScale(0.5, 1)
+tank.Size = UDim2.fromOffset(16, 22)
+tank.BackgroundColor3 = GAS_COLOR
+tank.BorderSizePixel = 0
+tank.Parent = gasIcon
+Instance.new("UICorner", tank).CornerRadius = UDim.new(0, 5)
+local tankStroke = Instance.new("UIStroke", tank)
+tankStroke.Color = Color3.fromRGB(10, 10, 12)
+tankStroke.Transparency = 0.3
+local valve = Instance.new("Frame")
+valve.AnchorPoint = Vector2.new(0.5, 1)
+valve.Position = UDim2.new(0.5, 0, 1, -22)
+valve.Size = UDim2.fromOffset(6, 6)
+valve.BackgroundColor3 = Color3.fromRGB(200, 200, 205)
+valve.BorderSizePixel = 0
+valve.Parent = gasIcon
 
 local crosshair = Instance.new("Frame")
 crosshair.Name = "Crosshair"
@@ -4856,39 +4987,77 @@ local function hasNoHookTag(instance: Instance): boolean
 	return false
 end
 
--- Mirrors the server's checks so the crosshair only shows "in range" for
--- hooks the server will accept.
+-- Mirrors the server: the hook catches the first thing on the line from the
+-- character toward the aim point. Returns that point if it's within range.
+local function hookPointToward(rootPart: BasePart, aimPoint: Vector3, params: RaycastParams): Vector3?
+	local offset = aimPoint - rootPart.Position
+	if offset.Magnitude &lt; 1e-3 then
+		return nil
+	end
+	local hit = workspace:Raycast(rootPart.Position, offset.Unit * Config.MaxHookRange, params)
+	if not hit or hasNoHookTag(hit.Instance) then
+		return nil
+	end
+	if (hit.Position - rootPart.Position).Magnitude &lt; Config.MinHookRange then
+		return nil
+	end
+	return hit.Position
+end
+
 local function validateAim(rootPart: BasePart, origin: Vector3, direction: Vector3, reach: number, params: RaycastParams): Vector3?
 	local aimHit = workspace:Raycast(origin, direction * reach, params)
-	if not aimHit or hasNoHookTag(aimHit.Instance) then
-		return nil
-	end
+	local aimPoint = aimHit and aimHit.Position or origin + direction * reach
+	return hookPointToward(rootPart, aimPoint, params)
+end
 
-	local offset = aimHit.Position - rootPart.Position
-	local distance = offset.Magnitude
-	if distance &lt; Config.MinHookRange or distance &gt; Config.MaxHookRange then
+-- Nape assist: the nape of the titan closest to the crosshair, if it's within
+-- NapeAssistDegrees of the aim and in range.
+local function napeAssistPoint(rootPart: BasePart, origin: Vector3, direction: Vector3): Vector3?
+	if not Config.NapeAssistEnabled then
 		return nil
 	end
+	local best, bestAngle = nil, math.rad(Config.NapeAssistDegrees)
+	for _, titan in ipairs(CollectionService:GetTagged(Config.TitanTag)) do
+		local nape = titan:FindFirstChild(Config.NapePartName, true)
+		if not (nape and nape:IsA("BasePart")) then
+			continue
+		end
+		if (nape.Position - rootPart.Position).Magnitude &gt; Config.MaxHookRange then
+			continue
+		end
+		local toNape = nape.Position - origin
+		local angle = math.acos(math.clamp(toNape.Unit:Dot(direction), -1, 1))
+		if angle &lt; bestAngle then
+			best, bestAngle = nape.Position, angle
+		end
+	end
+	return best
+end
 
-	-- The server casts from the character, not the camera: check the same line.
-	local lineHit = workspace:Raycast(rootPart.Position, offset.Unit * math.min(distance + 1, Config.MaxHookRange), params)
-	if not lineHit or (lineHit.Position - aimHit.Position).Magnitude &gt; Config.HookServerTolerance * 0.5 then
-		return nil
-	end
-	return aimHit.Position
+local function aimParams(): RaycastParams
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = characterExclusionList()
+	params.IgnoreWater = true
+	return params
 end
 
 local function findHookTarget(): Vector3?
 	if not root then
 		return nil
 	end
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = characterExclusionList()
-	params.IgnoreWater = true
+	local params = aimParams()
 
 	local screenPoint = getAimScreenPoint()
 	local ray = camera:ViewportPointToRay(screenPoint.X, screenPoint.Y)
+	local napePoint = napeAssistPoint(root :: BasePart, ray.Origin, ray.Direction)
+	if napePoint then
+		local target = hookPointToward(root :: BasePart, napePoint, params)
+		if target then
+			return target
+		end
+	end
+
 	local reach = Config.MaxHookRange + (camera.CFrame.Position - root.Position).Magnitude
 	local target = validateAim(root :: BasePart, ray.Origin, ray.Direction, reach, params)
 	if target or not (InputConfig.AimAssistEnabled and Settings.Get("AimAssist") and InputMode.IsGamepad()) then
@@ -4912,6 +5081,23 @@ local function findHookTarget(): Vector3?
 	return nil
 end
 
+-- Where to send a hook that has nothing in range to catch: full range along
+-- the aim. The server flies it out and winds it back in.
+local function missPoint(): Vector3?
+	if not root then
+		return nil
+	end
+	local screenPoint = getAimScreenPoint()
+	local ray = camera:ViewportPointToRay(screenPoint.X, screenPoint.Y)
+	local aimHit = workspace:Raycast(ray.Origin, ray.Direction * 2000, aimParams())
+	local aimPoint = aimHit and aimHit.Position or ray.Origin + ray.Direction * 2000
+	local offset = aimPoint - root.Position
+	if offset.Magnitude &lt; 1e-3 then
+		return nil
+	end
+	return root.Position + offset.Unit * Config.MaxHookRange
+end
+
 -- Input -----------------------------------------------------------------------
 
 local function handleHook(side: string, inputState: Enum.UserInputState)
@@ -4920,7 +5106,8 @@ local function handleHook(side: string, inputState: Enum.UserInputState)
 			return Enum.ContextActionResult.Pass
 		end
 		held[side] = true
-		local target = findHookTarget()
+		-- Always fire: a hook with nothing to catch still flies out and back.
+		local target = findHookTarget() or missPoint()
 		if target then
 			fireHookRemote:FireServer(side, target)
 		end
@@ -5027,7 +5214,9 @@ RunService.Heartbeat:Connect(function(dt)
 	local maxGas = character and character:GetAttribute(Config.MaxGasAttribute) or Config.MaxGas
 	local gasFraction = math.clamp(gas / maxGas, 0, 1)
 	gasFill.Size = UDim2.fromScale(gasFraction, 1)
-	gasFill.BackgroundColor3 = gasFraction &gt; 0.2 and Color3.fromRGB(225, 230, 235) or Color3.fromRGB(220, 90, 70)
+	gasFill.BackgroundColor3 = gasFraction &gt; 0.2 and GAS_COLOR or GAS_LOW_COLOR
+	tank.BackgroundColor3 = gasFill.BackgroundColor3
+	gasLabel.Text = ("GAS  %d%%"):format(math.floor(gasFraction * 100 + 0.5))
 
 	local target = findHookTarget()
 	local aimPoint = getAimScreenPoint()
@@ -5153,17 +5342,94 @@ hud.ResetOnSpawn = false
 hud.IgnoreGuiInset = true
 hud.Parent = player:WaitForChild("PlayerGui")
 
+-- Blade HUD, bottom-left above the gas bar: one segment per hit of blade
+-- durability, then one small blade icon per spare set.
+local BLADE_COLOR = Color3.fromRGB(236, 236, 240)
+local BLADE_EMPTY = Color3.fromRGB(40, 40, 44)
+
+local bladeIcon = Instance.new("Frame")
+bladeIcon.Name = "BladeIcon"
+bladeIcon.AnchorPoint = Vector2.new(0, 1)
+bladeIcon.Position = UDim2.new(0, 24, 1, -64)
+bladeIcon.Size = UDim2.fromOffset(24, 30)
+bladeIcon.BackgroundTransparency = 1
+bladeIcon.Parent = hud
+for index = 0, 1 do
+	-- Two crossed blades.
+	local blade = Instance.new("Frame")
+	blade.AnchorPoint = Vector2.new(0.5, 0.5)
+	blade.Position = UDim2.fromScale(0.5, 0.5)
+	blade.Size = UDim2.fromOffset(5, 28)
+	blade.Rotation = index == 0 and 30 or -30
+	blade.BackgroundColor3 = BLADE_COLOR
+	blade.BorderSizePixel = 0
+	blade.Parent = bladeIcon
+	local stroke = Instance.new("UIStroke", blade)
+	stroke.Color = Color3.fromRGB(10, 10, 12)
+	stroke.Transparency = 0.3
+end
+
+local bladeBar = Instance.new("Frame")
+bladeBar.Name = "Blades"
+bladeBar.AnchorPoint = Vector2.new(0, 1)
+bladeBar.Position = UDim2.new(0, 58, 1, -68)
+bladeBar.Size = UDim2.fromOffset(250, 14)
+bladeBar.BackgroundTransparency = 1
+bladeBar.Parent = hud
+local segmentRow = Instance.new("Frame")
+segmentRow.Name = "Segments"
+segmentRow.Size = UDim2.new(1, 0, 1, 0)
+segmentRow.BackgroundTransparency = 1
+segmentRow.Parent = bladeBar
+local segmentLayout = Instance.new("UIListLayout")
+segmentLayout.FillDirection = Enum.FillDirection.Horizontal
+segmentLayout.Padding = UDim.new(0, 3)
+segmentLayout.SortOrder = Enum.SortOrder.LayoutOrder
+segmentLayout.Parent = segmentRow
+
 local bladeLabel = Instance.new("TextLabel")
-bladeLabel.Name = "Blades"
-bladeLabel.AnchorPoint = Vector2.new(0.5, 1)
-bladeLabel.Position = UDim2.new(0.5, 0, 1, -54)
-bladeLabel.Size = UDim2.fromOffset(260, 18)
+bladeLabel.Name = "Label"
+bladeLabel.AnchorPoint = Vector2.new(0, 1)
+bladeLabel.Position = UDim2.new(0, 0, 0, -3)
+bladeLabel.Size = UDim2.fromOffset(250, 16)
 bladeLabel.BackgroundTransparency = 1
 bladeLabel.Font = Enum.Font.GothamMedium
-bladeLabel.TextSize = 14
+bladeLabel.TextSize = 13
 bladeLabel.TextColor3 = Color3.fromRGB(235, 235, 235)
 bladeLabel.TextStrokeTransparency = 0.6
-bladeLabel.Parent = hud
+bladeLabel.TextXAlignment = Enum.TextXAlignment.Left
+bladeLabel.Parent = bladeBar
+
+local segments: { Frame } = {}
+local function setSegmentCount(count: number)
+	count = math.clamp(count, 1, 40)
+	if #segments == count then
+		return
+	end
+	for _, segment in ipairs(segments) do
+		segment:Destroy()
+	end
+	table.clear(segments)
+	local width = math.floor((250 - 3 * (count - 1)) / count)
+	for index = 1, count do
+		local segment = Instance.new("Frame")
+		segment.LayoutOrder = index
+		segment.Size = UDim2.new(0, width, 1, 0)
+		segment.BorderSizePixel = 0
+		segment.Parent = segmentRow
+		Instance.new("UICorner", segment).CornerRadius = UDim.new(0, 2)
+		segments[index] = segment
+	end
+end
+
+local function showBlades(durability: number, bladeMax: number, color: Color3)
+	setSegmentCount(bladeMax)
+	for index, segment in ipairs(segments) do
+		local full = index &lt;= durability
+		segment.BackgroundColor3 = full and color or BLADE_EMPTY
+		segment.BackgroundTransparency = full and 0 or 0.35
+	end
+end
 
 local popup = Instance.new("TextLabel")
 popup.Name = "HitPopup"
@@ -5312,6 +5578,7 @@ RunService.Heartbeat:Connect(function()
 	local character = player.Character
 	if not character then
 		bladeLabel.Text = ""
+		showBlades(0, #segments &gt; 0 and #segments or Config.BladeDurability, BLADE_COLOR)
 		return
 	end
 	local grabbed = character:GetAttribute(Config.GrabbedAttribute) == true
@@ -5322,15 +5589,16 @@ RunService.Heartbeat:Connect(function()
 
 	local durability = character:GetAttribute(Config.DurabilityAttribute) or 0
 	local spares = character:GetAttribute(Config.SpareBladesAttribute) or 0
+	local bladeMax = character:GetAttribute(Config.BladeMaxAttribute) or Config.BladeDurability
 	if character:GetAttribute(Config.ReloadingAttribute) then
 		bladeLabel.Text = "RELOADING..."
 		bladeLabel.TextColor3 = GREY
+		showBlades(0, bladeMax, BLADE_COLOR)
 		return
 	end
-	local bladeMax = character:GetAttribute(Config.BladeMaxAttribute) or Config.BladeDurability
-	local bar = string.rep("|", durability) .. string.rep(".", math.max(0, bladeMax - durability))
-	bladeLabel.Text = ("BLADES  %s   x%d"):format(bar, spares)
+	bladeLabel.Text = ("BLADES   spare sets x%d"):format(spares)
 	bladeLabel.TextColor3 = durability &gt; 0 and WHITE or RED
+	showBlades(durability, bladeMax, durability &gt; 0 and BLADE_COLOR or RED)
 end)
 </ProtectedString>
 				</Properties>
@@ -5366,8 +5634,8 @@ gui.Parent = player:WaitForChild("PlayerGui")
 
 local panel = Instance.new("Frame")
 panel.Name = "RankPanel"
-panel.AnchorPoint = Vector2.new(0, 1)
-panel.Position = UDim2.new(0, 12, 1, -12)
+panel.AnchorPoint = Vector2.new(0, 0)
+panel.Position = UDim2.new(0, 12, 0, 12)
 panel.Size = UDim2.fromOffset(230, 52)
 panel.BackgroundColor3 = Color3.fromRGB(18, 18, 20)
 panel.BackgroundTransparency = 0.35
@@ -5435,8 +5703,8 @@ end
 
 local function floatText(text: string)
 	local label = Instance.new("TextLabel")
-	label.AnchorPoint = Vector2.new(0, 1)
-	label.Position = UDim2.new(0, 16, 1, -72)
+	label.AnchorPoint = Vector2.new(0, 0)
+	label.Position = UDim2.new(0, 16, 0, 72)
 	label.Size = UDim2.fromOffset(200, 22)
 	label.BackgroundTransparency = 1
 	label.Font = Enum.Font.GothamBold
@@ -5447,7 +5715,7 @@ local function floatText(text: string)
 	label.Text = text
 	label.Parent = gui
 	local tween = TweenService:Create(label, TweenInfo.new(1.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Position = UDim2.new(0, 16, 1, -120),
+		Position = UDim2.new(0, 16, 0, 104),
 		TextTransparency = 1,
 		TextStrokeTransparency = 1,
 	})

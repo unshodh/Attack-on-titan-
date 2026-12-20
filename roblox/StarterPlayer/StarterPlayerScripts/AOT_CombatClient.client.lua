@@ -46,17 +46,94 @@ hud.ResetOnSpawn = false
 hud.IgnoreGuiInset = true
 hud.Parent = player:WaitForChild("PlayerGui")
 
+-- Blade HUD, bottom-left above the gas bar: one segment per hit of blade
+-- durability, then one small blade icon per spare set.
+local BLADE_COLOR = Color3.fromRGB(236, 236, 240)
+local BLADE_EMPTY = Color3.fromRGB(40, 40, 44)
+
+local bladeIcon = Instance.new("Frame")
+bladeIcon.Name = "BladeIcon"
+bladeIcon.AnchorPoint = Vector2.new(0, 1)
+bladeIcon.Position = UDim2.new(0, 24, 1, -64)
+bladeIcon.Size = UDim2.fromOffset(24, 30)
+bladeIcon.BackgroundTransparency = 1
+bladeIcon.Parent = hud
+for index = 0, 1 do
+	-- Two crossed blades.
+	local blade = Instance.new("Frame")
+	blade.AnchorPoint = Vector2.new(0.5, 0.5)
+	blade.Position = UDim2.fromScale(0.5, 0.5)
+	blade.Size = UDim2.fromOffset(5, 28)
+	blade.Rotation = index == 0 and 30 or -30
+	blade.BackgroundColor3 = BLADE_COLOR
+	blade.BorderSizePixel = 0
+	blade.Parent = bladeIcon
+	local stroke = Instance.new("UIStroke", blade)
+	stroke.Color = Color3.fromRGB(10, 10, 12)
+	stroke.Transparency = 0.3
+end
+
+local bladeBar = Instance.new("Frame")
+bladeBar.Name = "Blades"
+bladeBar.AnchorPoint = Vector2.new(0, 1)
+bladeBar.Position = UDim2.new(0, 58, 1, -68)
+bladeBar.Size = UDim2.fromOffset(250, 14)
+bladeBar.BackgroundTransparency = 1
+bladeBar.Parent = hud
+local segmentRow = Instance.new("Frame")
+segmentRow.Name = "Segments"
+segmentRow.Size = UDim2.new(1, 0, 1, 0)
+segmentRow.BackgroundTransparency = 1
+segmentRow.Parent = bladeBar
+local segmentLayout = Instance.new("UIListLayout")
+segmentLayout.FillDirection = Enum.FillDirection.Horizontal
+segmentLayout.Padding = UDim.new(0, 3)
+segmentLayout.SortOrder = Enum.SortOrder.LayoutOrder
+segmentLayout.Parent = segmentRow
+
 local bladeLabel = Instance.new("TextLabel")
-bladeLabel.Name = "Blades"
-bladeLabel.AnchorPoint = Vector2.new(0.5, 1)
-bladeLabel.Position = UDim2.new(0.5, 0, 1, -54)
-bladeLabel.Size = UDim2.fromOffset(260, 18)
+bladeLabel.Name = "Label"
+bladeLabel.AnchorPoint = Vector2.new(0, 1)
+bladeLabel.Position = UDim2.new(0, 0, 0, -3)
+bladeLabel.Size = UDim2.fromOffset(250, 16)
 bladeLabel.BackgroundTransparency = 1
 bladeLabel.Font = Enum.Font.GothamMedium
-bladeLabel.TextSize = 14
+bladeLabel.TextSize = 13
 bladeLabel.TextColor3 = Color3.fromRGB(235, 235, 235)
 bladeLabel.TextStrokeTransparency = 0.6
-bladeLabel.Parent = hud
+bladeLabel.TextXAlignment = Enum.TextXAlignment.Left
+bladeLabel.Parent = bladeBar
+
+local segments: { Frame } = {}
+local function setSegmentCount(count: number)
+	count = math.clamp(count, 1, 40)
+	if #segments == count then
+		return
+	end
+	for _, segment in ipairs(segments) do
+		segment:Destroy()
+	end
+	table.clear(segments)
+	local width = math.floor((250 - 3 * (count - 1)) / count)
+	for index = 1, count do
+		local segment = Instance.new("Frame")
+		segment.LayoutOrder = index
+		segment.Size = UDim2.new(0, width, 1, 0)
+		segment.BorderSizePixel = 0
+		segment.Parent = segmentRow
+		Instance.new("UICorner", segment).CornerRadius = UDim.new(0, 2)
+		segments[index] = segment
+	end
+end
+
+local function showBlades(durability: number, bladeMax: number, color: Color3)
+	setSegmentCount(bladeMax)
+	for index, segment in ipairs(segments) do
+		local full = index <= durability
+		segment.BackgroundColor3 = full and color or BLADE_EMPTY
+		segment.BackgroundTransparency = full and 0 or 0.35
+	end
+end
 
 local popup = Instance.new("TextLabel")
 popup.Name = "HitPopup"
@@ -205,6 +282,7 @@ RunService.Heartbeat:Connect(function()
 	local character = player.Character
 	if not character then
 		bladeLabel.Text = ""
+		showBlades(0, #segments > 0 and #segments or Config.BladeDurability, BLADE_COLOR)
 		return
 	end
 	local grabbed = character:GetAttribute(Config.GrabbedAttribute) == true
@@ -215,13 +293,14 @@ RunService.Heartbeat:Connect(function()
 
 	local durability = character:GetAttribute(Config.DurabilityAttribute) or 0
 	local spares = character:GetAttribute(Config.SpareBladesAttribute) or 0
+	local bladeMax = character:GetAttribute(Config.BladeMaxAttribute) or Config.BladeDurability
 	if character:GetAttribute(Config.ReloadingAttribute) then
 		bladeLabel.Text = "RELOADING..."
 		bladeLabel.TextColor3 = GREY
+		showBlades(0, bladeMax, BLADE_COLOR)
 		return
 	end
-	local bladeMax = character:GetAttribute(Config.BladeMaxAttribute) or Config.BladeDurability
-	local bar = string.rep("|", durability) .. string.rep(".", math.max(0, bladeMax - durability))
-	bladeLabel.Text = ("BLADES  %s   x%d"):format(bar, spares)
+	bladeLabel.Text = ("BLADES   spare sets x%d"):format(spares)
 	bladeLabel.TextColor3 = durability > 0 and WHITE or RED
+	showBlades(durability, bladeMax, durability > 0 and BLADE_COLOR or RED)
 end)
