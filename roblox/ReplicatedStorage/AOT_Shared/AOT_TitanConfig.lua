@@ -33,7 +33,7 @@ local Config = {
 	PathDirectRange = 35,
 	PathRecomputeSeconds = 1.5,
 	PathGoalMoveThreshold = 20, -- recompute early if the goal moved this far
-	PathAgentRadiusFraction = 0.2, -- × Height; streets must be wider than 2× this
+	PathAgentRadiusFraction = 0.2, -- × height; streets (28 studs) must be wider than 2× this, so keep titans under 70 studs
 	PathWaypointReach = 6, -- studs; advance to the next waypoint inside this
 
 	-- Default R15 animations (Roblox's standard ones) until Titan animations
@@ -53,12 +53,21 @@ local Config = {
 	NapeHealthAttribute = "AOT_NapeHealth",
 	TitanTag = "AOT_Titan",
 	NapePartName = "Nape",
+	HeightAttribute = "AOT_TitanHeight", -- this titan's own height in studs
+
+	-- Titan sizes ---------------------------------------------------------------
+	-- Every titan is an R15 rig scaled to its own height, picked at spawn from
+	-- its type's HeightClassesMeters (the series' 3-15 metre classes). Repeat a
+	-- class in the list to make it more common. A player is about 1.7 m and
+	-- 5 studs tall, so 1 metre is about 3 studs.
+	StudsPerMeter = 3,
 }
 
--- Per-type behaviour. Grab distances scale with Height.
+-- Per-type behaviour. Grab distances scale with each titan's own height.
 Config.Types = {
 	Pure = {
-		Height = 30,
+		Height = 30, -- studs; base size the rig is built at, and the fallback height
+		HeightClassesMeters = { 4, 7, 7, 10, 10, 10, 13, 15 }, -- 12 to 45 studs
 		WalkSpeed = 10,
 		DetectionRange = 160,
 		NapeHealth = 100,
@@ -79,6 +88,7 @@ Config.Types = {
 	},
 	Abnormal = {
 		Height = 36,
+		HeightClassesMeters = { 7, 10, 13, 13, 15 }, -- 21 to 45 studs
 		WalkSpeed = 18,
 		DetectionRange = 220,
 		NapeHealth = 130,

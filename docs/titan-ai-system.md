@@ -19,7 +19,7 @@ These files also add small changes to the earlier systems. A grabbed player can'
 
 | | Pure | Abnormal |
 | --- | --- | --- |
-| Height | 30 studs | 36 studs |
+| Height (each titan picks one) | 4, 7, 10, 13 or 15 m (12–45 studs); 10 m is most common | 7, 10, 13 or 15 m (21–45 studs) |
 | Walk speed | 10 (6 when wandering) | 18, charges at 40 |
 | Notices players within | 160 studs | 220 studs |
 | Nape health | 100 (one full-speed cut) | 130 (two cuts) |
@@ -57,6 +57,13 @@ Titans are placed in `Workspace/AOT_World/Runtime/Titans`.
 
 Until real titan models are imported, the builder makes a **placeholder**:
 - a standard Roblox R15 rig (`Players:CreateHumanoidModelFromDescription`), scaled to titan height with `Model:ScaleTo`
+
+**Titan heights.** Every titan, placeholder or imported, is an R15 rig scaled to its own height when it spawns:
+- The height is picked from its type's `HeightClassesMeters` in `AOT_TitanConfig`, which follows the series' 3–15 m classes. One metre is about 3 studs (`StudsPerMeter`), and each titan gets ±5% so two of the same class still differ.
+- Repeat a class in the list to make it more common.
+- The height is stored on the model as the `AOT_TitanHeight` attribute.
+- Grab reach, grab radius, path width, walk-animation speed and steam size all follow the titan's own height.
+- Keep titans under 70 studs, or they won't fit down the 28-stud side streets.
 - with a random build (skinny to bloated, often with an oversized head), a random skin tone, messy dark hair (some are bald) and a part-built face: a huge grin full of teeth, staring eyes, brows and a nose
 - with a hidden **Nape** part. Players see a white diamond on it within 180 studs (`NapeMarkers` in `AOT_VFXConfig`). Set `ShowPlaceholderNape = true` to show the old red box instead
 

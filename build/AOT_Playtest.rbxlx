@@ -390,7 +390,7 @@ local Config = {
 	PathDirectRange = 35,
 	PathRecomputeSeconds = 1.5,
 	PathGoalMoveThreshold = 20, -- recompute early if the goal moved this far
-	PathAgentRadiusFraction = 0.2, -- × Height; streets must be wider than 2× this
+	PathAgentRadiusFraction = 0.2, -- × height; streets (28 studs) must be wider than 2× this, so keep titans under 70 studs
 	PathWaypointReach = 6, -- studs; advance to the next waypoint inside this
 
 	-- Default R15 animations (Roblox's standard ones) until Titan animations
@@ -410,12 +410,21 @@ local Config = {
 	NapeHealthAttribute = "AOT_NapeHealth",
 	TitanTag = "AOT_Titan",
 	NapePartName = "Nape",
+	HeightAttribute = "AOT_TitanHeight", -- this titan's own height in studs
+
+	-- Titan sizes ---------------------------------------------------------------
+	-- Every titan is an R15 rig scaled to its own height, picked at spawn from
+	-- its type's HeightClassesMeters (the series' 3-15 metre classes). Repeat a
+	-- class in the list to make it more common. A player is about 1.7 m and
+	-- 5 studs tall, so 1 metre is about 3 studs.
+	StudsPerMeter = 3,
 }
 
--- Per-type behaviour. Grab distances scale with Height.
+-- Per-type behaviour. Grab distances scale with each titan's own height.
 Config.Types = {
 	Pure = {
-		Height = 30,
+		Height = 30, -- studs; base size the rig is built at, and the fallback height
+		HeightClassesMeters = { 4, 7, 7, 10, 10, 10, 13, 15 }, -- 12 to 45 studs
 		WalkSpeed = 10,
 		DetectionRange = 160,
 		NapeHealth = 100,
@@ -436,6 +445,7 @@ Config.Types = {
 	},
 	Abnormal = {
 		Height = 36,
+		HeightClassesMeters = { 7, 10, 13, 13, 15 }, -- 21 to 45 studs
 		WalkSpeed = 18,
 		DetectionRange = 220,
 		NapeHealth = 130,
@@ -2999,6 +3009,9 @@ end
 -- Every placeholder Titan then gets its own look: a random flesh tone, messy
 -- hair in a random colour and style, and a huge grinning face with teeth,
 -- all built from parts welded to the head (no imported assets).
+-- Every titan (imported or placeholder) is then scaled to its own height,
+-- picked from the type's HeightClassesMeters, and keeps it in the
+-- AOT_TitanHeight attribute for the AI.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -3060,6 +3073,38 @@ local function addNape(model: Model)
 	nape.Parent = model
 end
 
+-- Scale an R15 titan so it stands `height` studs tall.
+local function scaleToHeight(model: Model, height: number)
+	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
+	-- Stop the Humanoid re-deriving sizes from its scale values after ScaleTo.
+	humanoid.AutomaticScalingEnabled = false
+	local current = model:GetExtentsSize().Y
+	if current &lt;= 0 then
+		return
+	end
+	local factor = height / current
+	if math.abs(factor - 1) &lt; 1e-3 then
+		return
+	end
+	local hipHeightBefore = humanoid.HipHeight
+	model:ScaleTo(model:GetScale() * factor)
+	-- ScaleTo normally scales HipHeight too; fix it if this engine version didn't.
+	if math.abs(humanoid.HipHeight - hipHeightBefore) &lt; 1e-3 then
+		humanoid.HipHeight = hipHeightBefore * factor
+	end
+end
+
+-- Pick this titan's height in studs from its type's size classes.
+local function pickHeight(typeConfig): number
+	local classes = typeConfig.HeightClassesMeters
+	if typeof(classes) ~= "table" or #classes == 0 then
+		return typeConfig.Height
+	end
+	local meters = classes[math.random(1, #classes)]
+	-- A little spread inside the class so two "10 m" titans differ.
+	return meters * Config.StudsPerMeter * (0.95 + math.random() * 0.1)
+end
+
 local function buildPlaceholder(typeName: string, typeConfig): Model?
 	local description = Instance.new("HumanoidDescription")
 	-- Titans are deformed people: every placeholder gets its own build, from
@@ -3094,15 +3139,7 @@ local function buildPlaceholder(typeName: string, typeConfig): Model?
 	local model = result :: Model
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 
-	-- Stop the Humanoid re-deriving sizes from its scale values after ScaleTo.
-	humanoid.AutomaticScalingEnabled = false
-	local hipHeightBefore = humanoid.HipHeight
-	local scale = typeConfig.Height / model:GetExtentsSize().Y
-	model:ScaleTo(scale)
-	-- ScaleTo normally scales HipHeight too; fix it if this engine version didn't.
-	if math.abs(humanoid.HipHeight - hipHeightBefore) &lt; 1e-3 then
-		humanoid.HipHeight = hipHeightBefore * scale
-	end
+	scaleToHeight(model, typeConfig.Height)
 
 	-- The placeholder has no clothing or accessories; strip the default face
 	-- decal so it reads as a Titan stand-in rather than a player.
@@ -3250,7 +3287,7 @@ local function decoratePlaceholder(model: Model)
 end
 
 -- Settings every Titan gets, imported or placeholder.
-local function prepare(model: Model, typeName: string, typeConfig)
+local function prepare(model: Model, typeName: string, typeConfig, height: number)
 	model.Name = "Titan_" .. typeName
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
@@ -3260,13 +3297,14 @@ local function prepare(model: Model, typeName: string, typeConfig)
 	humanoid.Health = 1e6
 	humanoid.WalkSpeed = typeConfig.WalkSpeed
 	humanoid.UseJumpPower = true
-	humanoid.JumpPower = 50 + typeConfig.Height
+	humanoid.JumpPower = 50 + height
 
 	if not humanoid:FindFirstChildOfClass("Animator") then
 		Instance.new("Animator").Parent = humanoid
 	end
 
 	model:SetAttribute(Config.TitanTypeAttribute, typeName)
+	model:SetAttribute(Config.HeightAttribute, height)
 	model:SetAttribute(Config.NapeMaxHealthAttribute, typeConfig.NapeHealth)
 	model:SetAttribute(Config.NapeHealthAttribute, typeConfig.NapeHealth)
 	model:SetAttribute(Config.DeadAttribute, false)
@@ -3298,10 +3336,12 @@ function Builder.Create(typeName: string): Model?
 	end
 
 	local model = source:Clone()
+	local height = pickHeight(typeConfig)
+	scaleToHeight(model, height)
 	if isPlaceholder then
 		decoratePlaceholder(model)
 	end
-	prepare(model, typeName, typeConfig)
+	prepare(model, typeName, typeConfig, height)
 	return model
 end
 
@@ -3372,7 +3412,10 @@ function Controller.new(model: Model, spawnPosition: Vector3, wanderRadius: numb
 	local self = setmetatable({
 		model = model,
 		typeConfig = typeConfig,
-		height = typeConfig.Height,
+		height = (function()
+			local h = model:GetAttribute(Config.HeightAttribute)
+			return if typeof(h) == "number" and h &gt; 0 then h else typeConfig.Height
+		end)(),
 		humanoid = humanoid,
 		root = model:FindFirstChild("HumanoidRootPart") :: BasePart,
 		head = head,
@@ -3412,8 +3455,8 @@ function Controller.new(model: Model, spawnPosition: Vector3, wanderRadius: numb
 
 	if Config.UsePathfinding then
 		self.path = PathfindingService:CreatePath({
-			AgentRadius = typeConfig.Height * Config.PathAgentRadiusFraction,
-			AgentHeight = typeConfig.Height,
+			AgentRadius = self.height * Config.PathAgentRadiusFraction,
+			AgentHeight = self.height,
 			AgentCanJump = false,
 			AgentCanClimb = false,
 			WaypointSpacing = 12,

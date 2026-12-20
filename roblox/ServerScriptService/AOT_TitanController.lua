@@ -58,7 +58,10 @@ function Controller.new(model: Model, spawnPosition: Vector3, wanderRadius: numb
 	local self = setmetatable({
 		model = model,
 		typeConfig = typeConfig,
-		height = typeConfig.Height,
+		height = (function()
+			local h = model:GetAttribute(Config.HeightAttribute)
+			return if typeof(h) == "number" and h > 0 then h else typeConfig.Height
+		end)(),
 		humanoid = humanoid,
 		root = model:FindFirstChild("HumanoidRootPart") :: BasePart,
 		head = head,
@@ -98,8 +101,8 @@ function Controller.new(model: Model, spawnPosition: Vector3, wanderRadius: numb
 
 	if Config.UsePathfinding then
 		self.path = PathfindingService:CreatePath({
-			AgentRadius = typeConfig.Height * Config.PathAgentRadiusFraction,
-			AgentHeight = typeConfig.Height,
+			AgentRadius = self.height * Config.PathAgentRadiusFraction,
+			AgentHeight = self.height,
 			AgentCanJump = false,
 			AgentCanClimb = false,
 			WaypointSpacing = 12,
