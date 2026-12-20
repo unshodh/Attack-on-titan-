@@ -58,6 +58,7 @@ for _side, _sx in (("Left", -1), ("Right", 1)):
 MATS = {
     "steel": ((178, 183, 189), "Metal", 0.15),
     "darkSteel": ((58, 61, 67), "Metal", 0.05),
+    "gunmetal": ((104, 108, 114), "Metal", 0.08),
     "black": ((30, 31, 34), "SmoothPlastic", 0.0),
     "leather": ((104, 66, 40), "Leather", 0.0),
     "darkLeather": ((70, 44, 28), "Leather", 0.0),
@@ -106,12 +107,56 @@ add("BeltBuckleBar", LT, "Block", (0.24, 0.06, 0.06), (0, 2.92, -0.6), mat="dark
 # hip and runs BACKWARD, with its gas tank riding on top of it.
 
 # Central unit on the lower back --------------------------------------------------
-add("CentralUnit", LT, "Block", (0.9, 0.66, 0.42), (0, 2.98, 0.72), mat="darkSteel")
-add("CentralUnitFace", LT, "Block", (0.76, 0.52, 0.05), (0, 2.98, 0.95), mat="steel")
-add("CentralUnitFanRim", LT, "Cylinder", (0.06, 0.46, 0.46), (0, 2.98, 0.98), CYL_Z, mat="darkSteel")
-add("CentralUnitFan", LT, "Cylinder", (0.07, 0.34, 0.34), (0, 2.98, 0.99), CYL_Z, mat="steel")
-add("CentralUnitHub", LT, "Cylinder", (0.09, 0.1, 0.1), (0, 2.98, 1.01), CYL_Z, mat="darkSteel")
-add("CentralUnitTop", LT, "Block", (0.6, 0.08, 0.36), (0, 3.33, 0.72), mat="steel")
+# A round hub with a domed lid in the middle, a big open wire-reel drum on
+# each side, J-hooks hanging under the drums, small fins on top, and the two
+# exhaust arms underneath.
+HUB = (0.0, 3.0, 0.72)
+add("HubDrum", LT, "Cylinder", (0.34, 0.84, 0.84), HUB, CYL_Z, mat="gunmetal")
+add("HubRim", LT, "Cylinder", (0.06, 0.9, 0.9), (0, 3.0, 0.88), CYL_Z, mat="steel")
+add("HubDome", LT, "Ball", (0.66, 0.66, 0.66), (0, 3.0, 0.74), mat="gunmetal")
+add("HubCap", LT, "Cylinder", (0.05, 0.4, 0.4), (0, 3.0, 1.02), CYL_Z, mat="steel")
+add("HubCapBolt", LT, "Cylinder", (0.04, 0.12, 0.12), (0, 3.0, 1.05), CYL_Z, mat="darkSteel")
+add("HubLug", LT, "Cylinder", (0.12, 0.14, 0.14), (0, 3.44, 0.78), CYL_Y, mat="steel")
+add("HubFin", LT, "Block", (0.05, 0.2, 0.22), (0, 3.5, 0.7), mat="black")
+REEL_X, REEL_R, REEL_W = 0.64, 0.44, 0.32
+for sx, side in ((-1, "Left"), (1, "Right")):
+    cx = sx * REEL_X
+    cy, cz = 3.0, 0.7
+    # Bridge from the hub to the drum.
+    add(side + "ReelBridge", LT, "Block", (0.2, 0.24, 0.3), (sx * 0.44, cy, cz + 0.02), mat="darkSteel")
+    # An open reel: a dark core with the wire on it inside a cage. Each end
+    # ring is made of eight short blocks so you can see in between the bars.
+    add(side + "ReelCore", LT, "Cylinder", (REEL_W - 0.04, 0.5, 0.5), (cx, cy, cz), mat="black")
+    seg = 2 * REEL_R * math.tan(PI / 8) + 0.03
+    for end_sx in (-1, 1):
+        ex = cx + end_sx * (REEL_W / 2)
+        for k in range(8):
+            a = k * PI / 4
+            add(side + "ReelRing", LT, "Block", (0.07, 0.1, seg),
+                (ex, cy + REEL_R * math.sin(a), cz + REEL_R * math.cos(a)), (PI / 2 - a, 0, 0), mat="gunmetal")
+    for k in range(4):
+        a = k * PI / 2 + PI / 4
+        add(side + "ReelBar", LT, "Block", (REEL_W, 0.08, 0.1),
+            (cx, cy + REEL_R * math.sin(a), cz + REEL_R * math.cos(a)), (PI / 2 - a, 0, 0), mat="gunmetal")
+    # Outer face: spokes to an axle cap, with bolts.
+    outer = cx + sx * (REEL_W / 2 + 0.02)
+    add(side + "ReelAxle", LT, "Cylinder", (0.08, 0.22, 0.22), (outer, cy, cz), mat="steel")
+    for k in range(4):
+        a = k * PI / 2
+        add(side + "ReelSpoke", LT, "Block", (0.05, 0.06, REEL_R),
+            (outer, cy + REEL_R / 2 * math.sin(a), cz + REEL_R / 2 * math.cos(a)), (-a, 0, 0), mat="gunmetal")
+        b = a + PI / 4
+        add(side + "ReelBolt", LT, "Cylinder", (0.04, 0.07, 0.07),
+            (outer, cy + REEL_R * math.sin(b), cz + REEL_R * math.cos(b)), mat="steel")
+    # Fin on top of the drum.
+    add(side + "ReelFin", LT, "Block", (0.05, 0.2, 0.24), (cx - sx * 0.1, cy + REEL_R + 0.1, cz - 0.04), mat="black")
+    # J-hook hanging under the outer side of the drum: a stem down, a foot
+    # out to the side, a tip up.
+    hx = cx + sx * 0.1
+    hz = cz + 0.12
+    add(side + "ReelHookStem", LT, "Block", (0.12, 0.46, 0.12), (hx, cy - REEL_R - 0.1, hz), mat="gunmetal")
+    add(side + "ReelHookFoot", LT, "Block", (0.3, 0.1, 0.12), (hx + sx * 0.09, cy - REEL_R - 0.3, hz), mat="gunmetal")
+    add(side + "ReelHookTip", LT, "Block", (0.1, 0.2, 0.12), (hx + sx * 0.2, cy - REEL_R - 0.21, hz), mat="gunmetal")
 # Gas exhaust: two nozzles under the back of the unit, angled back and down.
 # This is where the gas blasts out (AOT_VFXClient emits from GAS_NOZZLES).
 NOZZLE_TILT = 0.45  # radians below straight back
@@ -123,7 +168,9 @@ for sx, side in ((-1, "Left"), (1, "Right")):
     # its back end points down.
     length = 0.42
     centre = offset(base, (0, 0, length / 2), rx=NOZZLE_TILT)
-    add(side + "ExhaustNozzle", LT, "Cylinder", (length, 0.18, 0.18), centre, (NOZZLE_TILT, PI / 2, 0), mat="darkSteel")
+    add(side + "ExhaustNozzle", LT, "Block", (0.18, 0.18, length), centre, (NOZZLE_TILT, 0, 0), mat="darkSteel")
+    add(side + "ExhaustRidge", LT, "Block", (0.06, 0.05, length * 0.8), offset(centre, (0, 0.1, 0), rx=NOZZLE_TILT),
+        (NOZZLE_TILT, 0, 0), mat="steel")
     mouth = offset(base, (0, 0, length), rx=NOZZLE_TILT)
     add(side + "ExhaustMouth", LT, "Cylinder", (0.08, 0.26, 0.26), mouth, (NOZZLE_TILT, PI / 2, 0), mat="steel")
     add(side + "ExhaustBore", LT, "Cylinder", (0.03, 0.17, 0.17), offset(base, (0, 0, length + 0.04), rx=NOZZLE_TILT),
@@ -131,9 +178,6 @@ for sx, side in ((-1, "Left"), (1, "Right")):
     direction = offset((0, 0, 0), (0, 0, 1), rx=NOZZLE_TILT)
     GAS_NOZZLES.append((side, offset(base, (0, 0, length + 0.06), rx=NOZZLE_TILT), direction))
 for sx, side in ((-1, "Left"), (1, "Right")):
-    # Wire reel between the unit and the launcher.
-    add(side + "WireReel", LT, "Cylinder", (0.26, 0.5, 0.5), (sx * 0.6, 2.92, 0.62), mat="black")
-    add(side + "WireReelCap", LT, "Cylinder", (0.04, 0.34, 0.34), (sx * 0.74, 2.92, 0.62), mat="steel")
     # Anchor launcher at the hip, pointing forward, muzzle just past the hip.
     add(side + "Launcher", LT, "Cylinder", (1.0, 0.3, 0.3), (sx * 0.93, 2.86, 0.02), CYL_Z, mat="darkSteel")
     add(side + "LauncherBand", LT, "Cylinder", (0.08, 0.36, 0.36), (sx * 0.93, 2.86, 0.3), CYL_Z, mat="steel")

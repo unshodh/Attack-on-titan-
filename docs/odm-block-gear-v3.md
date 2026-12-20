@@ -12,9 +12,10 @@ The layout follows the anime gear and the usual Roblox AoT game gear:
 - **Harness:**
   - front: chest straps over the shoulders, a chest band with three buckles, and rings;
   - back: an X of straps with a round plate where they cross.
-- **Central unit** on the lower back: a dark box with a fan on its back face.
-- **Gas exhaust:** under the central unit, a manifold with **two nozzles** pointing back and down. The gas blasts out of them when you boost or reel. The game puts an attachment on each (`AOT_GasNozzleLeft` / `AOT_GasNozzleRight` on LowerTorso, facing the way the gas goes), and `AOT_VFXClient` emits the gas from them.
-- **Wire reels and anchor launchers:** a wire reel on each side of the unit, and an anchor launcher at each hip pointing forward. The **cables leave from the launcher muzzles**.
+- **Central unit** on the lower back: a round hub with a domed lid and a capped bolt in the middle, a small fin and lug on top.
+- **Wire reels:** a big open reel drum on each side of the hub. Each has a black core with the wire, a cage of rings and bars, spokes and bolts on the outer face, a fin on top and a J-hook hanging underneath.
+- **Gas exhaust:** under the central unit, a manifold with **two exhaust arms** pointing back and down. The gas blasts out of them when you boost or reel. The game puts an attachment on each (`AOT_GasNozzleLeft` / `AOT_GasNozzleRight` on LowerTorso, facing the way the gas goes), and `AOT_VFXClient` emits the gas from them.
+- **Anchor launchers:** one at each hip pointing forward. The **cables leave from the launcher muzzles**.
 - **Blade boxes (scabbards):**
   - they hang from each hip and run **backward**, with the back end tilted down;
   - black end caps, blade slots on the outer face, and grip sockets on the front.
@@ -74,7 +75,7 @@ On bigger or smaller bodies, the offsets and strap sizes scale with each body pa
 
 ## Test
 
-- [ ] Spawn: the gear is on, with the belt, harness straps, launchers in front of the hips, the box with a fan on the lower back, two tanks, and blade boxes beside the thighs.
+- [ ] Spawn: the gear is on, with the belt, harness straps, launchers in front of the hips, the round hub with an open reel drum on each side on the lower back, two tanks, and blade boxes beside the thighs.
 - [ ] Hooks: the cables leave from the launcher muzzles at the hips; a harpoon flies point-first and sinks in; the wire whips in flight and snaps straight; letting go winds it back.
 - [ ] Gas: hold boost or reel in; the gas comes out of the two nozzles under the back unit, going back and down, not from the middle of the back.
 - [ ] With two players (Test > Clients and Servers), each sees the other's hooks fly smoothly.

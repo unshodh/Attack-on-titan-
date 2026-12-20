@@ -134,7 +134,10 @@ This is everything added to the Attack on Titan Roblox game so far, oldest first
 - **Exhaust:** the central unit now has a manifold with two nozzles underneath, pointing back and down.
 - **Gas:** boosting and reeling blast gas out of those nozzles, in the direction they point, instead of a puff from the middle of the back. It works with both the block gear and the mesh gear.
 
-## Research (in `docs/reference-research.md`)
+### 25. New back unit
+- **Hub:** the box on the lower back is now a round hub with a domed lid.
+- **Reels:** a big open reel drum on each side, with a cage of rings and bars, bolts, a fin on top and a J-hook hanging underneath.
+- **Exhaust:** the gas comes out of two square arms under the hub.
 - **Round 1:** ODM gear in the anime, Roblox AoT games, titan looks.
 - **Round 2:** movement feel, titan types, combat ideas.
 - **Round 3:** how other games build gear, uniforms, titans, buildings, trees, graphics, map size and titan spawns.

@@ -1,7 +1,7 @@
 <roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" version="4">
-	<Item class="Model" referent="RBXPREVIEW000126">
+	<Item class="Model" referent="RBXPREVIEW000195">
 		<Properties><string name="Name">AOT_ODMGear_Preview</string></Properties>
-		<Item class="Folder" referent="RBXPREVIEW000127">
+		<Item class="Folder" referent="RBXPREVIEW000196">
 			<Properties><string name="Name">Body</string></Properties>
 			<Item class="Part" referent="RBXPREVIEW000001">
 				<Properties>
@@ -259,7 +259,7 @@
 				</Properties>
 			</Item>
 		</Item>
-		<Item class="Folder" referent="RBXPREVIEW000128">
+		<Item class="Folder" referent="RBXPREVIEW000197">
 			<Properties><string name="Name">Gear</string></Properties>
 			<Item class="Part" referent="RBXPREVIEW000016">
 				<Properties>
@@ -314,33 +314,33 @@
 			</Item>
 			<Item class="Part" referent="RBXPREVIEW000019">
 				<Properties>
-					<string name="Name">CentralUnit</string>
+					<string name="Name">HubDrum</string>
 					<bool name="Anchored">true</bool>
 					<bool name="CanCollide">false</bool>
 					<bool name="CanQuery">false</bool>
 					<bool name="CanTouch">false</bool>
-					<CoordinateFrame name="CFrame"><X>0.000000</X><Y>2.980000</Y><Z>0.720000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
-					<Vector3 name="size"><X>0.9000</X><Y>0.6600</Y><Z>0.4200</Z></Vector3>
-					<Color3uint8 name="Color3uint8">4282006851</Color3uint8>
+					<CoordinateFrame name="CFrame"><X>0.000000</X><Y>3.000000</Y><Z>0.720000</Z><R00>0.000000</R00><R01>0.000000</R01><R02>1.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>-1.000000</R20><R21>0.000000</R21><R22>0.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.3400</X><Y>0.8400</Y><Z>0.8400</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
 					<token name="Material">1088</token>
-					<token name="shape">1</token>
-					<float name="Reflectance">0.05</float>
+					<token name="shape">2</token>
+					<float name="Reflectance">0.08</float>
 					<token name="TopSurface">0</token>
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
 			<Item class="Part" referent="RBXPREVIEW000020">
 				<Properties>
-					<string name="Name">CentralUnitFace</string>
+					<string name="Name">HubRim</string>
 					<bool name="Anchored">true</bool>
 					<bool name="CanCollide">false</bool>
 					<bool name="CanQuery">false</bool>
 					<bool name="CanTouch">false</bool>
-					<CoordinateFrame name="CFrame"><X>0.000000</X><Y>2.980000</Y><Z>0.950000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
-					<Vector3 name="size"><X>0.7600</X><Y>0.5200</Y><Z>0.0500</Z></Vector3>
+					<CoordinateFrame name="CFrame"><X>0.000000</X><Y>3.000000</Y><Z>0.880000</Z><R00>0.000000</R00><R01>0.000000</R01><R02>1.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>-1.000000</R20><R21>0.000000</R21><R22>0.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0600</X><Y>0.9000</Y><Z>0.9000</Z></Vector3>
 					<Color3uint8 name="Color3uint8">4289902525</Color3uint8>
 					<token name="Material">1088</token>
-					<token name="shape">1</token>
+					<token name="shape">2</token>
 					<float name="Reflectance">0.15</float>
 					<token name="TopSurface">0</token>
 					<token name="BottomSurface">0</token>
@@ -348,30 +348,30 @@
 			</Item>
 			<Item class="Part" referent="RBXPREVIEW000021">
 				<Properties>
-					<string name="Name">CentralUnitFanRim</string>
+					<string name="Name">HubDome</string>
 					<bool name="Anchored">true</bool>
 					<bool name="CanCollide">false</bool>
 					<bool name="CanQuery">false</bool>
 					<bool name="CanTouch">false</bool>
-					<CoordinateFrame name="CFrame"><X>0.000000</X><Y>2.980000</Y><Z>0.980000</Z><R00>0.000000</R00><R01>0.000000</R01><R02>1.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>-1.000000</R20><R21>0.000000</R21><R22>0.000000</R22></CoordinateFrame>
-					<Vector3 name="size"><X>0.0600</X><Y>0.4600</Y><Z>0.4600</Z></Vector3>
-					<Color3uint8 name="Color3uint8">4282006851</Color3uint8>
+					<CoordinateFrame name="CFrame"><X>0.000000</X><Y>3.000000</Y><Z>0.740000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.6600</X><Y>0.6600</Y><Z>0.6600</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
 					<token name="Material">1088</token>
-					<token name="shape">2</token>
-					<float name="Reflectance">0.05</float>
+					<token name="shape">0</token>
+					<float name="Reflectance">0.08</float>
 					<token name="TopSurface">0</token>
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
 			<Item class="Part" referent="RBXPREVIEW000022">
 				<Properties>
-					<string name="Name">CentralUnitFan</string>
+					<string name="Name">HubCap</string>
 					<bool name="Anchored">true</bool>
 					<bool name="CanCollide">false</bool>
 					<bool name="CanQuery">false</bool>
 					<bool name="CanTouch">false</bool>
-					<CoordinateFrame name="CFrame"><X>0.000000</X><Y>2.980000</Y><Z>0.990000</Z><R00>0.000000</R00><R01>0.000000</R01><R02>1.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>-1.000000</R20><R21>0.000000</R21><R22>0.000000</R22></CoordinateFrame>
-					<Vector3 name="size"><X>0.0700</X><Y>0.3400</Y><Z>0.3400</Z></Vector3>
+					<CoordinateFrame name="CFrame"><X>0.000000</X><Y>3.000000</Y><Z>1.020000</Z><R00>0.000000</R00><R01>0.000000</R01><R02>1.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>-1.000000</R20><R21>0.000000</R21><R22>0.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0500</X><Y>0.4000</Y><Z>0.4000</Z></Vector3>
 					<Color3uint8 name="Color3uint8">4289902525</Color3uint8>
 					<token name="Material">1088</token>
 					<token name="shape">2</token>
@@ -382,13 +382,13 @@
 			</Item>
 			<Item class="Part" referent="RBXPREVIEW000023">
 				<Properties>
-					<string name="Name">CentralUnitHub</string>
+					<string name="Name">HubCapBolt</string>
 					<bool name="Anchored">true</bool>
 					<bool name="CanCollide">false</bool>
 					<bool name="CanQuery">false</bool>
 					<bool name="CanTouch">false</bool>
-					<CoordinateFrame name="CFrame"><X>0.000000</X><Y>2.980000</Y><Z>1.010000</Z><R00>0.000000</R00><R01>0.000000</R01><R02>1.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>-1.000000</R20><R21>0.000000</R21><R22>0.000000</R22></CoordinateFrame>
-					<Vector3 name="size"><X>0.0900</X><Y>0.1000</Y><Z>0.1000</Z></Vector3>
+					<CoordinateFrame name="CFrame"><X>0.000000</X><Y>3.000000</Y><Z>1.050000</Z><R00>0.000000</R00><R01>0.000000</R01><R02>1.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>-1.000000</R20><R21>0.000000</R21><R22>0.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0400</X><Y>0.1200</Y><Z>0.1200</Z></Vector3>
 					<Color3uint8 name="Color3uint8">4282006851</Color3uint8>
 					<token name="Material">1088</token>
 					<token name="shape">2</token>
@@ -399,22 +399,1229 @@
 			</Item>
 			<Item class="Part" referent="RBXPREVIEW000024">
 				<Properties>
-					<string name="Name">CentralUnitTop</string>
+					<string name="Name">HubLug</string>
 					<bool name="Anchored">true</bool>
 					<bool name="CanCollide">false</bool>
 					<bool name="CanQuery">false</bool>
 					<bool name="CanTouch">false</bool>
-					<CoordinateFrame name="CFrame"><X>0.000000</X><Y>3.330000</Y><Z>0.720000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
-					<Vector3 name="size"><X>0.6000</X><Y>0.0800</Y><Z>0.3600</Z></Vector3>
+					<CoordinateFrame name="CFrame"><X>0.000000</X><Y>3.440000</Y><Z>0.780000</Z><R00>0.000000</R00><R01>-1.000000</R01><R02>0.000000</R02><R10>1.000000</R10><R11>0.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.1200</X><Y>0.1400</Y><Z>0.1400</Z></Vector3>
 					<Color3uint8 name="Color3uint8">4289902525</Color3uint8>
 					<token name="Material">1088</token>
-					<token name="shape">1</token>
+					<token name="shape">2</token>
 					<float name="Reflectance">0.15</float>
 					<token name="TopSurface">0</token>
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
 			<Item class="Part" referent="RBXPREVIEW000025">
+				<Properties>
+					<string name="Name">HubFin</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.000000</X><Y>3.500000</Y><Z>0.700000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0500</X><Y>0.2000</Y><Z>0.2200</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4280164130</Color3uint8>
+					<token name="Material">272</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.00</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000026">
+				<Properties>
+					<string name="Name">LeftReelBridge</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.440000</X><Y>3.000000</Y><Z>0.720000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.2000</X><Y>0.2400</Y><Z>0.3000</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4282006851</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.05</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000027">
+				<Properties>
+					<string name="Name">LeftReelCore</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.640000</X><Y>3.000000</Y><Z>0.700000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.2800</X><Y>0.5000</Y><Z>0.5000</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4280164130</Color3uint8>
+					<token name="Material">272</token>
+					<token name="shape">2</token>
+					<float name="Reflectance">0.00</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000028">
+				<Properties>
+					<string name="Name">LeftReelRing</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.800000</X><Y>3.000000</Y><Z>1.140000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>0.000000</R11><R12>-1.000000</R12><R20>0.000000</R20><R21>1.000000</R21><R22>0.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0700</X><Y>0.1000</Y><Z>0.3945</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000029">
+				<Properties>
+					<string name="Name">LeftReelRing</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.800000</X><Y>3.311127</Y><Z>1.011127</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>0.707107</R11><R12>-0.707107</R12><R20>0.000000</R20><R21>0.707107</R21><R22>0.707107</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0700</X><Y>0.1000</Y><Z>0.3945</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000030">
+				<Properties>
+					<string name="Name">LeftReelRing</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.800000</X><Y>3.440000</Y><Z>0.700000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0700</X><Y>0.1000</Y><Z>0.3945</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000031">
+				<Properties>
+					<string name="Name">LeftReelRing</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.800000</X><Y>3.311127</Y><Z>0.388873</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>0.707107</R11><R12>0.707107</R12><R20>0.000000</R20><R21>-0.707107</R21><R22>0.707107</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0700</X><Y>0.1000</Y><Z>0.3945</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000032">
+				<Properties>
+					<string name="Name">LeftReelRing</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.800000</X><Y>3.000000</Y><Z>0.260000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>0.000000</R11><R12>1.000000</R12><R20>0.000000</R20><R21>-1.000000</R21><R22>0.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0700</X><Y>0.1000</Y><Z>0.3945</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000033">
+				<Properties>
+					<string name="Name">LeftReelRing</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.800000</X><Y>2.688873</Y><Z>0.388873</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>-0.707107</R11><R12>0.707107</R12><R20>0.000000</R20><R21>-0.707107</R21><R22>-0.707107</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0700</X><Y>0.1000</Y><Z>0.3945</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000034">
+				<Properties>
+					<string name="Name">LeftReelRing</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.800000</X><Y>2.560000</Y><Z>0.700000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>-1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>-0.000000</R21><R22>-1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0700</X><Y>0.1000</Y><Z>0.3945</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000035">
+				<Properties>
+					<string name="Name">LeftReelRing</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.800000</X><Y>2.688873</Y><Z>1.011127</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>-0.707107</R11><R12>-0.707107</R12><R20>0.000000</R20><R21>0.707107</R21><R22>-0.707107</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0700</X><Y>0.1000</Y><Z>0.3945</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000036">
+				<Properties>
+					<string name="Name">LeftReelRing</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.480000</X><Y>3.000000</Y><Z>1.140000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>0.000000</R11><R12>-1.000000</R12><R20>0.000000</R20><R21>1.000000</R21><R22>0.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0700</X><Y>0.1000</Y><Z>0.3945</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000037">
+				<Properties>
+					<string name="Name">LeftReelRing</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.480000</X><Y>3.311127</Y><Z>1.011127</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>0.707107</R11><R12>-0.707107</R12><R20>0.000000</R20><R21>0.707107</R21><R22>0.707107</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0700</X><Y>0.1000</Y><Z>0.3945</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000038">
+				<Properties>
+					<string name="Name">LeftReelRing</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.480000</X><Y>3.440000</Y><Z>0.700000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0700</X><Y>0.1000</Y><Z>0.3945</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000039">
+				<Properties>
+					<string name="Name">LeftReelRing</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.480000</X><Y>3.311127</Y><Z>0.388873</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>0.707107</R11><R12>0.707107</R12><R20>0.000000</R20><R21>-0.707107</R21><R22>0.707107</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0700</X><Y>0.1000</Y><Z>0.3945</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000040">
+				<Properties>
+					<string name="Name">LeftReelRing</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.480000</X><Y>3.000000</Y><Z>0.260000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>0.000000</R11><R12>1.000000</R12><R20>0.000000</R20><R21>-1.000000</R21><R22>0.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0700</X><Y>0.1000</Y><Z>0.3945</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000041">
+				<Properties>
+					<string name="Name">LeftReelRing</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.480000</X><Y>2.688873</Y><Z>0.388873</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>-0.707107</R11><R12>0.707107</R12><R20>0.000000</R20><R21>-0.707107</R21><R22>-0.707107</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0700</X><Y>0.1000</Y><Z>0.3945</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000042">
+				<Properties>
+					<string name="Name">LeftReelRing</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.480000</X><Y>2.560000</Y><Z>0.700000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>-1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>-0.000000</R21><R22>-1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0700</X><Y>0.1000</Y><Z>0.3945</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000043">
+				<Properties>
+					<string name="Name">LeftReelRing</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.480000</X><Y>2.688873</Y><Z>1.011127</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>-0.707107</R11><R12>-0.707107</R12><R20>0.000000</R20><R21>0.707107</R21><R22>-0.707107</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0700</X><Y>0.1000</Y><Z>0.3945</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000044">
+				<Properties>
+					<string name="Name">LeftReelBar</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.640000</X><Y>3.311127</Y><Z>1.011127</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>0.707107</R11><R12>-0.707107</R12><R20>0.000000</R20><R21>0.707107</R21><R22>0.707107</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.3200</X><Y>0.0800</Y><Z>0.1000</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000045">
+				<Properties>
+					<string name="Name">LeftReelBar</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.640000</X><Y>3.311127</Y><Z>0.388873</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>0.707107</R11><R12>0.707107</R12><R20>0.000000</R20><R21>-0.707107</R21><R22>0.707107</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.3200</X><Y>0.0800</Y><Z>0.1000</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000046">
+				<Properties>
+					<string name="Name">LeftReelBar</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.640000</X><Y>2.688873</Y><Z>0.388873</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>-0.707107</R11><R12>0.707107</R12><R20>0.000000</R20><R21>-0.707107</R21><R22>-0.707107</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.3200</X><Y>0.0800</Y><Z>0.1000</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000047">
+				<Properties>
+					<string name="Name">LeftReelBar</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.640000</X><Y>2.688873</Y><Z>1.011127</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>-0.707107</R11><R12>-0.707107</R12><R20>0.000000</R20><R21>0.707107</R21><R22>-0.707107</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.3200</X><Y>0.0800</Y><Z>0.1000</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000048">
+				<Properties>
+					<string name="Name">LeftReelAxle</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.820000</X><Y>3.000000</Y><Z>0.700000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0800</X><Y>0.2200</Y><Z>0.2200</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4289902525</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">2</token>
+					<float name="Reflectance">0.15</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000049">
+				<Properties>
+					<string name="Name">LeftReelSpoke</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.820000</X><Y>3.000000</Y><Z>0.920000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0500</X><Y>0.0600</Y><Z>0.4400</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000050">
+				<Properties>
+					<string name="Name">LeftReelBolt</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.820000</X><Y>3.311127</Y><Z>1.011127</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0400</X><Y>0.0700</Y><Z>0.0700</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4289902525</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">2</token>
+					<float name="Reflectance">0.15</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000051">
+				<Properties>
+					<string name="Name">LeftReelSpoke</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.820000</X><Y>3.220000</Y><Z>0.700000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>0.000000</R11><R12>1.000000</R12><R20>0.000000</R20><R21>-1.000000</R21><R22>0.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0500</X><Y>0.0600</Y><Z>0.4400</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000052">
+				<Properties>
+					<string name="Name">LeftReelBolt</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.820000</X><Y>3.311127</Y><Z>0.388873</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0400</X><Y>0.0700</Y><Z>0.0700</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4289902525</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">2</token>
+					<float name="Reflectance">0.15</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000053">
+				<Properties>
+					<string name="Name">LeftReelSpoke</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.820000</X><Y>3.000000</Y><Z>0.480000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>-1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>-0.000000</R21><R22>-1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0500</X><Y>0.0600</Y><Z>0.4400</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000054">
+				<Properties>
+					<string name="Name">LeftReelBolt</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.820000</X><Y>2.688873</Y><Z>0.388873</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0400</X><Y>0.0700</Y><Z>0.0700</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4289902525</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">2</token>
+					<float name="Reflectance">0.15</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000055">
+				<Properties>
+					<string name="Name">LeftReelSpoke</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.820000</X><Y>2.780000</Y><Z>0.700000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>-0.000000</R11><R12>-1.000000</R12><R20>0.000000</R20><R21>1.000000</R21><R22>-0.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0500</X><Y>0.0600</Y><Z>0.4400</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000056">
+				<Properties>
+					<string name="Name">LeftReelBolt</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.820000</X><Y>2.688873</Y><Z>1.011127</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0400</X><Y>0.0700</Y><Z>0.0700</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4289902525</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">2</token>
+					<float name="Reflectance">0.15</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000057">
+				<Properties>
+					<string name="Name">LeftReelFin</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.540000</X><Y>3.540000</Y><Z>0.660000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0500</X><Y>0.2000</Y><Z>0.2400</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4280164130</Color3uint8>
+					<token name="Material">272</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.00</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000058">
+				<Properties>
+					<string name="Name">LeftReelHookStem</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.740000</X><Y>2.460000</Y><Z>0.820000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.1200</X><Y>0.4600</Y><Z>0.1200</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000059">
+				<Properties>
+					<string name="Name">LeftReelHookFoot</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.830000</X><Y>2.260000</Y><Z>0.820000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.3000</X><Y>0.1000</Y><Z>0.1200</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000060">
+				<Properties>
+					<string name="Name">LeftReelHookTip</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.940000</X><Y>2.350000</Y><Z>0.820000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.1000</X><Y>0.2000</Y><Z>0.1200</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000061">
+				<Properties>
+					<string name="Name">RightReelBridge</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.440000</X><Y>3.000000</Y><Z>0.720000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.2000</X><Y>0.2400</Y><Z>0.3000</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4282006851</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.05</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000062">
+				<Properties>
+					<string name="Name">RightReelCore</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.640000</X><Y>3.000000</Y><Z>0.700000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.2800</X><Y>0.5000</Y><Z>0.5000</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4280164130</Color3uint8>
+					<token name="Material">272</token>
+					<token name="shape">2</token>
+					<float name="Reflectance">0.00</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000063">
+				<Properties>
+					<string name="Name">RightReelRing</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.480000</X><Y>3.000000</Y><Z>1.140000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>0.000000</R11><R12>-1.000000</R12><R20>0.000000</R20><R21>1.000000</R21><R22>0.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0700</X><Y>0.1000</Y><Z>0.3945</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000064">
+				<Properties>
+					<string name="Name">RightReelRing</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.480000</X><Y>3.311127</Y><Z>1.011127</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>0.707107</R11><R12>-0.707107</R12><R20>0.000000</R20><R21>0.707107</R21><R22>0.707107</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0700</X><Y>0.1000</Y><Z>0.3945</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000065">
+				<Properties>
+					<string name="Name">RightReelRing</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.480000</X><Y>3.440000</Y><Z>0.700000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0700</X><Y>0.1000</Y><Z>0.3945</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000066">
+				<Properties>
+					<string name="Name">RightReelRing</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.480000</X><Y>3.311127</Y><Z>0.388873</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>0.707107</R11><R12>0.707107</R12><R20>0.000000</R20><R21>-0.707107</R21><R22>0.707107</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0700</X><Y>0.1000</Y><Z>0.3945</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000067">
+				<Properties>
+					<string name="Name">RightReelRing</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.480000</X><Y>3.000000</Y><Z>0.260000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>0.000000</R11><R12>1.000000</R12><R20>0.000000</R20><R21>-1.000000</R21><R22>0.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0700</X><Y>0.1000</Y><Z>0.3945</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000068">
+				<Properties>
+					<string name="Name">RightReelRing</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.480000</X><Y>2.688873</Y><Z>0.388873</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>-0.707107</R11><R12>0.707107</R12><R20>0.000000</R20><R21>-0.707107</R21><R22>-0.707107</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0700</X><Y>0.1000</Y><Z>0.3945</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000069">
+				<Properties>
+					<string name="Name">RightReelRing</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.480000</X><Y>2.560000</Y><Z>0.700000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>-1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>-0.000000</R21><R22>-1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0700</X><Y>0.1000</Y><Z>0.3945</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000070">
+				<Properties>
+					<string name="Name">RightReelRing</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.480000</X><Y>2.688873</Y><Z>1.011127</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>-0.707107</R11><R12>-0.707107</R12><R20>0.000000</R20><R21>0.707107</R21><R22>-0.707107</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0700</X><Y>0.1000</Y><Z>0.3945</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000071">
+				<Properties>
+					<string name="Name">RightReelRing</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.800000</X><Y>3.000000</Y><Z>1.140000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>0.000000</R11><R12>-1.000000</R12><R20>0.000000</R20><R21>1.000000</R21><R22>0.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0700</X><Y>0.1000</Y><Z>0.3945</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000072">
+				<Properties>
+					<string name="Name">RightReelRing</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.800000</X><Y>3.311127</Y><Z>1.011127</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>0.707107</R11><R12>-0.707107</R12><R20>0.000000</R20><R21>0.707107</R21><R22>0.707107</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0700</X><Y>0.1000</Y><Z>0.3945</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000073">
+				<Properties>
+					<string name="Name">RightReelRing</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.800000</X><Y>3.440000</Y><Z>0.700000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0700</X><Y>0.1000</Y><Z>0.3945</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000074">
+				<Properties>
+					<string name="Name">RightReelRing</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.800000</X><Y>3.311127</Y><Z>0.388873</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>0.707107</R11><R12>0.707107</R12><R20>0.000000</R20><R21>-0.707107</R21><R22>0.707107</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0700</X><Y>0.1000</Y><Z>0.3945</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000075">
+				<Properties>
+					<string name="Name">RightReelRing</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.800000</X><Y>3.000000</Y><Z>0.260000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>0.000000</R11><R12>1.000000</R12><R20>0.000000</R20><R21>-1.000000</R21><R22>0.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0700</X><Y>0.1000</Y><Z>0.3945</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000076">
+				<Properties>
+					<string name="Name">RightReelRing</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.800000</X><Y>2.688873</Y><Z>0.388873</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>-0.707107</R11><R12>0.707107</R12><R20>0.000000</R20><R21>-0.707107</R21><R22>-0.707107</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0700</X><Y>0.1000</Y><Z>0.3945</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000077">
+				<Properties>
+					<string name="Name">RightReelRing</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.800000</X><Y>2.560000</Y><Z>0.700000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>-1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>-0.000000</R21><R22>-1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0700</X><Y>0.1000</Y><Z>0.3945</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000078">
+				<Properties>
+					<string name="Name">RightReelRing</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.800000</X><Y>2.688873</Y><Z>1.011127</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>-0.707107</R11><R12>-0.707107</R12><R20>0.000000</R20><R21>0.707107</R21><R22>-0.707107</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0700</X><Y>0.1000</Y><Z>0.3945</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000079">
+				<Properties>
+					<string name="Name">RightReelBar</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.640000</X><Y>3.311127</Y><Z>1.011127</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>0.707107</R11><R12>-0.707107</R12><R20>0.000000</R20><R21>0.707107</R21><R22>0.707107</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.3200</X><Y>0.0800</Y><Z>0.1000</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000080">
+				<Properties>
+					<string name="Name">RightReelBar</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.640000</X><Y>3.311127</Y><Z>0.388873</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>0.707107</R11><R12>0.707107</R12><R20>0.000000</R20><R21>-0.707107</R21><R22>0.707107</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.3200</X><Y>0.0800</Y><Z>0.1000</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000081">
+				<Properties>
+					<string name="Name">RightReelBar</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.640000</X><Y>2.688873</Y><Z>0.388873</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>-0.707107</R11><R12>0.707107</R12><R20>0.000000</R20><R21>-0.707107</R21><R22>-0.707107</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.3200</X><Y>0.0800</Y><Z>0.1000</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000082">
+				<Properties>
+					<string name="Name">RightReelBar</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.640000</X><Y>2.688873</Y><Z>1.011127</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>-0.707107</R11><R12>-0.707107</R12><R20>0.000000</R20><R21>0.707107</R21><R22>-0.707107</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.3200</X><Y>0.0800</Y><Z>0.1000</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000083">
+				<Properties>
+					<string name="Name">RightReelAxle</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.820000</X><Y>3.000000</Y><Z>0.700000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0800</X><Y>0.2200</Y><Z>0.2200</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4289902525</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">2</token>
+					<float name="Reflectance">0.15</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000084">
+				<Properties>
+					<string name="Name">RightReelSpoke</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.820000</X><Y>3.000000</Y><Z>0.920000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0500</X><Y>0.0600</Y><Z>0.4400</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000085">
+				<Properties>
+					<string name="Name">RightReelBolt</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.820000</X><Y>3.311127</Y><Z>1.011127</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0400</X><Y>0.0700</Y><Z>0.0700</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4289902525</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">2</token>
+					<float name="Reflectance">0.15</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000086">
+				<Properties>
+					<string name="Name">RightReelSpoke</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.820000</X><Y>3.220000</Y><Z>0.700000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>0.000000</R11><R12>1.000000</R12><R20>0.000000</R20><R21>-1.000000</R21><R22>0.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0500</X><Y>0.0600</Y><Z>0.4400</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000087">
+				<Properties>
+					<string name="Name">RightReelBolt</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.820000</X><Y>3.311127</Y><Z>0.388873</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0400</X><Y>0.0700</Y><Z>0.0700</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4289902525</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">2</token>
+					<float name="Reflectance">0.15</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000088">
+				<Properties>
+					<string name="Name">RightReelSpoke</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.820000</X><Y>3.000000</Y><Z>0.480000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>-1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>-0.000000</R21><R22>-1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0500</X><Y>0.0600</Y><Z>0.4400</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000089">
+				<Properties>
+					<string name="Name">RightReelBolt</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.820000</X><Y>2.688873</Y><Z>0.388873</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0400</X><Y>0.0700</Y><Z>0.0700</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4289902525</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">2</token>
+					<float name="Reflectance">0.15</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000090">
+				<Properties>
+					<string name="Name">RightReelSpoke</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.820000</X><Y>2.780000</Y><Z>0.700000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>-0.000000</R11><R12>-1.000000</R12><R20>0.000000</R20><R21>1.000000</R21><R22>-0.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0500</X><Y>0.0600</Y><Z>0.4400</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000091">
+				<Properties>
+					<string name="Name">RightReelBolt</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.820000</X><Y>2.688873</Y><Z>1.011127</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0400</X><Y>0.0700</Y><Z>0.0700</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4289902525</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">2</token>
+					<float name="Reflectance">0.15</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000092">
+				<Properties>
+					<string name="Name">RightReelFin</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.540000</X><Y>3.540000</Y><Z>0.660000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0500</X><Y>0.2000</Y><Z>0.2400</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4280164130</Color3uint8>
+					<token name="Material">272</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.00</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000093">
+				<Properties>
+					<string name="Name">RightReelHookStem</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.740000</X><Y>2.460000</Y><Z>0.820000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.1200</X><Y>0.4600</Y><Z>0.1200</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000094">
+				<Properties>
+					<string name="Name">RightReelHookFoot</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.830000</X><Y>2.260000</Y><Z>0.820000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.3000</X><Y>0.1000</Y><Z>0.1200</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000095">
+				<Properties>
+					<string name="Name">RightReelHookTip</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.940000</X><Y>2.350000</Y><Z>0.820000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.1000</X><Y>0.2000</Y><Z>0.1200</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4285033586</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.08</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000096">
 				<Properties>
 					<string name="Name">ExhaustManifold</string>
 					<bool name="Anchored">true</bool>
@@ -431,24 +1638,41 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000026">
+			<Item class="Part" referent="RBXPREVIEW000097">
 				<Properties>
 					<string name="Name">LeftExhaustNozzle</string>
 					<bool name="Anchored">true</bool>
 					<bool name="CanCollide">false</bool>
 					<bool name="CanQuery">false</bool>
 					<bool name="CanTouch">false</bool>
-					<CoordinateFrame name="CFrame"><X>-0.200000</X><Y>2.508657</Y><Z>1.049094</Z><R00>0.000000</R00><R01>0.000000</R01><R02>1.000000</R02><R10>0.434966</R10><R11>0.900447</R11><R12>-0.000000</R12><R20>-0.900447</R20><R21>0.434966</R21><R22>0.000000</R22></CoordinateFrame>
-					<Vector3 name="size"><X>0.4200</X><Y>0.1800</Y><Z>0.1800</Z></Vector3>
+					<CoordinateFrame name="CFrame"><X>-0.200000</X><Y>2.508657</Y><Z>1.049094</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>0.900447</R11><R12>-0.434966</R12><R20>0.000000</R20><R21>0.434966</R21><R22>0.900447</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.1800</X><Y>0.1800</Y><Z>0.4200</Z></Vector3>
 					<Color3uint8 name="Color3uint8">4282006851</Color3uint8>
 					<token name="Material">1088</token>
-					<token name="shape">2</token>
+					<token name="shape">1</token>
 					<float name="Reflectance">0.05</float>
 					<token name="TopSurface">0</token>
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000027">
+			<Item class="Part" referent="RBXPREVIEW000098">
+				<Properties>
+					<string name="Name">LeftExhaustRidge</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>-0.200000</X><Y>2.598702</Y><Z>1.092590</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>0.900447</R11><R12>-0.434966</R12><R20>0.000000</R20><R21>0.434966</R21><R22>0.900447</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0600</X><Y>0.0500</Y><Z>0.3360</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4289902525</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.15</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000099">
 				<Properties>
 					<string name="Name">LeftExhaustMouth</string>
 					<bool name="Anchored">true</bool>
@@ -465,7 +1689,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000028">
+			<Item class="Part" referent="RBXPREVIEW000100">
 				<Properties>
 					<string name="Name">LeftExhaustBore</string>
 					<bool name="Anchored">true</bool>
@@ -482,24 +1706,41 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000029">
+			<Item class="Part" referent="RBXPREVIEW000101">
 				<Properties>
 					<string name="Name">RightExhaustNozzle</string>
 					<bool name="Anchored">true</bool>
 					<bool name="CanCollide">false</bool>
 					<bool name="CanQuery">false</bool>
 					<bool name="CanTouch">false</bool>
-					<CoordinateFrame name="CFrame"><X>0.200000</X><Y>2.508657</Y><Z>1.049094</Z><R00>0.000000</R00><R01>0.000000</R01><R02>1.000000</R02><R10>0.434966</R10><R11>0.900447</R11><R12>-0.000000</R12><R20>-0.900447</R20><R21>0.434966</R21><R22>0.000000</R22></CoordinateFrame>
-					<Vector3 name="size"><X>0.4200</X><Y>0.1800</Y><Z>0.1800</Z></Vector3>
+					<CoordinateFrame name="CFrame"><X>0.200000</X><Y>2.508657</Y><Z>1.049094</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>0.900447</R11><R12>-0.434966</R12><R20>0.000000</R20><R21>0.434966</R21><R22>0.900447</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.1800</X><Y>0.1800</Y><Z>0.4200</Z></Vector3>
 					<Color3uint8 name="Color3uint8">4282006851</Color3uint8>
 					<token name="Material">1088</token>
-					<token name="shape">2</token>
+					<token name="shape">1</token>
 					<float name="Reflectance">0.05</float>
 					<token name="TopSurface">0</token>
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000030">
+			<Item class="Part" referent="RBXPREVIEW000102">
+				<Properties>
+					<string name="Name">RightExhaustRidge</string>
+					<bool name="Anchored">true</bool>
+					<bool name="CanCollide">false</bool>
+					<bool name="CanQuery">false</bool>
+					<bool name="CanTouch">false</bool>
+					<CoordinateFrame name="CFrame"><X>0.200000</X><Y>2.598702</Y><Z>1.092590</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>0.900447</R11><R12>-0.434966</R12><R20>0.000000</R20><R21>0.434966</R21><R22>0.900447</R22></CoordinateFrame>
+					<Vector3 name="size"><X>0.0600</X><Y>0.0500</Y><Z>0.3360</Z></Vector3>
+					<Color3uint8 name="Color3uint8">4289902525</Color3uint8>
+					<token name="Material">1088</token>
+					<token name="shape">1</token>
+					<float name="Reflectance">0.15</float>
+					<token name="TopSurface">0</token>
+					<token name="BottomSurface">0</token>
+				</Properties>
+			</Item>
+			<Item class="Part" referent="RBXPREVIEW000103">
 				<Properties>
 					<string name="Name">RightExhaustMouth</string>
 					<bool name="Anchored">true</bool>
@@ -516,7 +1757,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000031">
+			<Item class="Part" referent="RBXPREVIEW000104">
 				<Properties>
 					<string name="Name">RightExhaustBore</string>
 					<bool name="Anchored">true</bool>
@@ -533,41 +1774,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000032">
-				<Properties>
-					<string name="Name">LeftWireReel</string>
-					<bool name="Anchored">true</bool>
-					<bool name="CanCollide">false</bool>
-					<bool name="CanQuery">false</bool>
-					<bool name="CanTouch">false</bool>
-					<CoordinateFrame name="CFrame"><X>-0.600000</X><Y>2.920000</Y><Z>0.620000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
-					<Vector3 name="size"><X>0.2600</X><Y>0.5000</Y><Z>0.5000</Z></Vector3>
-					<Color3uint8 name="Color3uint8">4280164130</Color3uint8>
-					<token name="Material">272</token>
-					<token name="shape">2</token>
-					<float name="Reflectance">0.00</float>
-					<token name="TopSurface">0</token>
-					<token name="BottomSurface">0</token>
-				</Properties>
-			</Item>
-			<Item class="Part" referent="RBXPREVIEW000033">
-				<Properties>
-					<string name="Name">LeftWireReelCap</string>
-					<bool name="Anchored">true</bool>
-					<bool name="CanCollide">false</bool>
-					<bool name="CanQuery">false</bool>
-					<bool name="CanTouch">false</bool>
-					<CoordinateFrame name="CFrame"><X>-0.740000</X><Y>2.920000</Y><Z>0.620000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
-					<Vector3 name="size"><X>0.0400</X><Y>0.3400</Y><Z>0.3400</Z></Vector3>
-					<Color3uint8 name="Color3uint8">4289902525</Color3uint8>
-					<token name="Material">1088</token>
-					<token name="shape">2</token>
-					<float name="Reflectance">0.15</float>
-					<token name="TopSurface">0</token>
-					<token name="BottomSurface">0</token>
-				</Properties>
-			</Item>
-			<Item class="Part" referent="RBXPREVIEW000034">
+			<Item class="Part" referent="RBXPREVIEW000105">
 				<Properties>
 					<string name="Name">LeftLauncher</string>
 					<bool name="Anchored">true</bool>
@@ -584,7 +1791,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000035">
+			<Item class="Part" referent="RBXPREVIEW000106">
 				<Properties>
 					<string name="Name">LeftLauncherBand</string>
 					<bool name="Anchored">true</bool>
@@ -601,7 +1808,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000036">
+			<Item class="Part" referent="RBXPREVIEW000107">
 				<Properties>
 					<string name="Name">LeftLauncherMuzzle</string>
 					<bool name="Anchored">true</bool>
@@ -618,7 +1825,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000037">
+			<Item class="Part" referent="RBXPREVIEW000108">
 				<Properties>
 					<string name="Name">LeftAnchorTip</string>
 					<bool name="Anchored">true</bool>
@@ -635,7 +1842,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000038">
+			<Item class="Part" referent="RBXPREVIEW000109">
 				<Properties>
 					<string name="Name">LeftLauncherArm</string>
 					<bool name="Anchored">true</bool>
@@ -652,41 +1859,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000039">
-				<Properties>
-					<string name="Name">RightWireReel</string>
-					<bool name="Anchored">true</bool>
-					<bool name="CanCollide">false</bool>
-					<bool name="CanQuery">false</bool>
-					<bool name="CanTouch">false</bool>
-					<CoordinateFrame name="CFrame"><X>0.600000</X><Y>2.920000</Y><Z>0.620000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
-					<Vector3 name="size"><X>0.2600</X><Y>0.5000</Y><Z>0.5000</Z></Vector3>
-					<Color3uint8 name="Color3uint8">4280164130</Color3uint8>
-					<token name="Material">272</token>
-					<token name="shape">2</token>
-					<float name="Reflectance">0.00</float>
-					<token name="TopSurface">0</token>
-					<token name="BottomSurface">0</token>
-				</Properties>
-			</Item>
-			<Item class="Part" referent="RBXPREVIEW000040">
-				<Properties>
-					<string name="Name">RightWireReelCap</string>
-					<bool name="Anchored">true</bool>
-					<bool name="CanCollide">false</bool>
-					<bool name="CanQuery">false</bool>
-					<bool name="CanTouch">false</bool>
-					<CoordinateFrame name="CFrame"><X>0.740000</X><Y>2.920000</Y><Z>0.620000</Z><R00>1.000000</R00><R01>0.000000</R01><R02>0.000000</R02><R10>0.000000</R10><R11>1.000000</R11><R12>0.000000</R12><R20>0.000000</R20><R21>0.000000</R21><R22>1.000000</R22></CoordinateFrame>
-					<Vector3 name="size"><X>0.0400</X><Y>0.3400</Y><Z>0.3400</Z></Vector3>
-					<Color3uint8 name="Color3uint8">4289902525</Color3uint8>
-					<token name="Material">1088</token>
-					<token name="shape">2</token>
-					<float name="Reflectance">0.15</float>
-					<token name="TopSurface">0</token>
-					<token name="BottomSurface">0</token>
-				</Properties>
-			</Item>
-			<Item class="Part" referent="RBXPREVIEW000041">
+			<Item class="Part" referent="RBXPREVIEW000110">
 				<Properties>
 					<string name="Name">RightLauncher</string>
 					<bool name="Anchored">true</bool>
@@ -703,7 +1876,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000042">
+			<Item class="Part" referent="RBXPREVIEW000111">
 				<Properties>
 					<string name="Name">RightLauncherBand</string>
 					<bool name="Anchored">true</bool>
@@ -720,7 +1893,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000043">
+			<Item class="Part" referent="RBXPREVIEW000112">
 				<Properties>
 					<string name="Name">RightLauncherMuzzle</string>
 					<bool name="Anchored">true</bool>
@@ -737,7 +1910,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000044">
+			<Item class="Part" referent="RBXPREVIEW000113">
 				<Properties>
 					<string name="Name">RightAnchorTip</string>
 					<bool name="Anchored">true</bool>
@@ -754,7 +1927,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000045">
+			<Item class="Part" referent="RBXPREVIEW000114">
 				<Properties>
 					<string name="Name">RightLauncherArm</string>
 					<bool name="Anchored">true</bool>
@@ -771,7 +1944,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000046">
+			<Item class="Part" referent="RBXPREVIEW000115">
 				<Properties>
 					<string name="Name">LeftBladeBox</string>
 					<bool name="Anchored">true</bool>
@@ -788,7 +1961,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000047">
+			<Item class="Part" referent="RBXPREVIEW000116">
 				<Properties>
 					<string name="Name">LeftBladeBoxFront</string>
 					<bool name="Anchored">true</bool>
@@ -805,7 +1978,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000048">
+			<Item class="Part" referent="RBXPREVIEW000117">
 				<Properties>
 					<string name="Name">LeftBladeBoxBack</string>
 					<bool name="Anchored">true</bool>
@@ -822,7 +1995,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000049">
+			<Item class="Part" referent="RBXPREVIEW000118">
 				<Properties>
 					<string name="Name">LeftBladeBoxSlot</string>
 					<bool name="Anchored">true</bool>
@@ -839,7 +2012,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000050">
+			<Item class="Part" referent="RBXPREVIEW000119">
 				<Properties>
 					<string name="Name">LeftBladeBoxSlot</string>
 					<bool name="Anchored">true</bool>
@@ -856,7 +2029,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000051">
+			<Item class="Part" referent="RBXPREVIEW000120">
 				<Properties>
 					<string name="Name">LeftBladeBoxSlot</string>
 					<bool name="Anchored">true</bool>
@@ -873,7 +2046,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000052">
+			<Item class="Part" referent="RBXPREVIEW000121">
 				<Properties>
 					<string name="Name">LeftBladeBoxSlot</string>
 					<bool name="Anchored">true</bool>
@@ -890,7 +2063,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000053">
+			<Item class="Part" referent="RBXPREVIEW000122">
 				<Properties>
 					<string name="Name">LeftBladeBoxSocket</string>
 					<bool name="Anchored">true</bool>
@@ -907,7 +2080,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000054">
+			<Item class="Part" referent="RBXPREVIEW000123">
 				<Properties>
 					<string name="Name">LeftBladeBoxSocket</string>
 					<bool name="Anchored">true</bool>
@@ -924,7 +2097,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000055">
+			<Item class="Part" referent="RBXPREVIEW000124">
 				<Properties>
 					<string name="Name">LeftGasTank</string>
 					<bool name="Anchored">true</bool>
@@ -941,7 +2114,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000056">
+			<Item class="Part" referent="RBXPREVIEW000125">
 				<Properties>
 					<string name="Name">LeftGasTankEnd</string>
 					<bool name="Anchored">true</bool>
@@ -958,7 +2131,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000057">
+			<Item class="Part" referent="RBXPREVIEW000126">
 				<Properties>
 					<string name="Name">LeftGasTankNeck</string>
 					<bool name="Anchored">true</bool>
@@ -975,7 +2148,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000058">
+			<Item class="Part" referent="RBXPREVIEW000127">
 				<Properties>
 					<string name="Name">LeftGasTankValve</string>
 					<bool name="Anchored">true</bool>
@@ -992,7 +2165,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000059">
+			<Item class="Part" referent="RBXPREVIEW000128">
 				<Properties>
 					<string name="Name">LeftGasTankStrap</string>
 					<bool name="Anchored">true</bool>
@@ -1009,7 +2182,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000060">
+			<Item class="Part" referent="RBXPREVIEW000129">
 				<Properties>
 					<string name="Name">LeftGasTankStrap</string>
 					<bool name="Anchored">true</bool>
@@ -1026,7 +2199,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000061">
+			<Item class="Part" referent="RBXPREVIEW000130">
 				<Properties>
 					<string name="Name">LeftGasHose</string>
 					<bool name="Anchored">true</bool>
@@ -1043,7 +2216,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000062">
+			<Item class="Part" referent="RBXPREVIEW000131">
 				<Properties>
 					<string name="Name">LeftBoxHanger</string>
 					<bool name="Anchored">true</bool>
@@ -1060,7 +2233,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000063">
+			<Item class="Part" referent="RBXPREVIEW000132">
 				<Properties>
 					<string name="Name">LeftBoxBracket</string>
 					<bool name="Anchored">true</bool>
@@ -1077,7 +2250,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000064">
+			<Item class="Part" referent="RBXPREVIEW000133">
 				<Properties>
 					<string name="Name">RightBladeBox</string>
 					<bool name="Anchored">true</bool>
@@ -1094,7 +2267,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000065">
+			<Item class="Part" referent="RBXPREVIEW000134">
 				<Properties>
 					<string name="Name">RightBladeBoxFront</string>
 					<bool name="Anchored">true</bool>
@@ -1111,7 +2284,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000066">
+			<Item class="Part" referent="RBXPREVIEW000135">
 				<Properties>
 					<string name="Name">RightBladeBoxBack</string>
 					<bool name="Anchored">true</bool>
@@ -1128,7 +2301,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000067">
+			<Item class="Part" referent="RBXPREVIEW000136">
 				<Properties>
 					<string name="Name">RightBladeBoxSlot</string>
 					<bool name="Anchored">true</bool>
@@ -1145,7 +2318,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000068">
+			<Item class="Part" referent="RBXPREVIEW000137">
 				<Properties>
 					<string name="Name">RightBladeBoxSlot</string>
 					<bool name="Anchored">true</bool>
@@ -1162,7 +2335,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000069">
+			<Item class="Part" referent="RBXPREVIEW000138">
 				<Properties>
 					<string name="Name">RightBladeBoxSlot</string>
 					<bool name="Anchored">true</bool>
@@ -1179,7 +2352,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000070">
+			<Item class="Part" referent="RBXPREVIEW000139">
 				<Properties>
 					<string name="Name">RightBladeBoxSlot</string>
 					<bool name="Anchored">true</bool>
@@ -1196,7 +2369,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000071">
+			<Item class="Part" referent="RBXPREVIEW000140">
 				<Properties>
 					<string name="Name">RightBladeBoxSocket</string>
 					<bool name="Anchored">true</bool>
@@ -1213,7 +2386,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000072">
+			<Item class="Part" referent="RBXPREVIEW000141">
 				<Properties>
 					<string name="Name">RightBladeBoxSocket</string>
 					<bool name="Anchored">true</bool>
@@ -1230,7 +2403,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000073">
+			<Item class="Part" referent="RBXPREVIEW000142">
 				<Properties>
 					<string name="Name">RightGasTank</string>
 					<bool name="Anchored">true</bool>
@@ -1247,7 +2420,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000074">
+			<Item class="Part" referent="RBXPREVIEW000143">
 				<Properties>
 					<string name="Name">RightGasTankEnd</string>
 					<bool name="Anchored">true</bool>
@@ -1264,7 +2437,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000075">
+			<Item class="Part" referent="RBXPREVIEW000144">
 				<Properties>
 					<string name="Name">RightGasTankNeck</string>
 					<bool name="Anchored">true</bool>
@@ -1281,7 +2454,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000076">
+			<Item class="Part" referent="RBXPREVIEW000145">
 				<Properties>
 					<string name="Name">RightGasTankValve</string>
 					<bool name="Anchored">true</bool>
@@ -1298,7 +2471,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000077">
+			<Item class="Part" referent="RBXPREVIEW000146">
 				<Properties>
 					<string name="Name">RightGasTankStrap</string>
 					<bool name="Anchored">true</bool>
@@ -1315,7 +2488,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000078">
+			<Item class="Part" referent="RBXPREVIEW000147">
 				<Properties>
 					<string name="Name">RightGasTankStrap</string>
 					<bool name="Anchored">true</bool>
@@ -1332,7 +2505,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000079">
+			<Item class="Part" referent="RBXPREVIEW000148">
 				<Properties>
 					<string name="Name">RightGasHose</string>
 					<bool name="Anchored">true</bool>
@@ -1349,7 +2522,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000080">
+			<Item class="Part" referent="RBXPREVIEW000149">
 				<Properties>
 					<string name="Name">RightBoxHanger</string>
 					<bool name="Anchored">true</bool>
@@ -1366,7 +2539,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000081">
+			<Item class="Part" referent="RBXPREVIEW000150">
 				<Properties>
 					<string name="Name">RightBoxBracket</string>
 					<bool name="Anchored">true</bool>
@@ -1383,7 +2556,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000082">
+			<Item class="Part" referent="RBXPREVIEW000151">
 				<Properties>
 					<string name="Name">ChestStrap</string>
 					<bool name="Anchored">true</bool>
@@ -1400,7 +2573,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000083">
+			<Item class="Part" referent="RBXPREVIEW000152">
 				<Properties>
 					<string name="Name">ShoulderStrap</string>
 					<bool name="Anchored">true</bool>
@@ -1417,7 +2590,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000084">
+			<Item class="Part" referent="RBXPREVIEW000153">
 				<Properties>
 					<string name="Name">ChestRing</string>
 					<bool name="Anchored">true</bool>
@@ -1434,7 +2607,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000085">
+			<Item class="Part" referent="RBXPREVIEW000154">
 				<Properties>
 					<string name="Name">ChestStrap</string>
 					<bool name="Anchored">true</bool>
@@ -1451,7 +2624,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000086">
+			<Item class="Part" referent="RBXPREVIEW000155">
 				<Properties>
 					<string name="Name">ShoulderStrap</string>
 					<bool name="Anchored">true</bool>
@@ -1468,7 +2641,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000087">
+			<Item class="Part" referent="RBXPREVIEW000156">
 				<Properties>
 					<string name="Name">ChestRing</string>
 					<bool name="Anchored">true</bool>
@@ -1485,7 +2658,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000088">
+			<Item class="Part" referent="RBXPREVIEW000157">
 				<Properties>
 					<string name="Name">ChestBand</string>
 					<bool name="Anchored">true</bool>
@@ -1502,7 +2675,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000089">
+			<Item class="Part" referent="RBXPREVIEW000158">
 				<Properties>
 					<string name="Name">ChestBuckle</string>
 					<bool name="Anchored">true</bool>
@@ -1519,7 +2692,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000090">
+			<Item class="Part" referent="RBXPREVIEW000159">
 				<Properties>
 					<string name="Name">ChestBuckle</string>
 					<bool name="Anchored">true</bool>
@@ -1536,7 +2709,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000091">
+			<Item class="Part" referent="RBXPREVIEW000160">
 				<Properties>
 					<string name="Name">ChestBuckle</string>
 					<bool name="Anchored">true</bool>
@@ -1553,7 +2726,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000092">
+			<Item class="Part" referent="RBXPREVIEW000161">
 				<Properties>
 					<string name="Name">BackStrap</string>
 					<bool name="Anchored">true</bool>
@@ -1570,7 +2743,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000093">
+			<Item class="Part" referent="RBXPREVIEW000162">
 				<Properties>
 					<string name="Name">BackStrap</string>
 					<bool name="Anchored">true</bool>
@@ -1587,7 +2760,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000094">
+			<Item class="Part" referent="RBXPREVIEW000163">
 				<Properties>
 					<string name="Name">BackBand</string>
 					<bool name="Anchored">true</bool>
@@ -1604,7 +2777,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000095">
+			<Item class="Part" referent="RBXPREVIEW000164">
 				<Properties>
 					<string name="Name">BackPlate</string>
 					<bool name="Anchored">true</bool>
@@ -1621,7 +2794,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000096">
+			<Item class="Part" referent="RBXPREVIEW000165">
 				<Properties>
 					<string name="Name">LeftThighBand</string>
 					<bool name="Anchored">true</bool>
@@ -1638,7 +2811,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000097">
+			<Item class="Part" referent="RBXPREVIEW000166">
 				<Properties>
 					<string name="Name">LeftThighBuckle</string>
 					<bool name="Anchored">true</bool>
@@ -1655,7 +2828,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000098">
+			<Item class="Part" referent="RBXPREVIEW000167">
 				<Properties>
 					<string name="Name">LeftThighBand</string>
 					<bool name="Anchored">true</bool>
@@ -1672,7 +2845,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000099">
+			<Item class="Part" referent="RBXPREVIEW000168">
 				<Properties>
 					<string name="Name">LeftThighBuckle</string>
 					<bool name="Anchored">true</bool>
@@ -1689,7 +2862,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000100">
+			<Item class="Part" referent="RBXPREVIEW000169">
 				<Properties>
 					<string name="Name">LeftThighStrap</string>
 					<bool name="Anchored">true</bool>
@@ -1706,7 +2879,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000101">
+			<Item class="Part" referent="RBXPREVIEW000170">
 				<Properties>
 					<string name="Name">LeftThighStrapBack</string>
 					<bool name="Anchored">true</bool>
@@ -1723,7 +2896,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000102">
+			<Item class="Part" referent="RBXPREVIEW000171">
 				<Properties>
 					<string name="Name">LeftCalfBand</string>
 					<bool name="Anchored">true</bool>
@@ -1740,7 +2913,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000103">
+			<Item class="Part" referent="RBXPREVIEW000172">
 				<Properties>
 					<string name="Name">LeftCalfBuckle</string>
 					<bool name="Anchored">true</bool>
@@ -1757,7 +2930,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000104">
+			<Item class="Part" referent="RBXPREVIEW000173">
 				<Properties>
 					<string name="Name">RightThighBand</string>
 					<bool name="Anchored">true</bool>
@@ -1774,7 +2947,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000105">
+			<Item class="Part" referent="RBXPREVIEW000174">
 				<Properties>
 					<string name="Name">RightThighBuckle</string>
 					<bool name="Anchored">true</bool>
@@ -1791,7 +2964,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000106">
+			<Item class="Part" referent="RBXPREVIEW000175">
 				<Properties>
 					<string name="Name">RightThighBand</string>
 					<bool name="Anchored">true</bool>
@@ -1808,7 +2981,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000107">
+			<Item class="Part" referent="RBXPREVIEW000176">
 				<Properties>
 					<string name="Name">RightThighBuckle</string>
 					<bool name="Anchored">true</bool>
@@ -1825,7 +2998,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000108">
+			<Item class="Part" referent="RBXPREVIEW000177">
 				<Properties>
 					<string name="Name">RightThighStrap</string>
 					<bool name="Anchored">true</bool>
@@ -1842,7 +3015,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000109">
+			<Item class="Part" referent="RBXPREVIEW000178">
 				<Properties>
 					<string name="Name">RightThighStrapBack</string>
 					<bool name="Anchored">true</bool>
@@ -1859,7 +3032,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000110">
+			<Item class="Part" referent="RBXPREVIEW000179">
 				<Properties>
 					<string name="Name">RightCalfBand</string>
 					<bool name="Anchored">true</bool>
@@ -1876,7 +3049,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000111">
+			<Item class="Part" referent="RBXPREVIEW000180">
 				<Properties>
 					<string name="Name">RightCalfBuckle</string>
 					<bool name="Anchored">true</bool>
@@ -1893,7 +3066,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000112">
+			<Item class="Part" referent="RBXPREVIEW000181">
 				<Properties>
 					<string name="Name">LeftGrip</string>
 					<bool name="Anchored">true</bool>
@@ -1910,7 +3083,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000113">
+			<Item class="Part" referent="RBXPREVIEW000182">
 				<Properties>
 					<string name="Name">LeftGripGuard</string>
 					<bool name="Anchored">true</bool>
@@ -1927,7 +3100,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000114">
+			<Item class="Part" referent="RBXPREVIEW000183">
 				<Properties>
 					<string name="Name">LeftTrigger</string>
 					<bool name="Anchored">true</bool>
@@ -1944,7 +3117,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000115">
+			<Item class="Part" referent="RBXPREVIEW000184">
 				<Properties>
 					<string name="Name">LeftGripLever</string>
 					<bool name="Anchored">true</bool>
@@ -1961,7 +3134,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000116">
+			<Item class="Part" referent="RBXPREVIEW000185">
 				<Properties>
 					<string name="Name">LeftBladeMount</string>
 					<bool name="Anchored">true</bool>
@@ -1978,7 +3151,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000117">
+			<Item class="Part" referent="RBXPREVIEW000186">
 				<Properties>
 					<string name="Name">LeftBlade</string>
 					<bool name="Anchored">true</bool>
@@ -1995,7 +3168,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000118">
+			<Item class="Part" referent="RBXPREVIEW000187">
 				<Properties>
 					<string name="Name">LeftBladeEdge</string>
 					<bool name="Anchored">true</bool>
@@ -2012,7 +3185,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000119">
+			<Item class="Part" referent="RBXPREVIEW000188">
 				<Properties>
 					<string name="Name">RightGrip</string>
 					<bool name="Anchored">true</bool>
@@ -2029,7 +3202,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000120">
+			<Item class="Part" referent="RBXPREVIEW000189">
 				<Properties>
 					<string name="Name">RightGripGuard</string>
 					<bool name="Anchored">true</bool>
@@ -2046,7 +3219,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000121">
+			<Item class="Part" referent="RBXPREVIEW000190">
 				<Properties>
 					<string name="Name">RightTrigger</string>
 					<bool name="Anchored">true</bool>
@@ -2063,7 +3236,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000122">
+			<Item class="Part" referent="RBXPREVIEW000191">
 				<Properties>
 					<string name="Name">RightGripLever</string>
 					<bool name="Anchored">true</bool>
@@ -2080,7 +3253,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000123">
+			<Item class="Part" referent="RBXPREVIEW000192">
 				<Properties>
 					<string name="Name">RightBladeMount</string>
 					<bool name="Anchored">true</bool>
@@ -2097,7 +3270,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000124">
+			<Item class="Part" referent="RBXPREVIEW000193">
 				<Properties>
 					<string name="Name">RightBlade</string>
 					<bool name="Anchored">true</bool>
@@ -2114,7 +3287,7 @@
 					<token name="BottomSurface">0</token>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBXPREVIEW000125">
+			<Item class="Part" referent="RBXPREVIEW000194">
 				<Properties>
 					<string name="Name">RightBladeEdge</string>
 					<bool name="Anchored">true</bool>
