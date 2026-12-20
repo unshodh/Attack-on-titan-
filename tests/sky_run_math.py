@@ -6,6 +6,14 @@ lib.luaL_openlibs(L)
 s=open('src/client/ODM/SkyRun.client.lua',encoding='utf-8').read()
 assert lib.luaL_loadstring(L,s.encode())==0
 test=s[s.index('local function crossed'):s.index('listen(Run.PreSimulation',s.index('local function reelLength'))]+s[s.index('local function smooth'):s.index('local joints, originals')]+s[s.index('local function canSpend'):s.index('local wall,wallTime')]+'''
+''' + s[s.index('local function hudLayout'):s.index('local scales =')] + '''
+for _,size in ipairs({{280,260},{320,320},{390,800},{519,360},{520,320},{800,600},{1920,1080}}) do
+ local width,height=size[1],size[2]
+ local scale,offset=hudLayout(width,height)
+ assert(272*scale<=width and 238*scale+12<=width)
+ assert(8+64*scale<height+(offset-176)*scale)
+ assert(width-24>=(236+238)*scale or -offset*scale>=12+89*scale)
+end
 local K={X="X",C="C",Q="Q",E="E",T="T"}
 local started,gas,hooks,held=true,100,{},{}
 local Enum={Material={Air="Air"}}
@@ -131,4 +139,4 @@ assert lib.luaL_loadstring(L,test.encode())==0
 if lib.lua_pcallk(L,0,0,0,0,None):
     lib.lua_tolstring.restype=c.c_char_p
     raise AssertionError(lib.lua_tolstring(L,-1,None))
-print("Lua 5.4 syntax, combat, trick math and mocked transitions, banking, FOV, smoothing, 6 crossing cases, single reel and 10000 paired reel cases passed")
+print("Lua 5.4 syntax, HUD bounds, combat, trick math and mocked transitions, banking, FOV, smoothing, 6 crossing cases, single reel and 10000 paired reel cases passed")
