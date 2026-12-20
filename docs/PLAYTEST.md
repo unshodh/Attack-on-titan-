@@ -9,7 +9,7 @@ Everything built so far, in one place file, with one checklist.
 3. Open **View → Output** so you can see errors.
 4. Press **Play** (F5).
 
-The place already has all 33 gameplay scripts in the right services, and the avatar type is set to R15. The district builds itself when the game starts. There is no Baseplate, on purpose.
+The place already has all 29 gameplay scripts in the right services, and the avatar type is set to R15. The district builds itself when the game starts. There is no Baseplate, on purpose.
 
 If the scripts change later, rebuild the file with `python3 tools/build_playtest_place.py`, or ask Claude to.
 
@@ -60,12 +60,8 @@ Mark each one ✅ or ❌ and add a few words.
 - [ ] One chases you; its arm rises; you get grabbed and see "GRABBED!".
 - [ ] Cutting a titan's nape makes it topple and steam away.
 
-**Missions**
-- [ ] The top panel counts down; at zero a mission banner appears.
-- [ ] The mission can be completed, or failed, and the result banner shows.
-
 **Progression**
-- [ ] Bottom-left shows your rank (Trainee) and an XP bar. Titan kills and mission results show "+XP".
+- [ ] Bottom-left shows your rank (Trainee) and an XP bar. Titan kills show "+XP".
 - [ ] It says "Progress is not being saved". That's expected in an unpublished test file.
 - [ ] Reaching 300 XP shows "PROMOTED: CADET", and your gas bar holds more after your next spawn.
 
@@ -80,7 +76,7 @@ Mark each one ✅ or ❌ and add a few words.
 - [ ] Swings make a sword swish; nape hits and kills a heavier stab; reloading an unsheath.
 - [ ] Wind rushes louder and higher the faster you fly; boosting hisses.
 - [ ] Hooks thunk when they hit; titan footsteps thud when nearby.
-- [ ] A ping at mission start, complete and fail, and on rank-up.
+- [ ] A ping on rank-up.
 - [ ] Output has no "Failed to load sound" warnings (if it does, copy them).
 
 **Xbox controller** (plug one into your PC)

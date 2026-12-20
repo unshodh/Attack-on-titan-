@@ -1,9 +1,9 @@
 <roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
-	<Item class="Folder" referent="RBX00000027">
+	<Item class="Folder" referent="RBX00000023">
 		<Properties>
 			<string name="Name">AOT_Shared</string>
 		</Properties>
-		<Item class="ModuleScript" referent="RBX00000028">
+		<Item class="ModuleScript" referent="RBX00000024">
 			<Properties>
 				<string name="Name">AOT_ODMConfig</string>
 				<ProtectedString name="Source">-- AOT ODM movement tuning values.
@@ -91,7 +91,7 @@ return Config
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000029">
+		<Item class="ModuleScript" referent="RBX00000025">
 			<Properties>
 				<string name="Name">AOT_ODMPhysics</string>
 				<ProtectedString name="Source">-- AOT ODM movement physics.
@@ -185,7 +185,7 @@ return Physics
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX0000002A">
+		<Item class="ModuleScript" referent="RBX00000026">
 			<Properties>
 				<string name="Name">AOT_CombatConfig</string>
 				<ProtectedString name="Source">-- AOT blade combat tuning values.
@@ -283,7 +283,7 @@ return Config
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX0000002B">
+		<Item class="ModuleScript" referent="RBX00000027">
 			<Properties>
 				<string name="Name">AOT_CombatMath</string>
 				<ProtectedString name="Source">-- AOT blade combat math.
@@ -337,7 +337,7 @@ return CombatMath
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX0000002C">
+		<Item class="ModuleScript" referent="RBX00000028">
 			<Properties>
 				<string name="Name">AOT_TitanConfig</string>
 				<ProtectedString name="Source">-- AOT Titan AI tuning values.
@@ -448,7 +448,7 @@ return Config
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX0000002D">
+		<Item class="ModuleScript" referent="RBX00000029">
 			<Properties>
 				<string name="Name">AOT_SupplyStations</string>
 				<ProtectedString name="Source">-- AOT supply stations.
@@ -487,81 +487,7 @@ return SupplyStations
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX0000002E">
-			<Properties>
-				<string name="Name">AOT_MissionConfig</string>
-				<ProtectedString name="Source">-- AOT mission and round settings.
--- ModuleScript: ReplicatedStorage/AOT_Shared/AOT_MissionConfig
--- Used by AOT_MissionService (server), AOT_Missions and AOT_MissionClient.
-
-local Config = {
-	-- Round flow ------------------------------------------------------------
-	IntermissionSeconds = 25, -- on the Wall between missions
-	FirstIntermissionSeconds = 15,
-	ResultSeconds = 8,
-	MinPlayers = 1,
-
-	-- Squad lives: each death during a mission costs one; 0 = mission failed.
-	BaseLives = 3,
-	LivesPerExtraPlayer = 1,
-
-	-- Mission order. "Random" picks any mission except the last one played.
-	Rotation = "Random", -- or "InOrder"
-
-	-- Mission definitions. Counts scale with the number of players at start.
-	Missions = {
-		Extermination = {
-			Title = "Titan Extermination",
-			Briefing = "Titans are flooding the district. Kill them before they overrun us.",
-			ObjectiveLabel = "Titans killed",
-			TimeLimit = 360,
-			TitanMultiplier = 1.5,
-			BaseGoal = 5,
-			GoalPerExtraPlayer = 2,
-		},
-		SealBreach = {
-			Title = "Seal the Breach",
-			Briefing = "Engineers are sealing the outer gate. Hold the breach: titans near the repair site stop the work.",
-			ObjectiveLabel = "Repairs",
-			ProgressAsPercent = true,
-			TimeLimit = 300,
-			TitanMultiplier = 1.3,
-			RepairPercentPerSecond = 0.8, -- with one defender
-			RepairBonusPerExtraDefender = 0.25, -- +25% speed per extra defender
-			DefendRadius = 60, -- players this close count as defenders
-			BlockRadius = 45, -- a living titan this close pauses repairs
-		},
-		Rescue = {
-			Title = "Rooftop Rescue",
-			Briefing = "Soldiers are stranded on rooftops across the district. Reach them before the titans do.",
-			ObjectiveLabel = "Soldiers rescued",
-			TimeLimit = 300,
-			TitanMultiplier = 1.2,
-			BaseGoal = 3,
-			GoalPerTwoExtraPlayers = 1,
-			MaxGoal = 6,
-			RescueRadius = 10,
-			MinDistanceFromSpawn = 200, -- don't place soldiers right next to the Wall spawns
-		},
-	},
-
-	-- Names shared by client and server -----------------------------------------
-	StateFolderName = "AOT_MissionState", -- Folder in ReplicatedStorage; state lives in its attributes
-	BreachTag = "AOT_MissionBreach",
-}
-
--- Phases (the StateFolder's "Phase" attribute).
-Config.Phases = {
-	Intermission = "Intermission",
-	Active = "Active",
-	Result = "Result",
-}
-
-return Config
-</ProtectedString>
-			</Properties>
-		</Item>
-		<Item class="ModuleScript" referent="RBX0000002F">
+		<Item class="ModuleScript" referent="RBX0000002A">
 			<Properties>
 				<string name="Name">AOT_Progression</string>
 				<ProtectedString name="Source">-- AOT progression: ranks, XP rewards and perks.
@@ -576,9 +502,6 @@ local Progression = {}
 Progression.XP = {
 	KillByType = { Pure = 40, Abnormal = 75 }, -- training dummies give nothing
 	KillDefault = 40, -- any other titan type
-	MissionSuccess = 150, -- everyone in the server when a mission is won
-	MissionFailed = 30, -- everyone in the server, for taking part
-	SoldierRescued = 30, -- the player who reached the soldier
 }
 
 -- Ranks -----------------------------------------------------------------------
@@ -670,7 +593,7 @@ return Progression
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000030">
+		<Item class="ModuleScript" referent="RBX0000002B">
 			<Properties>
 				<string name="Name">AOT_VFXConfig</string>
 				<ProtectedString name="Source">-- AOT visual effects settings.
@@ -735,7 +658,7 @@ return Config
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000031">
+		<Item class="ModuleScript" referent="RBX0000002C">
 			<Properties>
 				<string name="Name">AOT_SoundConfig</string>
 				<ProtectedString name="Source">-- AOT sound settings: every sound slot in the game.
@@ -795,10 +718,7 @@ local Config = {
 		TitanGrabRoar = { Id = "", Volume = 1.5, RollOff = 300 }, -- when a titan grabs someone
 		PlayerGrabbedLocal = { Id = "", Volume = 0.8 }, -- 2D sting when you are grabbed
 
-		-- UI / round flow (2D) -----------------------------------------------------
-		MissionStart = { Id = BUNDLED.ping, Volume = 0.6, Pitch = 0.8 },
-		MissionComplete = { Id = BUNDLED.ping, Volume = 0.7, Pitch = 1.2 },
-		MissionFailed = { Id = BUNDLED.ping, Volume = 0.7, Pitch = 0.6 },
+		-- UI (2D) ------------------------------------------------------------------
 		RankUp = { Id = BUNDLED.ping, Volume = 0.8, Pitch = 1.5 },
 	},
 
@@ -808,12 +728,9 @@ local Config = {
 	WindMinPitch = 0.8,
 	WindMaxPitch = 1.4,
 
-	-- Music: one looping track per phase; empty = silence. Fades between phases.
+	-- Music: one looping background track; empty = silence.
 	Music = {
-		Intermission = "",
-		Mission = "",
-		Success = "",
-		Failed = "",
+		Background = "",
 	},
 
 	-- Titan footstep timing (matches AOT_VFXClient): stride ≈ 0.35 × height
@@ -824,7 +741,7 @@ return Config
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000032">
+		<Item class="ModuleScript" referent="RBX0000002D">
 			<Properties>
 				<string name="Name">AOT_InputConfig</string>
 				<ProtectedString name="Source">-- AOT input bindings, controller aim assist and rumble settings.
@@ -884,7 +801,7 @@ return InputConfig
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000033">
+		<Item class="ModuleScript" referent="RBX0000002E">
 			<Properties>
 				<string name="Name">AOT_InputMode</string>
 				<ProtectedString name="Source">-- Tracks which kind of input the local player is using right now.
@@ -969,7 +886,7 @@ return InputMode
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000034">
+		<Item class="ModuleScript" referent="RBX0000002F">
 			<Properties>
 				<string name="Name">AOT_SettingsConfig</string>
 				<ProtectedString name="Source">-- AOT player settings: the list of settings, their choices and defaults.
@@ -1060,7 +977,7 @@ return SettingsConfig
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000035">
+		<Item class="ModuleScript" referent="RBX00000030">
 			<Properties>
 				<string name="Name">AOT_Settings</string>
 				<ProtectedString name="Source">-- The local player's settings, shared by every LocalScript.

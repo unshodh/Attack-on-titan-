@@ -493,80 +493,6 @@ return SupplyStations
 			</Item>
 			<Item class="ModuleScript" referent="RBX0000000B">
 				<Properties>
-					<string name="Name">AOT_MissionConfig</string>
-					<ProtectedString name="Source">-- AOT mission and round settings.
--- ModuleScript: ReplicatedStorage/AOT_Shared/AOT_MissionConfig
--- Used by AOT_MissionService (server), AOT_Missions and AOT_MissionClient.
-
-local Config = {
-	-- Round flow ------------------------------------------------------------
-	IntermissionSeconds = 25, -- on the Wall between missions
-	FirstIntermissionSeconds = 15,
-	ResultSeconds = 8,
-	MinPlayers = 1,
-
-	-- Squad lives: each death during a mission costs one; 0 = mission failed.
-	BaseLives = 3,
-	LivesPerExtraPlayer = 1,
-
-	-- Mission order. "Random" picks any mission except the last one played.
-	Rotation = "Random", -- or "InOrder"
-
-	-- Mission definitions. Counts scale with the number of players at start.
-	Missions = {
-		Extermination = {
-			Title = "Titan Extermination",
-			Briefing = "Titans are flooding the district. Kill them before they overrun us.",
-			ObjectiveLabel = "Titans killed",
-			TimeLimit = 360,
-			TitanMultiplier = 1.5,
-			BaseGoal = 5,
-			GoalPerExtraPlayer = 2,
-		},
-		SealBreach = {
-			Title = "Seal the Breach",
-			Briefing = "Engineers are sealing the outer gate. Hold the breach: titans near the repair site stop the work.",
-			ObjectiveLabel = "Repairs",
-			ProgressAsPercent = true,
-			TimeLimit = 300,
-			TitanMultiplier = 1.3,
-			RepairPercentPerSecond = 0.8, -- with one defender
-			RepairBonusPerExtraDefender = 0.25, -- +25% speed per extra defender
-			DefendRadius = 60, -- players this close count as defenders
-			BlockRadius = 45, -- a living titan this close pauses repairs
-		},
-		Rescue = {
-			Title = "Rooftop Rescue",
-			Briefing = "Soldiers are stranded on rooftops across the district. Reach them before the titans do.",
-			ObjectiveLabel = "Soldiers rescued",
-			TimeLimit = 300,
-			TitanMultiplier = 1.2,
-			BaseGoal = 3,
-			GoalPerTwoExtraPlayers = 1,
-			MaxGoal = 6,
-			RescueRadius = 10,
-			MinDistanceFromSpawn = 200, -- don't place soldiers right next to the Wall spawns
-		},
-	},
-
-	-- Names shared by client and server -----------------------------------------
-	StateFolderName = "AOT_MissionState", -- Folder in ReplicatedStorage; state lives in its attributes
-	BreachTag = "AOT_MissionBreach",
-}
-
--- Phases (the StateFolder's "Phase" attribute).
-Config.Phases = {
-	Intermission = "Intermission",
-	Active = "Active",
-	Result = "Result",
-}
-
-return Config
-</ProtectedString>
-				</Properties>
-			</Item>
-			<Item class="ModuleScript" referent="RBX0000000C">
-				<Properties>
 					<string name="Name">AOT_Progression</string>
 					<ProtectedString name="Source">-- AOT progression: ranks, XP rewards and perks.
 -- ModuleScript: ReplicatedStorage/AOT_Shared/AOT_Progression
@@ -580,9 +506,6 @@ local Progression = {}
 Progression.XP = {
 	KillByType = { Pure = 40, Abnormal = 75 }, -- training dummies give nothing
 	KillDefault = 40, -- any other titan type
-	MissionSuccess = 150, -- everyone in the server when a mission is won
-	MissionFailed = 30, -- everyone in the server, for taking part
-	SoldierRescued = 30, -- the player who reached the soldier
 }
 
 -- Ranks -----------------------------------------------------------------------
@@ -674,7 +597,7 @@ return Progression
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX0000000D">
+			<Item class="ModuleScript" referent="RBX0000000C">
 				<Properties>
 					<string name="Name">AOT_VFXConfig</string>
 					<ProtectedString name="Source">-- AOT visual effects settings.
@@ -739,7 +662,7 @@ return Config
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX0000000E">
+			<Item class="ModuleScript" referent="RBX0000000D">
 				<Properties>
 					<string name="Name">AOT_SoundConfig</string>
 					<ProtectedString name="Source">-- AOT sound settings: every sound slot in the game.
@@ -799,10 +722,7 @@ local Config = {
 		TitanGrabRoar = { Id = "", Volume = 1.5, RollOff = 300 }, -- when a titan grabs someone
 		PlayerGrabbedLocal = { Id = "", Volume = 0.8 }, -- 2D sting when you are grabbed
 
-		-- UI / round flow (2D) -----------------------------------------------------
-		MissionStart = { Id = BUNDLED.ping, Volume = 0.6, Pitch = 0.8 },
-		MissionComplete = { Id = BUNDLED.ping, Volume = 0.7, Pitch = 1.2 },
-		MissionFailed = { Id = BUNDLED.ping, Volume = 0.7, Pitch = 0.6 },
+		-- UI (2D) ------------------------------------------------------------------
 		RankUp = { Id = BUNDLED.ping, Volume = 0.8, Pitch = 1.5 },
 	},
 
@@ -812,12 +732,9 @@ local Config = {
 	WindMinPitch = 0.8,
 	WindMaxPitch = 1.4,
 
-	-- Music: one looping track per phase; empty = silence. Fades between phases.
+	-- Music: one looping background track; empty = silence.
 	Music = {
-		Intermission = "",
-		Mission = "",
-		Success = "",
-		Failed = "",
+		Background = "",
 	},
 
 	-- Titan footstep timing (matches AOT_VFXClient): stride ≈ 0.35 × height
@@ -828,7 +745,7 @@ return Config
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX0000000F">
+			<Item class="ModuleScript" referent="RBX0000000E">
 				<Properties>
 					<string name="Name">AOT_InputConfig</string>
 					<ProtectedString name="Source">-- AOT input bindings, controller aim assist and rumble settings.
@@ -888,7 +805,7 @@ return InputConfig
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000010">
+			<Item class="ModuleScript" referent="RBX0000000F">
 				<Properties>
 					<string name="Name">AOT_InputMode</string>
 					<ProtectedString name="Source">-- Tracks which kind of input the local player is using right now.
@@ -973,7 +890,7 @@ return InputMode
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000011">
+			<Item class="ModuleScript" referent="RBX00000010">
 				<Properties>
 					<string name="Name">AOT_SettingsConfig</string>
 					<ProtectedString name="Source">-- AOT player settings: the list of settings, their choices and defaults.
@@ -1064,7 +981,7 @@ return SettingsConfig
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000012">
+			<Item class="ModuleScript" referent="RBX00000011">
 				<Properties>
 					<string name="Name">AOT_Settings</string>
 					<ProtectedString name="Source">-- The local player's settings, shared by every LocalScript.
@@ -1178,7 +1095,7 @@ return Settings
 		<Properties>
 			<string name="Name">ServerScriptService</string>
 		</Properties>
-		<Item class="Script" referent="RBX00000013">
+		<Item class="Script" referent="RBX00000012">
 			<Properties>
 				<string name="Name">AOT_ODMMovementServer</string>
 				<ProtectedString name="Source">-- AOT ODM movement server.
@@ -1623,7 +1540,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000014">
+		<Item class="Script" referent="RBX00000013">
 			<Properties>
 				<string name="Name">AOT_CombatServer</string>
 				<ProtectedString name="Source">-- AOT blade combat server.
@@ -2001,7 +1918,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000015">
+		<Item class="Script" referent="RBX00000014">
 			<Properties>
 				<string name="Name">AOT_TrainingDummyService</string>
 				<ProtectedString name="Source">-- AOT training dummies.
@@ -2143,7 +2060,7 @@ end
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000016">
+		<Item class="ModuleScript" referent="RBX00000015">
 			<Properties>
 				<string name="Name">AOT_TitanBuilder</string>
 				<ProtectedString name="Source">-- AOT Titan builder.
@@ -2311,7 +2228,7 @@ return Builder
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000017">
+		<Item class="ModuleScript" referent="RBX00000016">
 			<Properties>
 				<string name="Name">AOT_TitanController</string>
 				<ProtectedString name="Source">-- AOT Titan AI controller.
@@ -2864,7 +2781,7 @@ return Controller
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000018">
+		<Item class="Script" referent="RBX00000017">
 			<Properties>
 				<string name="Name">AOT_TitanService</string>
 				<ProtectedString name="Source">-- AOT Titan service.
@@ -2873,7 +2790,7 @@ return Controller
 --           ReplicatedStorage/AOT_Shared/AOT_TitanConfig
 --
 -- Keeps Titans alive at every part tagged "AOT_TitanSpawn" and runs all
--- Titan AI from one loop. Missions pause spawning and scale Titan counts via
+-- Titan AI from one loop. Other scripts can pause spawning and scale Titan counts via
 -- Workspace attributes (see below). Spawn parts can set attributes TitanType
 -- ("Pure", "Abnormal", "Random"), MaxAlive, RespawnSeconds and WanderRadius.
 -- Titans are placed in Workspace/AOT_World/Runtime/Titans.
@@ -3041,7 +2958,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000019">
+		<Item class="ModuleScript" referent="RBX00000018">
 			<Properties>
 				<string name="Name">AOT_DistrictBuilder</string>
 				<ProtectedString name="Source">-- AOT District 01 builder: the first playable map, built from Parts.
@@ -3444,15 +3361,6 @@ local function buildGameplay(root: Instance)
 	supplyStation(gameplay, "Supply_SouthAvenue", Vector3.new(-AVENUE_WIDTH / 2 + 7, 0, HALF - RING_ROAD_WIDTH - 20))
 	supplyStation(gameplay, "Supply_Plaza", Vector3.new(0, 0, 0))
 
-	-- Breach marker for the "Seal the Breach" mission: the repair zone sits
-	-- just inside the gap; attributes describe the gap so it can be sealed.
-	marker(gameplay, "Mission_Breach", Vector3.new(0, 0, -HALF + 12), "AOT_MissionBreach", {
-		GapWidth = GATE_WIDTH,
-		GapHeight = BREACH_HEIGHT,
-		WallCenterZ = -WALL_CENTER,
-		WallThickness = WALL_THICKNESS,
-	})
-
 	-- Titan spawns: three groups in the outer field, two already inside.
 	local field = -WALL_OUTER - FIELD_DEPTH / 2
 	marker(gameplay, "TitanSpawn_FieldWest", Vector3.new(-200, 0, field), TITAN_SPAWN_TAG, { TitanType = "Pure", MaxAlive = 2, WanderRadius = 110 })
@@ -3538,7 +3446,7 @@ return Builder
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX0000001A">
+		<Item class="Script" referent="RBX00000019">
 			<Properties>
 				<string name="Name">AOT_DistrictSetup</string>
 				<ProtectedString name="Source">-- AOT district setup.
@@ -3558,672 +3466,7 @@ end
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX0000001B">
-			<Properties>
-				<string name="Name">AOT_Missions</string>
-				<ProtectedString name="Source">-- AOT mission objectives.
--- ModuleScript: ServerScriptService/AOT_Missions
--- Requires: ReplicatedStorage/AOT_Shared/AOT_MissionConfig
---
--- Each mission is a table of functions that AOT_MissionService calls:
---   Start(ctx) -&gt; goal | nil      set up; nil means "can't run on this map"
---   Update(ctx, dt) -&gt; status?    advance ctx.progress; optional status text
---   OnTitanKilled(ctx, killer, titan)   optional
---   Cleanup(ctx)                  remove anything the mission created
--- ctx = { def = &lt;config entry&gt;, playerCount, progress, goal, data = {} }
--- The service declares success when ctx.progress &gt;= ctx.goal.
-
-local CollectionService = game:GetService("CollectionService")
-local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local ServerStorage = game:GetService("ServerStorage")
-
-local Config = require(ReplicatedStorage:WaitForChild("AOT_Shared"):WaitForChild("AOT_MissionConfig"))
-
-local TITAN_TAG = "AOT_Titan"
-local DEAD_ATTRIBUTE = "AOT_Dead"
-local DUMMY_ATTRIBUTE = "AOT_TrainingDummy"
-local GRABBED_ATTRIBUTE = "AOT_Grabbed"
-
-local Missions = {}
-
--- Shared helpers ------------------------------------------------------------------
-
--- Credits one player with a progress event (XP and stats in
--- AOT_ProgressionService). Silent when that service isn't installed.
-local function creditPlayer(player: Player, kind: string)
-	local events = ServerStorage:FindFirstChild("AOT_ServerEvents")
-	local event = events and events:FindFirstChild("ProgressEvent")
-	if event then
-		event:Fire(player, kind)
-	end
-end
-
-local function flatDistance(a: Vector3, b: Vector3): number
-	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
-end
-
--- Living player roots that can act (alive, not held by a titan).
-local function activePlayerRoots(): { [Player]: BasePart }
-	local roots = {}
-	for _, player in ipairs(Players:GetPlayers()) do
-		local character = player.Character
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if humanoid and humanoid.Health &gt; 0 and root and not character:GetAttribute(GRABBED_ATTRIBUTE) then
-			roots[player] = root
-		end
-	end
-	return roots
-end
-
-local function isRealTitan(titan: Instance): boolean
-	return titan:IsA("Model") and titan:GetAttribute(DUMMY_ATTRIBUTE) ~= true
-end
-
-local function livingTitanRoots(): { BasePart }
-	local roots = {}
-	for _, titan in ipairs(CollectionService:GetTagged(TITAN_TAG)) do
-		if isRealTitan(titan) and titan:IsDescendantOf(workspace) and titan:GetAttribute(DEAD_ATTRIBUTE) ~= true then
-			local root = titan:FindFirstChild("HumanoidRootPart")
-			if root then
-				table.insert(roots, root)
-			end
-		end
-	end
-	return roots
-end
-
--- Extermination ---------------------------------------------------------------------
-
-Missions.Extermination = {
-	Start = function(ctx)
-		local def = ctx.def
-		return def.BaseGoal + def.GoalPerExtraPlayer * math.max(0, ctx.playerCount - 1)
-	end,
-	OnTitanKilled = function(ctx, _killer, titan)
-		if isRealTitan(titan) then
-			ctx.progress += 1
-		end
-	end,
-	Update = function(ctx)
-		return ("%d titans left to kill"):format(math.max(0, ctx.goal - ctx.progress))
-	end,
-	Cleanup = function() end,
-}
-
--- Seal the Breach ---------------------------------------------------------------------
-
-local ZONE_COLORS = {
-	repairing = Color3.fromRGB(80, 160, 255),
-	blocked = Color3.fromRGB(230, 70, 60),
-	idle = Color3.fromRGB(170, 170, 170),
-}
-
-local function findBreachMarker(): BasePart?
-	for _, marker in ipairs(CollectionService:GetTagged(Config.BreachTag)) do
-		if marker:IsA("BasePart") and marker:IsDescendantOf(workspace) then
-			return marker
-		end
-	end
-	return nil
-end
-
-Missions.SealBreach = {
-	Start = function(ctx)
-		local marker = findBreachMarker()
-		if not marker then
-			return nil
-		end
-		local def = ctx.def
-		local ground = marker.Position + Vector3.new(0, marker.Size.Y / 2, 0)
-
-		-- Flat glowing disc marking the defend zone (Cylinder axis is X, so
-		-- roll it upright).
-		local zone = Instance.new("Part")
-		zone.Name = "AOT_BreachRepairZone"
-		zone.Shape = Enum.PartType.Cylinder
-		zone.Size = Vector3.new(0.4, def.DefendRadius * 2, def.DefendRadius * 2)
-		zone.CFrame = CFrame.new(ground + Vector3.new(0, 0.25, 0)) * CFrame.Angles(0, 0, math.pi / 2)
-		zone.Anchored = true
-		zone.CanCollide = false
-		zone.CanQuery = false
-		zone.CanTouch = false
-		zone.Material = Enum.Material.Neon
-		zone.Transparency = 0.75
-		zone.Color = ZONE_COLORS.idle
-		zone.Parent = workspace
-
-		ctx.data.marker = marker
-		ctx.data.center = ground
-		ctx.data.zone = zone
-		return 100
-	end,
-
-	Update = function(ctx, dt)
-		local def, data = ctx.def, ctx.data
-		local defenders = 0
-		for _, root in pairs(activePlayerRoots()) do
-			if flatDistance(root.Position, data.center) &lt;= def.DefendRadius then
-				defenders += 1
-			end
-		end
-		local blocked = false
-		for _, root in ipairs(livingTitanRoots()) do
-			if flatDistance(root.Position, data.center) &lt;= def.BlockRadius then
-				blocked = true
-				break
-			end
-		end
-
-		local status
-		if defenders == 0 then
-			data.zone.Color = ZONE_COLORS.idle
-			status = "Nobody is guarding the engineers"
-		elseif blocked then
-			data.zone.Color = ZONE_COLORS.blocked
-			status = "Titans at the breach! Repairs stopped"
-		else
-			data.zone.Color = ZONE_COLORS.repairing
-			local rate = def.RepairPercentPerSecond * (1 + def.RepairBonusPerExtraDefender * (defenders - 1))
-			ctx.progress = math.min(ctx.goal, ctx.progress + rate * dt)
-			status = ("Repairing: %d defender%s"):format(defenders, defenders == 1 and "" or "s")
-		end
-
-		-- Sealed: fill the gap so titans outside can no longer get in.
-		if ctx.progress &gt;= ctx.goal and not data.seal then
-			local marker = data.marker
-			local seal = Instance.new("Part")
-			seal.Name = "AOT_BreachSeal"
-			seal.Anchored = true
-			seal.Material = Enum.Material.Slate
-			seal.Color = Color3.fromRGB(120, 112, 96)
-			seal.Size = Vector3.new(marker:GetAttribute("GapWidth") or 48, marker:GetAttribute("GapHeight") or 64, marker:GetAttribute("WallThickness") or 24)
-			seal.CFrame = CFrame.new(marker.Position.X, seal.Size.Y / 2, marker:GetAttribute("WallCenterZ") or marker.Position.Z)
-			seal.Parent = workspace
-			data.seal = seal
-			status = "The breach is sealed!"
-		end
-		return status
-	end,
-
-	Cleanup = function(ctx)
-		for _, key in ipairs({ "zone", "seal" }) do
-			if ctx.data[key] then
-				ctx.data[key]:Destroy()
-				ctx.data[key] = nil
-			end
-		end
-	end,
-}
-
--- Rooftop Rescue -------------------------------------------------------------------
-
-local function flatRoofs(): { BasePart }
-	local roofs = {}
-	local world = workspace:FindFirstChild("AOT_World")
-	local districts = world and world:FindFirstChild("Districts")
-	if not districts then
-		return roofs
-	end
-	for _, district in ipairs(districts:GetChildren()) do
-		local buildings = district:FindFirstChild("Buildings")
-		for _, building in ipairs(buildings and buildings:GetChildren() or {}) do
-			local slab = building:FindFirstChild("RoofSlab")
-			if slab and slab:IsA("BasePart") then
-				table.insert(roofs, slab)
-			end
-		end
-	end
-	return roofs
-end
-
-local function spawnPositions(): { Vector3 }
-	local positions = {}
-	for _, descendant in ipairs(workspace:GetDescendants()) do
-		if descendant:IsA("SpawnLocation") then
-			table.insert(positions, descendant.Position)
-		end
-	end
-	return positions
-end
-
-local function makeSoldier(roof: BasePart): Model
-	local top = roof.Position + Vector3.new(0, roof.Size.Y / 2, 0)
-	local model = Instance.new("Model")
-	model.Name = "AOT_StrandedSoldier"
-
-	local function piece(name: string, size: Vector3, offsetY: number, color: Color3): Part
-		local p = Instance.new("Part")
-		p.Name = name
-		p.Size = size
-		p.CFrame = CFrame.new(top + Vector3.new(0, offsetY, 0))
-		p.Anchored = true
-		p.CanCollide = false
-		p.Color = color
-		p.Material = Enum.Material.SmoothPlastic
-		p.Parent = model
-		return p
-	end
-	local body = piece("Body", Vector3.new(2, 3.2, 1.2), 1.6, Color3.fromRGB(46, 74, 52)) -- green cloak
-	local head = piece("Head", Vector3.new(1.4, 1.4, 1.4), 3.9, Color3.fromRGB(214, 176, 150))
-	model.PrimaryPart = body
-
-	local billboard = Instance.new("BillboardGui")
-	billboard.Size = UDim2.fromOffset(90, 26)
-	billboard.StudsOffsetWorldSpace = Vector3.new(0, 3, 0)
-	billboard.AlwaysOnTop = true
-	billboard.MaxDistance = 1500
-	billboard.Parent = head
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBlack
-	label.TextSize = 18
-	label.TextColor3 = Color3.fromRGB(120, 255, 140)
-	label.TextStrokeTransparency = 0.3
-	label.Text = "HELP!"
-	label.Parent = billboard
-
-	-- Green signal-flare smoke so soldiers can be spotted across the district.
-	local smoke = Instance.new("ParticleEmitter")
-	smoke.Color = ColorSequence.new(Color3.fromRGB(90, 220, 110))
-	smoke.Size = NumberSequence.new(2, 6)
-	smoke.Transparency = NumberSequence.new(0.3, 1)
-	smoke.Lifetime = NumberRange.new(3, 4)
-	smoke.Speed = NumberRange.new(12, 16)
-	smoke.SpreadAngle = Vector2.new(6, 6)
-	smoke.EmissionDirection = Enum.NormalId.Top
-	smoke.Rate = 12
-	smoke.Parent = head
-
-	model.Parent = workspace
-	return model
-end
-
-Missions.Rescue = {
-	Start = function(ctx)
-		local def = ctx.def
-		local spawns = spawnPositions()
-		local candidates = {}
-		for _, roof in ipairs(flatRoofs()) do
-			local farEnough = true
-			for _, spawnPosition in ipairs(spawns) do
-				if flatDistance(roof.Position, spawnPosition) &lt; def.MinDistanceFromSpawn then
-					farEnough = false
-					break
-				end
-			end
-			if farEnough then
-				table.insert(candidates, roof)
-			end
-		end
-		if #candidates == 0 then
-			return nil
-		end
-
-		local goal = def.BaseGoal + def.GoalPerTwoExtraPlayers * math.floor(math.max(0, ctx.playerCount - 1) / 2)
-		goal = math.min(goal, def.MaxGoal, #candidates)
-
-		local soldiers = {}
-		for _ = 1, goal do
-			local roof = table.remove(candidates, math.random(1, #candidates))
-			table.insert(soldiers, makeSoldier(roof))
-		end
-		ctx.data.soldiers = soldiers
-		return goal
-	end,
-
-	Update = function(ctx)
-		local roots = activePlayerRoots()
-		local soldiers = ctx.data.soldiers
-		for index = #soldiers, 1, -1 do
-			local soldier = soldiers[index]
-			local position = soldier:GetPivot().Position
-			for player, root in pairs(roots) do
-				if (root.Position - position).Magnitude &lt;= ctx.def.RescueRadius then
-					soldier:Destroy()
-					table.remove(soldiers, index)
-					ctx.progress += 1
-					creditPlayer(player, "SoldierRescued")
-					break
-				end
-			end
-		end
-		return ("%d soldier%s still stranded"):format(#soldiers, #soldiers == 1 and "" or "s")
-	end,
-
-	Cleanup = function(ctx)
-		for _, soldier in ipairs(ctx.data.soldiers or {}) do
-			soldier:Destroy()
-		end
-		ctx.data.soldiers = {}
-	end,
-}
-
-return Missions
-</ProtectedString>
-			</Properties>
-		</Item>
-		<Item class="Script" referent="RBX0000001C">
-			<Properties>
-				<string name="Name">AOT_MissionService</string>
-				<ProtectedString name="Source">-- AOT mission service: round flow.
--- Script: ServerScriptService/AOT_MissionService
--- Requires: ServerScriptService/AOT_Missions
---           ReplicatedStorage/AOT_Shared/AOT_MissionConfig
---           ServerStorage/AOT_ServerEvents/TitanKilled (created by AOT_CombatServer)
---
--- Loop: Intermission (on the Wall, no titans) -&gt; Active mission -&gt; Result.
--- State is published as attributes on ReplicatedStorage/AOT_MissionState for
--- AOT_MissionClient to show. Titan spawning is controlled through Workspace
--- attributes read by AOT_TitanService.
-
-local CollectionService = game:GetService("CollectionService")
-local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local ServerStorage = game:GetService("ServerStorage")
-
-local Config = require(ReplicatedStorage:WaitForChild("AOT_Shared"):WaitForChild("AOT_MissionConfig"))
-local Missions = require(script.Parent:WaitForChild("AOT_Missions"))
-local Phases = Config.Phases
-
-local TITAN_TAG = "AOT_Titan"
-local DEAD_ATTRIBUTE = "AOT_Dead"
-local DUMMY_ATTRIBUTE = "AOT_TrainingDummy"
-local TITANS_ENABLED_ATTRIBUTE = "AOT_TitansEnabled"
-local TITAN_MULTIPLIER_ATTRIBUTE = "AOT_TitanCountMultiplier"
-
-local getProgressEvent -- defined with the server events below
-
--- Shared state ----------------------------------------------------------------
-
-local state = ReplicatedStorage:FindFirstChild(Config.StateFolderName) or Instance.new("Folder")
-state.Name = Config.StateFolderName
-state.Parent = ReplicatedStorage
-
-local function publish(values: { [string]: any })
-	for key, value in pairs(values) do
-		if key ~= "Phase" then
-			state:SetAttribute(key, value)
-		end
-	end
-	-- Phase last: clients react to Phase changes and read Result, Status and
-	-- MissionTitle then, so those must already be set.
-	if values.Phase ~= nil then
-		state:SetAttribute("Phase", values.Phase)
-	end
-end
-
-local phase = Phases.Intermission
-local ctx = nil -- current mission context while Active
-local lives = 0
-
--- Titans ----------------------------------------------------------------------
-
-local function setTitans(enabled: boolean, multiplier: number?)
-	workspace:SetAttribute(TITANS_ENABLED_ATTRIBUTE, enabled)
-	workspace:SetAttribute(TITAN_MULTIPLIER_ATTRIBUTE, multiplier or 1)
-end
-
--- Kill every real titan (dummies stay). Titan AI plays its death steam.
-local function clearTitans()
-	for _, titan in ipairs(CollectionService:GetTagged(TITAN_TAG)) do
-		if titan:IsA("Model") and titan:GetAttribute(DUMMY_ATTRIBUTE) ~= true then
-			titan:SetAttribute(DEAD_ATTRIBUTE, true)
-		end
-	end
-end
-
--- Players ---------------------------------------------------------------------
-
-local function bindPlayer(player: Player)
-	player.CharacterAdded:Connect(function(character)
-		local humanoid = character:WaitForChild("Humanoid", 10)
-		if not humanoid then
-			return
-		end
-		humanoid.Died:Connect(function()
-			if phase == Phases.Active then
-				lives = math.max(0, lives - 1)
-				publish({ Lives = lives })
-			end
-		end)
-	end)
-end
-
-Players.PlayerAdded:Connect(bindPlayer)
-for _, player in ipairs(Players:GetPlayers()) do
-	task.spawn(bindPlayer, player)
-end
-
--- Server events -----------------------------------------------------------------
-
--- ProgressEvent(player, kind) is consumed by AOT_ProgressionService. Created
--- here too so missions work even before that service is installed.
-function getProgressEvent(): BindableEvent
-	local events = ServerStorage:FindFirstChild("AOT_ServerEvents")
-	if not events then
-		events = Instance.new("Folder")
-		events.Name = "AOT_ServerEvents"
-		events.Parent = ServerStorage
-	end
-	local event = events:FindFirstChild("ProgressEvent")
-	if not event then
-		event = Instance.new("BindableEvent")
-		event.Name = "ProgressEvent"
-		event.Parent = events
-	end
-	return event
-end
-
-
-task.spawn(function()
-	local titanKilled = ServerStorage:WaitForChild("AOT_ServerEvents"):WaitForChild("TitanKilled")
-	titanKilled.Event:Connect(function(killer, titan)
-		if phase == Phases.Active and ctx and ctx.mission.OnTitanKilled then
-			ctx.mission.OnTitanKilled(ctx, killer, titan)
-		end
-	end)
-end)
-
--- Mission selection -----------------------------------------------------------
-
-local missionIds = {}
-for id in pairs(Config.Missions) do
-	if Missions[id] then
-		table.insert(missionIds, id)
-	else
-		warn(("[AOT Mission] %s is configured but has no objective code."):format(id))
-	end
-end
-table.sort(missionIds)
-
-local lastMissionId: string? = nil
-local orderIndex = 0
-
-local function nextMissionOrder(): { string }
-	local order = {}
-	if Config.Rotation == "InOrder" then
-		for i = 1, #missionIds do
-			table.insert(order, missionIds[(orderIndex + i - 1) % #missionIds + 1])
-		end
-		orderIndex += 1
-	else
-		local pool = table.clone(missionIds)
-		while #pool &gt; 0 do
-			table.insert(order, table.remove(pool, math.random(1, #pool)))
-		end
-		-- Avoid repeating the last mission unless it's the only option.
-		if #order &gt; 1 and order[1] == lastMissionId then
-			order[1], order[2] = order[2], order[1]
-		end
-	end
-	return order
-end
-
--- Starts the first mission in `order` that can run on this map.
-local function startMission(order: { string }): boolean
-	local playerCount = #Players:GetPlayers()
-	for _, id in ipairs(order) do
-		local def = Config.Missions[id]
-		local newCtx = {
-			id = id,
-			def = def,
-			mission = Missions[id],
-			playerCount = playerCount,
-			progress = 0,
-			goal = 0,
-			data = {},
-		}
-		local ok, goal = pcall(newCtx.mission.Start, newCtx)
-		if ok and typeof(goal) == "number" and goal &gt; 0 then
-			newCtx.goal = goal
-			ctx = newCtx
-			lastMissionId = id
-			return true
-		elseif not ok then
-			warn(("[AOT Mission] %s failed to start: %s"):format(id, tostring(goal)))
-		end
-		pcall(newCtx.mission.Cleanup, newCtx)
-	end
-	return false
-end
-
-local function cleanupMission()
-	if ctx then
-		pcall(ctx.mission.Cleanup, ctx)
-		ctx = nil
-	end
-end
-
--- Round loop ------------------------------------------------------------------
-
-local function serverNow(): number
-	return workspace:GetServerTimeNow()
-end
-
-local function runIntermission(seconds: number, preview: string?)
-	phase = Phases.Intermission
-	setTitans(false)
-	clearTitans()
-	local previewDef = preview and Config.Missions[preview]
-	local endsAt = serverNow() + seconds
-	publish({
-		Phase = phase,
-		MissionTitle = previewDef and previewDef.Title or "",
-		Briefing = previewDef and previewDef.Briefing or "",
-		ObjectiveLabel = "",
-		Status = "Prepare on the Wall. Resupply and practise in the training yard.",
-		Progress = 0,
-		Goal = 0,
-		Lives = 0,
-		Result = "",
-		PhaseEndsAt = endsAt,
-	})
-	while serverNow() &lt; endsAt or #Players:GetPlayers() &lt; Config.MinPlayers do
-		if #Players:GetPlayers() &lt; Config.MinPlayers then
-			endsAt = serverNow() + seconds
-			publish({ PhaseEndsAt = endsAt, Status = "Waiting for players..." })
-		end
-		task.wait(0.5)
-	end
-end
-
-local function runMission(order: { string }): (boolean, string)
-	cleanupMission()
-	if not startMission(order) then
-		return false, "No mission could start on this map."
-	end
-
-	local def = ctx.def
-	local playerCount = ctx.playerCount
-	lives = Config.BaseLives + Config.LivesPerExtraPlayer * math.max(0, playerCount - 1)
-
-	-- Fresh characters on the Wall: full gas and blades.
-	for _, player in ipairs(Players:GetPlayers()) do
-		task.spawn(function()
-			pcall(player.LoadCharacter, player)
-		end)
-	end
-
-	phase = Phases.Active
-	setTitans(true, def.TitanMultiplier)
-	local endsAt = serverNow() + def.TimeLimit
-	publish({
-		Phase = phase,
-		MissionTitle = def.Title,
-		Briefing = def.Briefing,
-		ObjectiveLabel = def.ObjectiveLabel,
-		ProgressAsPercent = def.ProgressAsPercent == true,
-		Progress = 0,
-		Goal = ctx.goal,
-		Lives = lives,
-		Result = "",
-		PhaseEndsAt = endsAt,
-	})
-
-	local last = os.clock()
-	while true do
-		task.wait(0.25)
-		local now = os.clock()
-		local ok, status = pcall(ctx.mission.Update, ctx, now - last)
-		last = now
-		if not ok then
-			warn(("[AOT Mission] %s update failed: %s"):format(ctx.id, tostring(status)))
-			status = nil
-		end
-		publish({ Progress = ctx.progress, Status = status or "" })
-
-		if ctx.progress &gt;= ctx.goal then
-			return true, "Objective complete."
-		elseif lives &lt;= 0 then
-			return false, "The squad was wiped out."
-		elseif serverNow() &gt;= endsAt then
-			return false, "Time ran out."
-		elseif #Players:GetPlayers() == 0 then
-			return false, "Everyone left."
-		end
-	end
-end
-
-local function runResult(success: boolean, reason: string)
-	phase = Phases.Result
-	setTitans(false)
-	-- XP and mission stats for everyone present (AOT_ProgressionService).
-	local progressEvent = getProgressEvent()
-	for _, player in ipairs(Players:GetPlayers()) do
-		progressEvent:Fire(player, success and "MissionSuccess" or "MissionFailed")
-	end
-	publish({
-		Phase = phase,
-		Result = success and "Success" or "Failed",
-		Status = reason,
-		PhaseEndsAt = serverNow() + Config.ResultSeconds,
-	})
-	task.wait(Config.ResultSeconds)
-end
-
-if #missionIds == 0 then
-	warn("[AOT Mission] No missions available; round loop not started.")
-	return
-end
-
-local first = true
-while true do
-	local order = nextMissionOrder()
-	runIntermission(first and Config.FirstIntermissionSeconds or Config.IntermissionSeconds, order[1])
-	first = false
-	local success, reason = runMission(order)
-	runResult(success, reason)
-	-- Leave the sealed breach etc. in place through the result screen; clean
-	-- up before the next intermission.
-	cleanupMission()
-end
-</ProtectedString>
-			</Properties>
-		</Item>
-		<Item class="Script" referent="RBX0000001D">
+		<Item class="Script" referent="RBX0000001A">
 			<Properties>
 				<string name="Name">AOT_ProgressionService</string>
 				<ProtectedString name="Source">-- AOT progression service: saved stats, XP, ranks and perks.
@@ -4232,11 +3475,9 @@ end
 --
 -- * Loads each player's saved data from a DataStore, saves on leave, every
 --   AUTOSAVE_SECONDS and on server shutdown.
--- * Awards XP for titan kills (ServerStorage/AOT_ServerEvents/TitanKilled) and
---   for mission events (AOT_ServerEvents/ProgressEvent(player, kind)), where
---   kind is "MissionSuccess", "MissionFailed" or "SoldierRescued".
+-- * Awards XP for titan kills (ServerStorage/AOT_ServerEvents/TitanKilled).
 -- * Publishes XP, rank and perks as Player attributes, and owns leaderstats
---   (Rank, Kills, Missions).
+--   (Rank, Kills).
 -- * Saves each player's menu settings with their data: validates changes sent
 --   on ReplicatedStorage/AOT_Remotes/Settings_Set and publishes saved values
 --   as Player attributes (AOT_Setting_&lt;key&gt;).
@@ -4262,9 +3503,6 @@ local DEFAULT_DATA = {
 	XP = 0,
 	Kills = 0,
 	AbnormalKills = 0,
-	MissionsPlayed = 0,
-	MissionsWon = 0,
-	SoldiersRescued = 0,
 }
 
 -- Server events ------------------------------------------------------------------
@@ -4282,7 +3520,6 @@ end
 
 local serverEvents = getOrCreate(ServerStorage, "Folder", "AOT_ServerEvents")
 local titanKilledEvent = getOrCreate(serverEvents, "BindableEvent", "TitanKilled") :: BindableEvent
-local progressEvent = getOrCreate(serverEvents, "BindableEvent", "ProgressEvent") :: BindableEvent
 
 -- DataStore -------------------------------------------------------------------
 
@@ -4354,10 +3591,8 @@ local function publish(player: Player, profile: Profile)
 
 	local rankStat = leaderstat(player, "StringValue", "Rank") :: StringValue
 	local killsStat = leaderstat(player, "IntValue", "Kills") :: IntValue
-	local missionsStat = leaderstat(player, "IntValue", "Missions") :: IntValue
 	rankStat.Value = rank.Name
 	killsStat.Value = data.Kills
-	missionsStat.Value = data.MissionsWon
 	for _, setting in ipairs(SettingsConfig.List) do
 		player:SetAttribute(SettingsConfig.AttributePrefix .. setting.Key, data.Settings[setting.Key])
 	end
@@ -4530,30 +3765,6 @@ titanKilledEvent.Event:Connect(function(killer: Player, titan: Model)
 	end)
 end)
 
-local PROGRESS_KINDS = {
-	MissionSuccess = function(data)
-		data.XP += Progression.XP.MissionSuccess
-		data.MissionsPlayed += 1
-		data.MissionsWon += 1
-	end,
-	MissionFailed = function(data)
-		data.XP += Progression.XP.MissionFailed
-		data.MissionsPlayed += 1
-	end,
-	SoldierRescued = function(data)
-		data.XP += Progression.XP.SoldierRescued
-		data.SoldiersRescued += 1
-	end,
-}
-
-progressEvent.Event:Connect(function(player: Player, kind: string)
-	local change = PROGRESS_KINDS[kind]
-	if change and typeof(player) == "Instance" and player:IsA("Player") then
-		modify(player, change)
-	else
-		warn("[AOT Progression] Unknown progress event: " .. tostring(kind))
-	end
-end)
 </ProtectedString>
 			</Properties>
 		</Item>
@@ -4563,11 +3774,11 @@ end)
 			<string name="Name">StarterPlayer</string>
 			<token name="GameSettingsAvatar">1</token>
 		</Properties>
-		<Item class="StarterPlayerScripts" referent="RBX0000001E">
+		<Item class="StarterPlayerScripts" referent="RBX0000001B">
 			<Properties>
 				<string name="Name">StarterPlayerScripts</string>
 			</Properties>
-			<Item class="LocalScript" referent="RBX0000001F">
+			<Item class="LocalScript" referent="RBX0000001C">
 				<Properties>
 					<string name="Name">AOT_ODMClient</string>
 					<ProtectedString name="Source">-- AOT ODM movement client.
@@ -4953,7 +4164,7 @@ end)
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX00000020">
+			<Item class="LocalScript" referent="RBX0000001D">
 				<Properties>
 					<string name="Name">AOT_CombatClient</string>
 					<ProtectedString name="Source">-- AOT blade combat client.
@@ -5186,197 +4397,7 @@ end)
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX00000021">
-				<Properties>
-					<string name="Name">AOT_MissionClient</string>
-					<ProtectedString name="Source">-- AOT mission HUD.
--- LocalScript: StarterPlayer/StarterPlayerScripts/AOT_MissionClient
--- Requires: ReplicatedStorage/AOT_Shared/AOT_MissionConfig
---           ReplicatedStorage/AOT_MissionState (created by AOT_MissionService)
--- Shows the mission panel (title, objective, progress, timer, squad lives)
--- and a banner when a mission starts or ends. Display only: all mission
--- state comes from the server.
-
-local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
-
-local Config = require(ReplicatedStorage:WaitForChild("AOT_Shared"):WaitForChild("AOT_MissionConfig"))
-local Phases = Config.Phases
-local state = ReplicatedStorage:WaitForChild(Config.StateFolderName)
-local player = Players.LocalPlayer
-
-local WHITE = Color3.fromRGB(240, 240, 240)
-local GOLD = Color3.fromRGB(255, 205, 90)
-local RED = Color3.fromRGB(230, 80, 70)
-local MUTED = Color3.fromRGB(190, 190, 190)
-
--- Layout ----------------------------------------------------------------------
-
-local gui = Instance.new("ScreenGui")
-gui.Name = "AOT_MissionHud"
-gui.ResetOnSpawn = false
-gui.Parent = player:WaitForChild("PlayerGui")
-
-local panel = Instance.new("Frame")
-panel.Name = "Panel"
-panel.AnchorPoint = Vector2.new(0.5, 0)
-panel.Position = UDim2.new(0.5, 0, 0, 8)
-panel.Size = UDim2.fromOffset(380, 92)
-panel.BackgroundColor3 = Color3.fromRGB(18, 18, 20)
-panel.BackgroundTransparency = 0.35
-panel.BorderSizePixel = 0
-panel.Parent = gui
-Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 8)
-local padding = Instance.new("UIPadding", panel)
-padding.PaddingLeft = UDim.new(0, 12)
-padding.PaddingRight = UDim.new(0, 12)
-padding.PaddingTop = UDim.new(0, 8)
-
-local function label(name: string, y: number, size: number, font: Enum.Font, xAlign: Enum.TextXAlignment): TextLabel
-	local l = Instance.new("TextLabel")
-	l.Name = name
-	l.Position = UDim2.fromOffset(0, y)
-	l.Size = UDim2.new(1, 0, 0, size + 4)
-	l.BackgroundTransparency = 1
-	l.Font = font
-	l.TextSize = size
-	l.TextColor3 = WHITE
-	l.TextXAlignment = xAlign
-	l.TextTruncate = Enum.TextTruncate.AtEnd
-	l.Parent = panel
-	return l
-end
-
-local titleLabel = label("Title", 0, 17, Enum.Font.GothamBold, Enum.TextXAlignment.Left)
-local timerLabel = label("Timer", 0, 17, Enum.Font.GothamBold, Enum.TextXAlignment.Right)
-local objectiveLabel = label("Objective", 24, 14, Enum.Font.GothamMedium, Enum.TextXAlignment.Left)
-local livesLabel = label("Lives", 24, 14, Enum.Font.GothamMedium, Enum.TextXAlignment.Right)
-local statusLabel = label("Status", 62, 13, Enum.Font.Gotham, Enum.TextXAlignment.Left)
-statusLabel.TextColor3 = MUTED
-
-local barBack = Instance.new("Frame")
-barBack.Name = "ProgressBar"
-barBack.Position = UDim2.fromOffset(0, 46)
-barBack.Size = UDim2.new(1, 0, 0, 8)
-barBack.BackgroundColor3 = Color3.fromRGB(50, 50, 54)
-barBack.BorderSizePixel = 0
-barBack.Parent = panel
-Instance.new("UICorner", barBack).CornerRadius = UDim.new(1, 0)
-local barFill = Instance.new("Frame")
-barFill.Name = "Fill"
-barFill.Size = UDim2.fromScale(0, 1)
-barFill.BackgroundColor3 = GOLD
-barFill.BorderSizePixel = 0
-barFill.Parent = barBack
-Instance.new("UICorner", barFill).CornerRadius = UDim.new(1, 0)
-
-local banner = Instance.new("TextLabel")
-banner.Name = "Banner"
-banner.AnchorPoint = Vector2.new(0.5, 0.5)
-banner.Position = UDim2.fromScale(0.5, 0.28)
-banner.Size = UDim2.fromOffset(700, 60)
-banner.BackgroundTransparency = 1
-banner.Font = Enum.Font.GothamBlack
-banner.TextSize = 40
-banner.TextStrokeTransparency = 0.3
-banner.TextTransparency = 1
-banner.Parent = gui
-
-local subBanner = banner:Clone()
-subBanner.Name = "SubBanner"
-subBanner.Size = UDim2.fromOffset(700, 30)
-subBanner.Font = Enum.Font.GothamMedium
-subBanner.TextSize = 18
-subBanner.TextWrapped = true
-subBanner.Parent = gui
-subBanner.Position = UDim2.new(0.5, 0, 0.28, 44)
-
-local bannerTweens = {}
-
-local function showBanner(text: string, sub: string, color: Color3)
-	for _, tween in ipairs(bannerTweens) do
-		tween:Cancel()
-	end
-	table.clear(bannerTweens)
-	banner.Text, subBanner.Text = text, sub
-	banner.TextColor3, subBanner.TextColor3 = color, WHITE
-	local info = TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 3.5)
-	for _, l in ipairs({ banner, subBanner }) do
-		l.TextTransparency = 0
-		l.TextStrokeTransparency = 0.3
-		local tween = TweenService:Create(l, info, { TextTransparency = 1, TextStrokeTransparency = 1 })
-		tween:Play()
-		table.insert(bannerTweens, tween)
-	end
-end
-
--- Banners on phase changes -----------------------------------------------------------
-
-local function onPhaseChanged()
-	local phase = state:GetAttribute("Phase")
-	if phase == Phases.Active then
-		showBanner(string.upper(state:GetAttribute("MissionTitle") or "Mission"), state:GetAttribute("Briefing") or "", GOLD)
-	elseif phase == Phases.Result then
-		local success = state:GetAttribute("Result") == "Success"
-		showBanner(success and "MISSION COMPLETE" or "MISSION FAILED", state:GetAttribute("Status") or "", success and GOLD or RED)
-	end
-end
-state:GetAttributeChangedSignal("Phase"):Connect(onPhaseChanged)
-
--- Panel ---------------------------------------------------------------------------
-
-local function formatTime(seconds: number): string
-	seconds = math.max(0, math.floor(seconds))
-	return ("%d:%02d"):format(seconds // 60, seconds % 60)
-end
-
-RunService.Heartbeat:Connect(function()
-	local phase = state:GetAttribute("Phase")
-	local title = state:GetAttribute("MissionTitle") or ""
-	local endsAt = state:GetAttribute("PhaseEndsAt") or 0
-	local remaining = endsAt - workspace:GetServerTimeNow()
-	local progress = state:GetAttribute("Progress") or 0
-	local goal = state:GetAttribute("Goal") or 0
-	local status = state:GetAttribute("Status") or ""
-
-	if phase == Phases.Active then
-		titleLabel.Text = title
-		timerLabel.Text = formatTime(remaining)
-		timerLabel.TextColor3 = remaining &lt;= 30 and RED or WHITE
-		local objectiveName = state:GetAttribute("ObjectiveLabel") or ""
-		if state:GetAttribute("ProgressAsPercent") then
-			objectiveLabel.Text = ("%s  %d%%"):format(objectiveName, math.floor(progress / math.max(goal, 1) * 100))
-		else
-			objectiveLabel.Text = ("%s  %d / %d"):format(objectiveName, math.floor(progress), goal)
-		end
-		local lives = state:GetAttribute("Lives") or 0
-		livesLabel.Text = ("Squad lives  %d"):format(lives)
-		livesLabel.TextColor3 = lives &lt;= 1 and RED or WHITE
-		barBack.Visible = true
-		barFill.Size = UDim2.fromScale(goal &gt; 0 and math.clamp(progress / goal, 0, 1) or 0, 1)
-	elseif phase == Phases.Result then
-		local success = state:GetAttribute("Result") == "Success"
-		titleLabel.Text = success and "Mission complete" or "Mission failed"
-		timerLabel.Text = ""
-		objectiveLabel.Text = title
-		livesLabel.Text = ""
-		barBack.Visible = false
-	else
-		titleLabel.Text = title ~= "" and ("Next: " .. title) or "Intermission"
-		timerLabel.Text = formatTime(remaining)
-		timerLabel.TextColor3 = WHITE
-		objectiveLabel.Text = state:GetAttribute("Briefing") or ""
-		livesLabel.Text = ""
-		barBack.Visible = false
-	end
-	statusLabel.Text = status
-end)
-</ProtectedString>
-				</Properties>
-			</Item>
-			<Item class="LocalScript" referent="RBX00000022">
+			<Item class="LocalScript" referent="RBX0000001E">
 				<Properties>
 					<string name="Name">AOT_ProgressionClient</string>
 					<ProtectedString name="Source">-- AOT progression HUD.
@@ -5573,7 +4594,7 @@ refresh()
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX00000023">
+			<Item class="LocalScript" referent="RBX0000001F">
 				<Properties>
 					<string name="Name">AOT_VFXClient</string>
 					<ProtectedString name="Source">-- AOT visual effects.
@@ -6085,13 +5106,13 @@ end)
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX00000024">
+			<Item class="LocalScript" referent="RBX00000020">
 				<Properties>
 					<string name="Name">AOT_SoundClient</string>
 					<ProtectedString name="Source">-- AOT sound.
 -- LocalScript: StarterPlayer/StarterPlayerScripts/AOT_SoundClient
 -- Requires: ReplicatedStorage/AOT_Shared/AOT_SoundConfig, AOT_ODMConfig,
---           AOT_CombatConfig, AOT_MissionConfig, AOT_Progression, AOT_InputConfig,
+--           AOT_CombatConfig, AOT_Progression, AOT_InputConfig,
 --           AOT_Settings (player volume settings scale the mixer)
 --
 -- Cosmetic and local to each client. Listens to state other systems already
@@ -6111,7 +5132,6 @@ local shared = ReplicatedStorage:WaitForChild("AOT_Shared")
 local Config = require(shared:WaitForChild("AOT_SoundConfig"))
 local ODMConfig = require(shared:WaitForChild("AOT_ODMConfig"))
 local CombatConfig = require(shared:WaitForChild("AOT_CombatConfig"))
-local MissionConfig = require(shared:WaitForChild("AOT_MissionConfig"))
 local Progression = require(shared:WaitForChild("AOT_Progression"))
 local InputConfig = require(shared:WaitForChild("AOT_InputConfig"))
 local Settings = require(shared:WaitForChild("AOT_Settings"))
@@ -6369,31 +5389,8 @@ local function playMusic(id: string)
 	currentMusic = music
 end
 
-task.spawn(function()
-	local state = ReplicatedStorage:WaitForChild(MissionConfig.StateFolderName)
-	local Phases = MissionConfig.Phases
-	local function onPhase(isInitial: boolean)
-		local phase = state:GetAttribute("Phase")
-		if phase == Phases.Active then
-			playMusic(Config.Music.Mission)
-			if not isInitial then
-				play2D(Sounds.MissionStart, uiGroup)
-			end
-		elseif phase == Phases.Result then
-			local success = state:GetAttribute("Result") == "Success"
-			playMusic(success and Config.Music.Success or Config.Music.Failed)
-			if not isInitial then
-				play2D(success and Sounds.MissionComplete or Sounds.MissionFailed, uiGroup)
-			end
-		else
-			playMusic(Config.Music.Intermission)
-		end
-	end
-	state:GetAttributeChangedSignal("Phase"):Connect(function()
-		onPhase(false)
-	end)
-	onPhase(true)
-end)
+-- Background music: one looping track (empty = silence).
+playMusic(Config.Music.Background)
 
 -- Titans: footsteps and death steam ---------------------------------------------------
 
@@ -6465,7 +5462,7 @@ end)
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX00000025">
+			<Item class="LocalScript" referent="RBX00000021">
 				<Properties>
 					<string name="Name">AOT_GamepadClient</string>
 					<ProtectedString name="Source">-- AOT controller extras: rumble and on-screen button hints.
@@ -6847,7 +5844,7 @@ end, false, table.unpack(InputConfig.Bindings.ToggleRumble))
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX00000026">
+			<Item class="LocalScript" referent="RBX00000022">
 				<Properties>
 					<string name="Name">AOT_MenuClient</string>
 					<ProtectedString name="Source">-- AOT main menu, settings and controls screens.
@@ -7535,7 +6532,6 @@ end)
 local HUD_GUIS = {
 	AOT_ODMHud = true,
 	AOT_CombatHud = true,
-	AOT_MissionHud = true,
 	AOT_ProgressionHud = true,
 	AOT_ControllerHints = true,
 	AOT_MenuButton = true,

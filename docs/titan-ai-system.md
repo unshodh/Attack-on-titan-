@@ -97,4 +97,4 @@ The builder applies the type's stats, attributes and the `AOT_Titan` tag itself.
 
 ## Next steps
 
-[District 01](district-01-playable-map.md) is done, including titan pathfinding. Next: missions and progression.
+[District 01](district-01-playable-map.md) is done, including titan pathfinding. Titans spawn continuously; nothing pauses them unless a script sets `AOT_TitansEnabled` to false.

@@ -4,11 +4,9 @@
 --
 -- * Loads each player's saved data from a DataStore, saves on leave, every
 --   AUTOSAVE_SECONDS and on server shutdown.
--- * Awards XP for titan kills (ServerStorage/AOT_ServerEvents/TitanKilled) and
---   for mission events (AOT_ServerEvents/ProgressEvent(player, kind)), where
---   kind is "MissionSuccess", "MissionFailed" or "SoldierRescued".
+-- * Awards XP for titan kills (ServerStorage/AOT_ServerEvents/TitanKilled).
 -- * Publishes XP, rank and perks as Player attributes, and owns leaderstats
---   (Rank, Kills, Missions).
+--   (Rank, Kills).
 -- * Saves each player's menu settings with their data: validates changes sent
 --   on ReplicatedStorage/AOT_Remotes/Settings_Set and publishes saved values
 --   as Player attributes (AOT_Setting_<key>).
@@ -34,9 +32,6 @@ local DEFAULT_DATA = {
 	XP = 0,
 	Kills = 0,
 	AbnormalKills = 0,
-	MissionsPlayed = 0,
-	MissionsWon = 0,
-	SoldiersRescued = 0,
 }
 
 -- Server events ------------------------------------------------------------------
@@ -54,7 +49,6 @@ end
 
 local serverEvents = getOrCreate(ServerStorage, "Folder", "AOT_ServerEvents")
 local titanKilledEvent = getOrCreate(serverEvents, "BindableEvent", "TitanKilled") :: BindableEvent
-local progressEvent = getOrCreate(serverEvents, "BindableEvent", "ProgressEvent") :: BindableEvent
 
 -- DataStore -------------------------------------------------------------------
 
@@ -126,10 +120,8 @@ local function publish(player: Player, profile: Profile)
 
 	local rankStat = leaderstat(player, "StringValue", "Rank") :: StringValue
 	local killsStat = leaderstat(player, "IntValue", "Kills") :: IntValue
-	local missionsStat = leaderstat(player, "IntValue", "Missions") :: IntValue
 	rankStat.Value = rank.Name
 	killsStat.Value = data.Kills
-	missionsStat.Value = data.MissionsWon
 	for _, setting in ipairs(SettingsConfig.List) do
 		player:SetAttribute(SettingsConfig.AttributePrefix .. setting.Key, data.Settings[setting.Key])
 	end
@@ -302,27 +294,3 @@ titanKilledEvent.Event:Connect(function(killer: Player, titan: Model)
 	end)
 end)
 
-local PROGRESS_KINDS = {
-	MissionSuccess = function(data)
-		data.XP += Progression.XP.MissionSuccess
-		data.MissionsPlayed += 1
-		data.MissionsWon += 1
-	end,
-	MissionFailed = function(data)
-		data.XP += Progression.XP.MissionFailed
-		data.MissionsPlayed += 1
-	end,
-	SoldierRescued = function(data)
-		data.XP += Progression.XP.SoldierRescued
-		data.SoldiersRescued += 1
-	end,
-}
-
-progressEvent.Event:Connect(function(player: Player, kind: string)
-	local change = PROGRESS_KINDS[kind]
-	if change and typeof(player) == "Instance" and player:IsA("Player") then
-		modify(player, change)
-	else
-		warn("[AOT Progression] Unknown progress event: " .. tostring(kind))
-	end
-end)

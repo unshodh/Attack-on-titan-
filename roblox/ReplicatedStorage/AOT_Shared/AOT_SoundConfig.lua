@@ -55,10 +55,7 @@ local Config = {
 		TitanGrabRoar = { Id = "", Volume = 1.5, RollOff = 300 }, -- when a titan grabs someone
 		PlayerGrabbedLocal = { Id = "", Volume = 0.8 }, -- 2D sting when you are grabbed
 
-		-- UI / round flow (2D) -----------------------------------------------------
-		MissionStart = { Id = BUNDLED.ping, Volume = 0.6, Pitch = 0.8 },
-		MissionComplete = { Id = BUNDLED.ping, Volume = 0.7, Pitch = 1.2 },
-		MissionFailed = { Id = BUNDLED.ping, Volume = 0.7, Pitch = 0.6 },
+		-- UI (2D) ------------------------------------------------------------------
 		RankUp = { Id = BUNDLED.ping, Volume = 0.8, Pitch = 1.5 },
 	},
 
@@ -68,12 +65,9 @@ local Config = {
 	WindMinPitch = 0.8,
 	WindMaxPitch = 1.4,
 
-	-- Music: one looping track per phase; empty = silence. Fades between phases.
+	-- Music: one looping background track; empty = silence.
 	Music = {
-		Intermission = "",
-		Mission = "",
-		Success = "",
-		Failed = "",
+		Background = "",
 	},
 
 	-- Titan footstep timing (matches AOT_VFXClient): stride ≈ 0.35 × height

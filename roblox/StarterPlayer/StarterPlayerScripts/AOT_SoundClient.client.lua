@@ -1,7 +1,7 @@
 -- AOT sound.
 -- LocalScript: StarterPlayer/StarterPlayerScripts/AOT_SoundClient
 -- Requires: ReplicatedStorage/AOT_Shared/AOT_SoundConfig, AOT_ODMConfig,
---           AOT_CombatConfig, AOT_MissionConfig, AOT_Progression, AOT_InputConfig,
+--           AOT_CombatConfig, AOT_Progression, AOT_InputConfig,
 --           AOT_Settings (player volume settings scale the mixer)
 --
 -- Cosmetic and local to each client. Listens to state other systems already
@@ -21,7 +21,6 @@ local shared = ReplicatedStorage:WaitForChild("AOT_Shared")
 local Config = require(shared:WaitForChild("AOT_SoundConfig"))
 local ODMConfig = require(shared:WaitForChild("AOT_ODMConfig"))
 local CombatConfig = require(shared:WaitForChild("AOT_CombatConfig"))
-local MissionConfig = require(shared:WaitForChild("AOT_MissionConfig"))
 local Progression = require(shared:WaitForChild("AOT_Progression"))
 local InputConfig = require(shared:WaitForChild("AOT_InputConfig"))
 local Settings = require(shared:WaitForChild("AOT_Settings"))
@@ -279,31 +278,8 @@ local function playMusic(id: string)
 	currentMusic = music
 end
 
-task.spawn(function()
-	local state = ReplicatedStorage:WaitForChild(MissionConfig.StateFolderName)
-	local Phases = MissionConfig.Phases
-	local function onPhase(isInitial: boolean)
-		local phase = state:GetAttribute("Phase")
-		if phase == Phases.Active then
-			playMusic(Config.Music.Mission)
-			if not isInitial then
-				play2D(Sounds.MissionStart, uiGroup)
-			end
-		elseif phase == Phases.Result then
-			local success = state:GetAttribute("Result") == "Success"
-			playMusic(success and Config.Music.Success or Config.Music.Failed)
-			if not isInitial then
-				play2D(success and Sounds.MissionComplete or Sounds.MissionFailed, uiGroup)
-			end
-		else
-			playMusic(Config.Music.Intermission)
-		end
-	end
-	state:GetAttributeChangedSignal("Phase"):Connect(function()
-		onPhase(false)
-	end)
-	onPhase(true)
-end)
+-- Background music: one looping track (empty = silence).
+playMusic(Config.Music.Background)
 
 -- Titans: footsteps and death steam ---------------------------------------------------
 

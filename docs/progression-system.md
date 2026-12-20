@@ -13,7 +13,6 @@ Saved stats, XP, seven ranks, and perks that unlock as you rank up.
 This step also updated these earlier files. Re-copy them, or just use the rebuilt `build/AOT_Playtest.rbxlx`:
 - `AOT_ODMConfig`, `AOT_ODMMovementServer`, `AOT_ODMClient`: gas capacity perk; the gas bar uses your own maximum.
 - `AOT_CombatConfig`, `AOT_CombatServer`, `AOT_CombatClient`: blade, spare, reload and damage perks. The combat server no longer manages leaderstats.
-- `AOT_MissionService`, `AOT_Missions`: mission results and rescues award XP. The mission service no longer manages leaderstats.
 
 ## XP
 
@@ -22,11 +21,7 @@ This step also updated these earlier files. Re-copy them, or just use the rebuil
 | Kill a Pure titan | 40 |
 | Kill an Abnormal titan | 75 |
 | Training dummy | 0 |
-| Rescue a stranded soldier (the player who reaches them) | 30 |
-| Mission won (everyone in the server) | 150 |
-| Mission failed (everyone, for taking part) | 30 |
-
-A solo player winning Extermination earns about 350 XP per 6-minute mission. That's about 29 missions, or 3 hours, to reach Captain.
+Missions were removed, so XP comes only from titan kills. Captain (10,000 XP) takes about 250 Pure kills. Lower the rank XP values in `AOT_Progression` if that feels too slow.
 
 ## Ranks and perks
 
@@ -50,7 +45,7 @@ Ranks, XP values and perks are all in `AOT_Progression`.
 
 ## Saved data
 
-- **DataStore** `AOT_PlayerData_v1`, key `player_<UserId>`. It saves XP, Kills, AbnormalKills, MissionsPlayed, MissionsWon and SoldiersRescued.
+- **DataStore** `AOT_PlayerData_v1`, key `player_<UserId>`. It saves XP, Kills, AbnormalKills and the player's menu settings.
 - **When it saves:** on leave, every 2 minutes if something changed, and when the server shuts down. Saves use `UpdateAsync`.
 - **Load failures:** loading retries 3 times. If it still fails, the player plays that session **without saving**, so progress we couldn't read is never overwritten with zeros.
 - **Unpublished places,** like the playtest file, never use DataStores. Progress works for the session and the HUD says "Progress is not being saved in this server".
@@ -58,7 +53,7 @@ Ranks, XP values and perks are all in `AOT_Progression`.
 
 ## Leaderboard
 
-The progression service owns `leaderstats`, which shows **Rank**, **Kills** (saved total) and **Missions** (saved wins).
+The progression service owns `leaderstats`, which shows **Rank** and **Kills** (saved total).
 
 ## HUD
 
@@ -70,7 +65,6 @@ The progression service owns `leaderstats`, which shows **Rank**, **Kills** (sav
 ## How the systems connect
 
 - Combat fires `ServerStorage/AOT_ServerEvents/TitanKilled(killer, titan)`. Progression gives kill XP.
-- Missions fire `AOT_ServerEvents/ProgressEvent(player, kind)`, where kind is `MissionSuccess`, `MissionFailed` or `SoldierRescued`. Progression gives XP and stats.
 - Progression sets Player attributes such as `AOT_PerkGasMultiplier` and `AOT_PerkExtraSpareBlades`. The ODM and combat servers read them when a character spawns. These values are set only by the server, so players can't fake them.
 
 ## Test in Studio
@@ -78,10 +72,9 @@ The progression service owns `leaderstats`, which shows **Rank**, **Kills** (sav
 1. Open the rebuilt `build/AOT_Playtest.rbxlx` and press Play.
 2. The bottom-left shows Trainee, 0 / 300 XP, and the "not being saved" note.
 3. Kill a titan: "+40 XP", and Kills goes up on the leaderboard. Kill a training dummy: no XP.
-4. Win or fail a mission: +150 or +30 for everyone. In Rooftop Rescue, the rescuer gets +30 per soldier.
-5. Reach 300 XP: "PROMOTED: CADET". At the next mission start, your gas bar holds 110.
-6. To test faster, temporarily lower the rank XP values in `AOT_Progression`.
-7. Saving: in a published place with API access on, earn XP, leave, rejoin. Your rank and stats are still there.
+4. Reach 300 XP: "PROMOTED: CADET". After your next respawn, your gas bar holds 110.
+5. To test faster, temporarily lower the rank XP values in `AOT_Progression`.
+6. Saving: in a published place with API access on, earn XP, leave, rejoin. Your rank and stats are still there.
 
 ## Known limitations (v1)
 

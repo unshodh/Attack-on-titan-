@@ -10,9 +10,6 @@ local Progression = {}
 Progression.XP = {
 	KillByType = { Pure = 40, Abnormal = 75 }, -- training dummies give nothing
 	KillDefault = 40, -- any other titan type
-	MissionSuccess = 150, -- everyone in the server when a mission is won
-	MissionFailed = 30, -- everyone in the server, for taking part
-	SoldierRescued = 30, -- the player who reached the soldier
 }
 
 -- Ranks -----------------------------------------------------------------------

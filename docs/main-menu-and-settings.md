@@ -62,5 +62,4 @@ The menu row and saving come for free.
 
 - The title is plain text: there's no logo image yet.
 - The title-screen camera assumes the district is centred at the origin (`ORBIT_CENTER` in `AOT_MenuClient`).
-- A player sitting on the title screen still counts toward the squad in missions.
 - Controller B is also used by Roblox to leave button selection. If Roblox takes it, the menu puts the selection back and you use the BACK button. Check this in the playtest.

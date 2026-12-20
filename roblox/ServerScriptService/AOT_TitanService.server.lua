@@ -4,7 +4,7 @@
 --           ReplicatedStorage/AOT_Shared/AOT_TitanConfig
 --
 -- Keeps Titans alive at every part tagged "AOT_TitanSpawn" and runs all
--- Titan AI from one loop. Missions pause spawning and scale Titan counts via
+-- Titan AI from one loop. Other scripts can pause spawning and scale Titan counts via
 -- Workspace attributes (see below). Spawn parts can set attributes TitanType
 -- ("Pure", "Abnormal", "Random"), MaxAlive, RespawnSeconds and WanderRadius.
 -- Titans are placed in Workspace/AOT_World/Runtime/Titans.

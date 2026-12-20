@@ -683,7 +683,6 @@ end)
 local HUD_GUIS = {
 	AOT_ODMHud = true,
 	AOT_CombatHud = true,
-	AOT_MissionHud = true,
 	AOT_ProgressionHud = true,
 	AOT_ControllerHints = true,
 	AOT_MenuButton = true,

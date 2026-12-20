@@ -30,9 +30,8 @@ Claude can't browse Roblox's audio library, and audio IDs it made up could point
 | `TitanDeathSteam` | a titan dies | yes | **empty**: long steam hiss |
 | `TitanGrabRoar` | a titan grabs anyone | yes | **empty**: roar |
 | `PlayerGrabbedLocal` | you get grabbed | no | **empty**: sting |
-| `MissionStart` / `MissionComplete` / `MissionFailed` | round flow | no | UI ping at different pitches |
 | `RankUp` | your promotion | no | UI ping, high |
-| **Music**: `Intermission`, `Mission`, `Success`, `Failed` | each round phase, crossfaded | no | **all empty** |
+| **Music**: `Background` | always, looping | no | **empty** |
 
 ## Filling a slot
 
@@ -48,7 +47,7 @@ Each slot can also set `Volume`, `Pitch`, `PitchVariance` (random ± per play, s
 
 - Three **SoundGroups** are created in SoundService on each client: `AOT_SFX` (1.0), `AOT_Music` (0.35) and `AOT_UI` (0.6). Change `SFXVolume`, `MusicVolume` and `UIVolume` to rebalance everything at once.
 - 3D sounds fade out with distance (inverse tapered roll-off) up to each slot's `RollOff`. Sounds beyond that range aren't created at all.
-- Music crossfades over 2 s (`MusicFadeSeconds`) when the round phase changes.
+- The background track fades in over 2 s (`MusicFadeSeconds`).
 
 ## Test in Studio
 
@@ -56,7 +55,7 @@ Each slot can also set `Volume`, `Pitch`, `PitchVariance` (random ± per play, s
 2. Slash: swish. Cut a dummy's nape: a heavier stab. Kill: deepest stab. Reload: unsheath.
 3. Fly fast: wind gets louder and higher. Boost: hiss. Hook a wall: thunk.
 4. Stand near a walking titan: deep thuds with each step.
-5. Mission start, complete and fail, and rank-up: a ping each.
+5. Rank-up: a ping.
 6. Check Output for "Failed to load sound" warnings, and copy them if any appear. If a bundled placeholder isn't in your Roblox version, that slot stays silent until you fill it.
 
 ## Known limitations (v1)
