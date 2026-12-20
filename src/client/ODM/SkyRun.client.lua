@@ -42,9 +42,23 @@ for i=1,6 do
     for _,side in ipairs({-1,1}) do
         local h = 75 + (i*side % 3)*12
         local x,z = 52*side,-80*i
-        block("Tower", Vector3.new(x,h/2,z), Vector3.new(28,h,32), stone)
-        for y=28,h,24 do
-            block("Band",Vector3.new(x,y,z),Vector3.new(28.2,1,32.2),side==-1 and cyan or gold,true)
+        local tower = block("Tower",Vector3.new(x,h/2,z),Vector3.new(28,h,32),stone)
+        tower.Material = Enum.Material.Concrete
+        local function trim(name,px,py,pz,w,height,d,color,material)
+            local part = block(name,Vector3.new(x+px,py,z+pz),Vector3.new(w,height,d),color,true)
+            part.Material,part.CastShadow = material,false
+        end
+        local dark = Color3.fromRGB(34,43,52)
+        trim("Plinth",0,5,0,28.6,10,32.6,dark,Enum.Material.Slate)
+        trim("Cornice",0,h-1,0,29,2,33,dark,Enum.Material.Metal)
+        trim("Marker",0,h-3,0,28.3,0.45,32.3,side==-1 and cyan or gold,Enum.Material.Neon)
+        for y=18,h-9,14 do
+            trim("Lintel",0,y-5,0,28.4,0.6,32.4,dark,Enum.Material.Metal)
+            for column=-1,1 do
+                local tint = (i+column+y)%5==0 and Color3.fromRGB(197,162,103) or dark
+                trim("Inset",-14.05*side,y,column*9,0.15,7,3,tint,Enum.Material.SmoothPlastic)
+                trim("Inset",column*8,y,16.05,3,7,0.15,tint,Enum.Material.SmoothPlastic)
+            end
         end
     end
 end
@@ -64,14 +78,69 @@ end
 local gui = Instance.new("ScreenGui")
 gui.Name = "SkyRun"
 gui.Parent = player:WaitForChild("PlayerGui")
-local label = Instance.new("TextLabel")
-label.Size = UDim2.new(1,0,0,98)
-label.BackgroundColor3 = Color3.fromRGB(12,20,33)
-label.BackgroundTransparency = 0.15
-label.Font = Enum.Font.GothamBold
-label.TextColor3 = cyan
-label.TextSize = 15
-label.Parent = gui
+local ink = Color3.fromRGB(14,22,31)
+local white = Color3.fromRGB(238,242,241)
+local function panel(name,anchor,x,y,width,height)
+    local box = Instance.new("Frame")
+    box.Name = name
+    box.AnchorPoint = anchor
+    box.Position = UDim2.new(anchor.X,x,anchor.Y,y)
+    box.Size = UDim2.fromOffset(width,height)
+    box.BackgroundColor3,box.BackgroundTransparency = ink,0.09
+    box.BorderSizePixel = 0
+    Instance.new("UICorner",box).CornerRadius = UDim.new(0,7)
+    box.Parent = gui
+    return box
+end
+local function line(parent,y,height,text,color)
+    local label = Instance.new("TextLabel")
+    label.BackgroundTransparency = 1
+    label.Position = UDim2.fromOffset(12,y)
+    label.Size = UDim2.new(1,-24,0,height)
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Font,label.TextColor3 = Enum.Font.GothamBold,color
+    label.TextScaled,label.Text = true,text
+    Instance.new("UITextSizeConstraint",label).MaxTextSize = 16
+    label.Parent = parent
+    return label
+end
+local race = panel("Course",Vector2.new(0.5,0),0,8,272,64)
+local split = line(race,8,21,"",gold)
+local motion = line(race,33,21,"",white)
+local gear = panel("Loadout",Vector2.new(0,1),12,-12,236,89)
+local fuel = line(gear,7,19,"",white)
+local track = Instance.new("Frame")
+track.Position,track.Size = UDim2.fromOffset(12,31),UDim2.new(1,-24,0,5)
+track.BackgroundColor3,track.BorderSizePixel,track.Parent = stone,0,gear
+local fill = Instance.new("Frame")
+fill.BorderSizePixel,fill.Parent = 0,track
+local stock = line(gear,41,18,"",white)
+local feedback = line(gear,63,18,"",gold)
+local help = panel("Controls",Vector2.new(1,1),-12,-12,238,176)
+for i,t in ipairs({"H   Hide controls","Q / E   Hold hooks    F   Reel","WASD   Steer    Shift   Boost",
+    "T   Wall run / release to kick","X   Dodge    C   Flip","Click   Cut    Z   Spin","B   Replace blades","V   Lens    R   Restart"}) do
+    line(help,6+(i-1)*20,18,t,i==1 and cyan or white)
+end
+local manualHelp = false
+help.Visible = false
+local function hudLayout(width,height)
+    local narrow = width<520
+    local scale = math.min(1,width/300,height/(narrow and 368 or 264))
+    return scale,narrow and -108 or -12
+end
+local scales = {}
+for _,box in ipairs({race,gear,help}) do
+    table.insert(scales,Instance.new("UIScale",box))
+end
+local function layout()
+    local size = gui.AbsoluteSize
+    if size.X<=0 or size.Y<=0 then return end
+    local scale,offset = hudLayout(size.X,size.Y)
+    for _,item in ipairs(scales) do item.Scale=scale end
+    help.Position = UDim2.new(1,-12,1,offset*scale)
+    help.Visible = manualHelp
+end
+layout()
 
 local mount = Instance.new("Attachment")
 mount.Parent = root
@@ -91,6 +160,7 @@ params.FilterType = Enum.RaycastFilterType.Exclude
 local function detach(key)
     local h = hooks[key]
     if h then
+        h.socket:Destroy()
         h.rope:Destroy()
         h.pin:Destroy()
         hooks[key] = nil
@@ -192,10 +262,21 @@ local function fire(key)
     local rope = Instance.new("RopeConstraint")
     rope.Attachment0, rope.Attachment1 = mount, pin
     rope.Length = delta.Magnitude
-    rope.Visible, rope.Thickness = true, 0.12
-    rope.Color = BrickColor.new(key == K.Q and cyan or gold)
+    rope.Visible = false
     rope.Parent = mount
-    hooks[key] = {rope=rope,pin=pin}
+    -- Visual sockets follow the R15 waist. The constraint stays centered.
+    local waist = character:FindFirstChild("LowerTorso") or root
+    local socket = Instance.new("Attachment")
+    socket.Position = Vector3.new((key==K.Q and -1 or 1)*waist.Size.X*0.52,0,0)
+    socket.Parent = waist
+    local cable = Instance.new("Beam")
+    cable.Attachment0,cable.Attachment1 = socket,pin
+    cable.Width0,cable.Width1 = 0.095,0.065
+    cable.FaceCamera,cable.Segments = true,1
+    cable.Color = ColorSequence.new(key==K.Q and cyan or gold,white)
+    cable.Transparency = NumberSequence.new(0)
+    cable.Parent = socket
+    hooks[key] = {rope=rope,pin=pin,socket=socket}
     stopTricks()
     started = true
 end
@@ -240,6 +321,7 @@ local blades = {}
 for _,side in ipairs({"Left","Right"}) do
     local hand = character:WaitForChild(side.."Hand")
     local blade = block(side.."Blade",Vector3.zero,Vector3.new(0.12,0.28,4.6),cyan,true)
+    blade.Material,blade.Color = Enum.Material.Metal,Color3.fromRGB(201,213,219)
     blade.Anchored,blade.Massless = false,true
     blade.CFrame = hand.CFrame*CFrame.new(0,0,-2.3)
     local weld = Instance.new("WeldConstraint")
@@ -254,10 +336,14 @@ local function piece(name,x,y,z,w,h,d,color)
     return part
 end
 piece("Body",0,21,-4,12,26,7,stone)
+piece("Neck",0,35,-4,5,4,5,stone)
+piece("Harness",0,30,-4,12.3,2,7.4,ink)
+piece("Belt",0,14,-4,12.4,2,7.5,ink)
 piece("Head",0,40,-4,7,8,7,stone)
 for _,i in ipairs({-1,1}) do
     piece("Leg",i*3,5,-4,5,10,6,stone)
-    piece("Arm",i*8,26,-4,3,15,4,stone)
+    piece("Arm",i*7.75,26,-4,3.5,15,4,stone)
+    piece("Cuff",i*7.75,21,-4,3.7,2,4.2,ink)
 end
 local nape = piece("Nape",0,35,0,6,3,2,gold)
 nape.Material = Enum.Material.Neon
@@ -421,15 +507,21 @@ end)
 local function highlight()
     for i,g in ipairs(gates) do
         for _,bar in ipairs(g.bars) do
+            bar.Transparency = i==gate and 0 or (i<gate and 0.8 or 0.55)
             bar.Color = i==gate and gold or (i<gate and cyan or stone)
         end
     end
 end
 highlight()
+listen(gui:GetPropertyChangedSignal("AbsoluteSize"),layout)
 listen(Input.InputBegan,function(input,processed)
     if processed then return end
     local key = input.KeyCode
     if input.UserInputType==Enum.UserInputType.MouseButton1 then fightInput(false) end
+    if key==K.H then
+        manualHelp = not manualHelp
+        layout()
+    end
     if key==K.Z then fightInput(true) end
     if key==K.B and not attack and reload==0 and uses<6 then
         reload,result=0.85,"REPLACING"
@@ -536,9 +628,17 @@ listen(Run.Heartbeat,function(dt)
     previous = pos
     local status = gates[gate] and ("GATE "..gate.."/5") or "FINISHED"
     local move = wall and "WALL RUN" or flipTime and "FLIP" or dashLock>0.45 and "DODGE" or ""
-    if move~="" then status = status.."  "..move end
-    label.Text = string.format("%s    %.2f s    |    GAS %d%%    |    %d studs/s\nAim at tower tops • Hold Q/E hooks • WASD steer • F reel • Left Shift boost • V lens • R restart\nUnhook • T wall run / release to kick • X dodge • C flip\nClick cut • Z spin • B replace   |   Blades %d/6   |   Hits %d   |   %s",
-        status,elapsed,math.floor(gas),math.floor(root.AssemblyLinearVelocity.Magnitude),uses,hits,result)
+    split.Text = string.format("%s     %06.2f s",status,elapsed)
+    local state = not started and "Aim high • Hold Q or E" or move~="" and move
+        or hooks[K.Q] and hooks[K.E] and "DUAL"
+        or hooks[K.Q] and "LEFT" or hooks[K.E] and "RIGHT" or "FREE"
+    motion.Text = string.format("%s    %d studs/s",state,math.floor(root.AssemblyLinearVelocity.Magnitude))
+    fuel.Text = string.format("GAS   %d%%       H   Controls",math.floor(gas))
+    fill.Size = UDim2.fromScale(gas/100,1)
+    fill.BackgroundColor3 = gas<20 and gold or cyan
+    stock.Text = string.format("BLADES   %d/6      HITS   %d",uses,hits)
+    feedback.Text = result
+    feedback.TextColor3 = result=="NAPE HIT" and cyan or gold
 end)
 local function cleanup()
     for _,connection in ipairs(connections) do connection:Disconnect() end
