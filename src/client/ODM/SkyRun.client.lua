@@ -1,0 +1,229 @@
+-- Studio-only R15 trial. Install in StarterPlayer > StarterCharacterScripts
+-- as a LocalScript in an empty Baseplate. Play with a keyboard and mouse.
+-- Tune distances in studs and accelerations in studs/s^2. No external assets.
+local Run = game:GetService("RunService")
+if not Run:IsStudio() then return end
+local Input = game:GetService("UserInputService")
+local player = game.Players.LocalPlayer
+local character = script.Parent
+local human = character:WaitForChild("Humanoid")
+local root = character:WaitForChild("HumanoidRootPart")
+if human.RigType ~= Enum.HumanoidRigType.R15 then
+    warn("Sky Run needs R15")
+    return
+end
+local RANGE, REEL, BOOST, SPEED = 225, 85, 245, 165
+local origin = Vector3.new(root.Position.X, 0, root.Position.Z)
+local function faceCourse()
+    local camera = workspace.CurrentCamera
+    if camera then
+        camera.CFrame = CFrame.lookAt(root.Position+Vector3.new(0,4,12),root.Position+Vector3.new(0,17,-80))
+    end
+end
+faceCourse()
+local course = Instance.new("Folder")
+course.Name = "SkyRunPractice"
+course.Parent = workspace
+local function block(name, pos, size, color, neon)
+    local p = Instance.new("Part")
+    p.Name, p.Anchored, p.Size = name, true, size
+    p.Color, p.Position = color, origin + pos
+    if neon then
+        p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
+        p.Material = Enum.Material.Neon
+    end
+    p.Parent = course
+    return p
+end
+local cyan = Color3.fromRGB(55,235,255)
+local gold = Color3.fromRGB(255,186,70)
+local stone = Color3.fromRGB(65,78,97)
+for i=1,6 do
+    for _,side in ipairs({-1,1}) do
+        local h = 75 + (i*side % 3)*12
+        local x,z = 52*side,-80*i
+        block("Tower", Vector3.new(x,h/2,z), Vector3.new(28,h,32), stone)
+        for y=28,h,24 do
+            block("Band",Vector3.new(x,y,z),Vector3.new(28.2,1,32.2),side==-1 and cyan or gold,true)
+        end
+    end
+end
+local gates = {}
+for i=1,5 do
+    local pos = Vector3.new((-1)^i*11, 23+i*4,-80*i-20)
+    local bars = {}
+    for _,s in ipairs({-1,1}) do
+        table.insert(bars, block("Gate",pos+Vector3.new(s*17,0,0),Vector3.new(1,30,1),stone,true))
+        table.insert(bars, block("Gate",pos+Vector3.new(0,s*15,0),Vector3.new(35,1,1),stone,true))
+    end
+    gates[i] = {center=origin+pos,bars=bars}
+end
+local gui = Instance.new("ScreenGui")
+gui.Name = "SkyRun"
+gui.Parent = player:WaitForChild("PlayerGui")
+local label = Instance.new("TextLabel")
+label.Size = UDim2.new(1,0,0,54)
+label.BackgroundColor3 = Color3.fromRGB(12,20,33)
+label.BackgroundTransparency = 0.15
+label.Font = Enum.Font.GothamBold
+label.TextColor3 = cyan
+label.TextSize = 15
+label.Parent = gui
+
+local mount = Instance.new("Attachment")
+mount.Parent = root
+local thrust = Instance.new("VectorForce")
+thrust.Attachment0 = mount
+thrust.RelativeTo = Enum.ActuatorRelativeTo.World
+thrust.ApplyAtCenterOfMass = true
+thrust.Force = Vector3.zero
+thrust.Parent = root
+local K = Enum.KeyCode
+local hooks, held, connections = {}, {}, {}
+local gas, gate, elapsed, started = 100, 1, 0, false
+local previous = root.Position
+local params = RaycastParams.new()
+params.FilterDescendantsInstances = {character}
+params.FilterType = Enum.RaycastFilterType.Exclude
+local function detach(key)
+    local h = hooks[key]
+    if h then
+        h.rope:Destroy()
+        h.pin:Destroy()
+        hooks[key] = nil
+    end
+end
+local function clear()
+    detach(K.Q)
+    detach(K.E)
+    held = {}
+    thrust.Force = Vector3.zero
+end
+local function fire(key)
+    local mouse = Input:GetMouseLocation()
+    local ray = workspace.CurrentCamera:ViewportPointToRay(mouse.X, mouse.Y)
+    local hit = workspace:Raycast(ray.Origin,ray.Direction*500,params)
+    if not hit or hit.Instance.Parent ~= course or hit.Instance.Name ~= "Tower" then return end
+    local delta = hit.Position-root.Position
+    if delta.Magnitude > RANGE or delta.Magnitude < 5 then return end
+    local check = workspace:Raycast(root.Position,delta.Unit*(delta.Magnitude+0.3),params)
+    if not check or check.Instance ~= hit.Instance or (check.Position-hit.Position).Magnitude > 1 then return end
+    detach(key)
+    local pin = Instance.new("Attachment")
+    pin.Position = hit.Instance.CFrame:PointToObjectSpace(hit.Position)
+    pin.Parent = hit.Instance
+    local rope = Instance.new("RopeConstraint")
+    rope.Attachment0, rope.Attachment1 = mount, pin
+    rope.Length = delta.Magnitude
+    rope.Visible, rope.Thickness = true, 0.12
+    rope.Color = BrickColor.new(key == K.Q and cyan or gold)
+    rope.Parent = mount
+    hooks[key] = {rope=rope,pin=pin}
+    started = true
+end
+local function listen(signal,fn)
+    table.insert(connections,signal:Connect(fn))
+end
+local function highlight()
+    for i,g in ipairs(gates) do
+        for _,bar in ipairs(g.bars) do
+            bar.Color = i==gate and gold or (i<gate and cyan or stone)
+        end
+    end
+end
+highlight()
+listen(Input.InputBegan,function(input,processed)
+    if processed then return end
+    local key = input.KeyCode
+    held[key] = true
+    if key==K.Q or key==K.E then fire(key) end
+    if key==K.R then
+        clear()
+        root.CFrame = CFrame.new(origin+Vector3.new(0,6,0))
+        root.AssemblyLinearVelocity = Vector3.zero
+        root.AssemblyAngularVelocity = Vector3.zero
+        faceCourse()
+        previous = root.Position
+        gas,gate,elapsed,started = 100,1,0,false
+        highlight()
+    end
+end)
+listen(Input.InputEnded,function(input)
+    held[input.KeyCode] = nil
+    detach(input.KeyCode)
+end)
+listen(Input.WindowFocusReleased,clear)
+listen(Input.TextBoxFocused,clear)
+
+local function crossed(a,b,c)
+    if a.Z <= c.Z or b.Z > c.Z then return false end
+    local p = a:Lerp(b,(a.Z-c.Z)/(a.Z-b.Z))-c
+    return math.abs(p.X)<=17 and math.abs(p.Y)<=15
+end
+local function reelLength(length,other,span,step)
+    return math.min(length, math.max(7,span-other+1,length-step))
+end
+listen(Run.PreSimulation,function(dt)
+    local left,right = hooks[K.Q],hooks[K.E]
+    local active = left or right
+    local cam = workspace.CurrentCamera
+    if not active or not cam then
+        thrust.Force = Vector3.zero
+        if human.FloorMaterial ~= Enum.Material.Air then gas = math.min(100,gas+30*dt) end
+        return
+    end
+    local target = active.pin.WorldPosition
+    local span = 0
+    if left and right then
+        span = (target-right.pin.WorldPosition).Magnitude
+        target = target:Lerp(right.pin.WorldPosition,0.5)
+    end
+    local delta = target-root.Position
+    local axis = delta.Magnitude > 0.01 and delta.Unit or Vector3.zero
+    local velocity = root.AssemblyLinearVelocity
+    local steer = human.MoveDirection
+    local accel = (steer-axis*steer:Dot(axis))*115
+    if held[K.F] then
+        local step = REEL*math.min(dt,0.05)
+        for key,h in pairs(hooks) do
+            local other = key==K.Q and hooks[K.E] or nil
+            if key==K.E then other=left end
+            h.rope.Length = reelLength(h.rope.Length,other and other.rope.Length or 0,span,step)
+        end
+    end
+    if held[K.LeftShift] and gas>0 then
+        local look = cam.CFrame.LookVector
+        local tangent = look-axis*look:Dot(axis)
+        local direction = tangent.Magnitude>0.15 and tangent.Unit or Vector3.yAxis
+        local burn = math.min(gas,32*dt)
+        gas = gas-burn
+        accel = accel + (direction*BOOST+Vector3.yAxis*125)*(burn/math.max(32*dt,0.001))
+    end
+    local fade = math.clamp((SPEED-velocity.Magnitude)/35,0,1)
+    thrust.Force = accel*root.AssemblyMass*fade
+end)
+listen(Run.Heartbeat,function(dt)
+    local pos = root.Position
+    if started and gates[gate] then
+        elapsed = elapsed+dt
+        if crossed(previous,pos,gates[gate].center) then
+            gate = gate+1
+            highlight()
+        end
+    end
+    previous = pos
+    local status = gates[gate] and ("GATE "..gate.."/5") or "FINISHED"
+    label.Text = string.format("%s    %.2f s    |    GAS %d%%    |    %d studs/s\nAim at tower tops • Hold Q/E hooks • WASD steer • F reel • Left Shift boost • R restart",
+        status,elapsed,math.floor(gas),math.floor(root.AssemblyLinearVelocity.Magnitude))
+end)
+local function cleanup()
+    for _,connection in ipairs(connections) do connection:Disconnect() end
+    clear()
+    thrust:Destroy()
+    mount:Destroy()
+    gui:Destroy()
+    course:Destroy()
+end
+listen(human.Died,cleanup)
+listen(player.CharacterRemoving,function(c) if c==character then cleanup() end end)
+listen(script.Destroying,cleanup)
