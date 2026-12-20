@@ -235,6 +235,7 @@ local FALLBACK_NAMES = {
 	[Enum.KeyCode.ButtonR1] = "RB",
 	[Enum.KeyCode.ButtonL2] = "LT",
 	[Enum.KeyCode.ButtonR2] = "RT",
+	[Enum.KeyCode.ButtonL3] = "LS",
 	[Enum.KeyCode.ButtonDPadDown] = "D-pad Down",
 	[Enum.KeyCode.ButtonDPadUp] = "D-pad Up",
 }
@@ -343,10 +344,12 @@ end
 
 hintRow(keysFor("LeftHook", "RightHook"), "Hooks (hold)", 1)
 hintRow(keysFor("Boost"), "Gas", 2)
-hintRow(keysFor("Slash"), "Cut", 3)
-hintRow(keysFor("Reload"), "Reload", 4)
-hintRow(keysFor("Menu"), "Menu", 6)
-local rumbleLabel = hintRow(keysFor("ToggleRumble"), "", 5)
+hintRow(keysFor("Dash"), "Dash", 3)
+hintRow(keysFor("ReelIn"), "Reel In", 4)
+hintRow(keysFor("Slash"), "Cut", 5)
+hintRow(keysFor("Reload"), "Reload", 6)
+hintRow(keysFor("Menu"), "Menu", 8)
+local rumbleLabel = hintRow(keysFor("ToggleRumble"), "", 7)
 
 local function refreshHints()
 	hud.Enabled = InputConfig.ShowControllerHints

@@ -10,7 +10,9 @@
 --   LT  left hook (hold)        RT  right hook (hold)
 --   LB  gas boost (hold)        RB  slash
 --   A   jump, gas boost         X   slash
+--   B   gas dash                Left stick click  Reel In launch
 --   Y   reload blades           D-pad down  rumble on/off
+--   Left stick while hooked: steer the swing (up / down / sideways)
 --   D-pad up  menu / settings   (keyboard: M)
 
 local InputConfig = {}
@@ -19,6 +21,8 @@ InputConfig.Bindings = {
 	LeftHook = { Enum.KeyCode.Q, Enum.KeyCode.ButtonL2 },
 	RightHook = { Enum.KeyCode.E, Enum.KeyCode.ButtonR2 },
 	Boost = { Enum.KeyCode.Space, Enum.KeyCode.ButtonL1, Enum.KeyCode.ButtonA },
+	Dash = { Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonB },
+	ReelIn = { Enum.KeyCode.F, Enum.KeyCode.ButtonL3 },
 	Slash = { Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR1, Enum.KeyCode.ButtonX },
 	Reload = { Enum.KeyCode.R, Enum.KeyCode.ButtonY },
 	ToggleRumble = { Enum.KeyCode.ButtonDPadDown },

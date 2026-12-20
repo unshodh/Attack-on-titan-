@@ -17,6 +17,8 @@ export type StepInput = {
 	velocity: Vector3, -- HumanoidRootPart velocity
 	anchors: { Anchor },
 	boostDirection: Vector3?, -- unit vector, or nil when not boosting
+	steer: Vector3?, -- move input while hooked: X = right, Y = up (forward key), each -1..1
+	steerRight: Vector3?, -- camera right vector, for sideways steering
 	hasGas: boolean,
 	dt: number,
 }
@@ -27,6 +29,10 @@ function Physics.Step(input: StepInput, config): (Vector3, { number })
 	local velocity = input.velocity
 	local acceleration = Vector3.zero
 	local newLengths = table.create(#input.anchors)
+	local steer = input.steer
+	local steering = steer ~= nil and steer.Magnitude > 0.05
+	local pullScale = steering and config.ReelPullWhileSteering or 1
+	local towardAll = Vector3.zero
 
 	for index, anchor in ipairs(input.anchors) do
 		local toAnchor = anchor.position - input.position
@@ -40,8 +46,9 @@ function Physics.Step(input: StepInput, config): (Vector3, { number })
 			ropeLength = math.min(ropeLength, distance)
 			if input.hasGas then
 				ropeLength = math.max(config.MinRopeLength, ropeLength - config.ReelSpeed * input.dt)
-				acceleration += direction * config.ReelPullAcceleration
+				acceleration += direction * (config.ReelPullAcceleration * pullScale)
 			end
+			towardAll += direction
 
 			local stretch = distance - ropeLength
 			if stretch > 0 then
@@ -58,6 +65,23 @@ function Physics.Step(input: StepInput, config): (Vector3, { number })
 		newLengths[index] = ropeLength
 	end
 
+	-- Steering: push along the swing, at right angles to the rope(s), so the
+	-- rope turns it into an arc around the anchor.
+	if steering and towardAll.Magnitude > 1e-3 then
+		local rope = towardAll.Unit
+		local function across(v: Vector3): Vector3
+			local flat = v - rope * v:Dot(rope)
+			return if flat.Magnitude > 1e-3 then flat.Unit else Vector3.zero
+		end
+		local up = across(Vector3.yAxis)
+		local side = across(input.steerRight or Vector3.xAxis)
+		local push = up * steer.Y + side * steer.X
+		if push.Magnitude > 1 then
+			push = push.Unit
+		end
+		acceleration += push * config.SteerAcceleration
+	end
+
 	if input.boostDirection and input.hasGas then
 		acceleration += input.boostDirection * config.BoostAcceleration
 	end
@@ -71,6 +95,26 @@ function Physics.Step(input: StepInput, config): (Vector3, { number })
 	end
 
 	return velocity, newLengths
+end
+
+-- Velocity after a gas dash: an instant push along `direction`, capped.
+function Physics.Dash(velocity: Vector3, direction: Vector3, config): Vector3
+	local result = velocity + direction.Unit * config.DashSpeed
+	if result.Magnitude > config.MaxSpeed then
+		result = result.Unit * config.MaxSpeed
+	end
+	return result
+end
+
+-- Velocity after a Reel In launch toward `toward` (unit, average rope
+-- direction). Moving away from the anchor makes it stronger.
+function Physics.ReelIn(velocity: Vector3, toward: Vector3, config): Vector3
+	local away = math.max(0, -velocity:Dot(toward))
+	local result = velocity + toward * (config.ReelInSpeed + away * (1 + config.ReelInAwayBonus))
+	if result.Magnitude > config.MaxSpeed then
+		result = result.Unit * config.MaxSpeed
+	end
+	return result
 end
 
 -- Gas change per second for the server's bookkeeping. Negative means drain.

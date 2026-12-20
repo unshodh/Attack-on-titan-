@@ -477,6 +477,7 @@ local PAD_NAMES = {
 	ButtonR1 = "RB",
 	ButtonL2 = "LT",
 	ButtonR2 = "RT",
+	ButtonL3 = "Left stick click",
 	ButtonDPadUp = "D-pad up",
 	ButtonDPadDown = "D-pad down",
 	ButtonDPadLeft = "D-pad left",
@@ -486,12 +487,15 @@ local OTHER_NAMES = {
 	MouseButton1 = "Left click",
 	MouseButton2 = "Right click",
 	Space = "Space",
+	LeftShift = "Left Shift",
 }
 
 local ACTION_LABELS = {
 	{ "LeftHook", "Left hook (hold)" },
 	{ "RightHook", "Right hook (hold)" },
 	{ "Boost", "Gas boost (hold)" },
+	{ "Dash", "Gas dash (hold S: back)" },
+	{ "ReelIn", "Reel In launch (hooked)" },
 	{ "Slash", "Slash" },
 	{ "Reload", "Reload blades" },
 	{ "ToggleRumble", "Rumble on / off" },
@@ -545,6 +549,7 @@ controlsRow("ACTION", "KEYBOARD / MOUSE", "CONTROLLER", true)
 controlsRow("Move", "W A S D", "Left stick")
 controlsRow("Camera and aim", "Mouse (right-drag)", "Right stick")
 controlsRow("Jump", "Space", "A")
+controlsRow("Steer while hooked", "W up, S down, A D sideways", "Left stick")
 for _, entry in ipairs(ACTION_LABELS) do
 	local keyboard, pad = keyNames(entry[1])
 	controlsRow(entry[2], keyboard, pad)

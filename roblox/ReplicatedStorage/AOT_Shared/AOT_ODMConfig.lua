@@ -35,6 +35,29 @@ local Config = {
 	-- length. The hard constraint removes outward velocity; this keeps it taut.
 	RopeTensionStiffness = 30,
 
+	-- Steering while hooked --------------------------------------------------
+	-- With a hook attached and in the air, the move keys steer around the
+	-- anchor: forward (W) swings up, back (S) swings down, left/right (A/D)
+	-- circle sideways. No key: the rope just reels you straight in.
+	SteerAcceleration = 75,
+	-- While steering, the straight-in reel pull is weakened to this fraction so
+	-- the swing wins (the rope still shortens).
+	ReelPullWhileSteering = 0.3,
+
+	-- Gas dash (Left Shift / B) -------------------------------------------------
+	-- A burst of speed toward the camera's look; hold back (S) for a backward
+	-- dash. Works in the air or while hooked. Costs gas; the server checks it.
+	DashSpeed = 70, -- added to your velocity (total still capped at MaxSpeed)
+	DashGasCost = 8,
+	DashCooldown = 0.9,
+
+	-- Reel In launch (F / left stick click) -----------------------------------
+	-- While hooked: a free snap toward your hooks. No gas, own cooldown.
+	-- Stronger when you trigger it while moving away from the anchor.
+	ReelInSpeed = 60,
+	ReelInAwayBonus = 0.6, -- × your speed away from the anchor, added on top
+	ReelInCooldown = 2,
+
 	-- Gas -------------------------------------------------------------------
 	MaxGas = 100,
 	GasPerSecondPerHook = 4, -- drain while each hook is attached and reeling
@@ -80,6 +103,7 @@ local Config = {
 	FireHookRemote = "ODM_FireHook",
 	ReleaseHookRemote = "ODM_ReleaseHook",
 	BoostRemote = "ODM_Boost",
+	DashRemote = "ODM_Dash",
 	StateFolderName = "ODM_State", -- lives under the character
 	GasAttribute = "ODM_Gas",
 	MaxGasAttribute = "ODM_MaxGas", -- per character: MaxGas × rank perk

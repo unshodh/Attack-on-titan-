@@ -20,6 +20,9 @@ The server script creates `ReplicatedStorage/AOT_Remotes` and its three RemoteEv
 | Left hook (hold) | Q | LT | "L" button |
 | Right hook (hold) | E | RT | "R" button |
 | Gas boost (hold, in the air or hooked) | Space | LB or A | "GAS" button |
+| Steer while hooked | W up, S down, A / D sideways | Left stick | Thumbstick |
+| Gas dash (in the air or hooked; hold S for backward) | Left Shift | B | "DASH" button |
+| Reel In launch (while hooked) | F | Left stick click | "REEL" button |
 
 Keys are set in `AOT_InputConfig.Bindings` (see [Xbox controller support](xbox-controller-support.md)).
 
@@ -31,6 +34,27 @@ Hooks aim at the mouse cursor, or at the centre of the screen on touch, gamepad 
 - **Crosshair:** white when a hook would catch something, red when it would miss.
 - **Nape assist:** aim within 5° of a titan's nape that's in range, and the hook goes for the nape (`NapeAssistEnabled`, `NapeAssistDegrees`).
 - **Aim assist (gamepad):** snaps to a nearby hookable point.
+
+### Steering, dash and Reel In
+
+These three moves were added after studying other Roblox ODM games (see Round 4 in [reference research](reference-research.md)).
+
+- **Steering while hooked:** with a hook attached and your feet off the ground, the move keys push you across the rope rather than along it. The rope turns that push into an arc around the anchor:
+  - W (stick forward) swings you up;
+  - S swings you down;
+  - A and D circle left and right.
+
+  With no key held, the rope reels you straight in as before. While steering, the straight-in pull drops to 30% (`ReelPullWhileSteering`), so the swing wins. Steering costs nothing beyond the hook's normal gas. It's tuned by `SteerAcceleration` (75).
+- **Gas dash:** Left Shift (B on a controller) gives an instant burst of `DashSpeed` (70) toward where the camera looks. Hold S for a backward dash.
+  - It works in the air or while hooked, not when standing.
+  - It costs `DashGasCost` (8 gas) and has a `DashCooldown` of 0.9 s.
+  - The total speed is still capped at `MaxSpeed`, so a dash at top speed changes your direction.
+  - The client moves itself and tells the server, which charges the gas and enforces the cooldown.
+  - Left Shift is taken by the dash, so shift lock (if a player turns it on) works on Right Shift.
+- **Reel In launch:** F (left stick click) while hooked snaps you toward your hooks for free: no gas, and a `ReelInCooldown` of 2 s.
+  - It adds `ReelInSpeed` (60).
+  - If you were moving away from the anchor, it also cancels that speed and adds 60% of it on top (`ReelInAwayBonus`). Firing it at the bottom of a swing, as you start to fly away, gives the strongest launch.
+  - While hooked, the gas label shows `REEL IN READY` or the time left.
 
 ## Gear
 

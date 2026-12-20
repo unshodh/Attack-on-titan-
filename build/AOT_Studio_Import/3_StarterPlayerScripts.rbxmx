@@ -17,6 +17,10 @@
 --   Left hook   Q          | gamepad LT        | touch button
 --   Right hook  E          | gamepad RT        | touch button
 --   Gas boost   Space (in the air or while hooked) | gamepad LB or A | touch button
+--   Gas dash    Left Shift (hold S for a backward dash) | gamepad B | touch button
+--   Reel In     F, while hooked: free snap toward the hooks | left stick click | touch
+--   Steer       move keys / left stick while hooked: W up, S down, A D sideways
+-- Left Shift is taken by the dash, so shift lock (if enabled) is on Right Shift.
 -- Hooks aim at the mouse cursor, or the screen centre on touch/gamepad. On a
 -- gamepad, aim assist snaps to a valid hook point close to the centre.
 
@@ -38,6 +42,7 @@ local remotes = ReplicatedStorage:WaitForChild(Config.RemotesFolderName)
 local fireHookRemote = remotes:WaitForChild(Config.FireHookRemote)
 local releaseHookRemote = remotes:WaitForChild(Config.ReleaseHookRemote)
 local boostRemote = remotes:WaitForChild(Config.BoostRemote)
+local dashRemote = remotes:WaitForChild(Config.DashRemote)
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
@@ -52,6 +57,37 @@ local boostHeld = false
 local boostInputs: { [any]: boolean } = {} -- several keys can boost at once
 local sentBoost = false
 local ropeLengths: { [Attachment]: number } = {}
+local nextDashAt = 0
+local nextReelInAt = 0
+
+-- Roblox's control module: move input from keyboard, gamepad stick or the
+-- touch thumbstick, already relative to the camera.
+local controls = nil
+task.spawn(function()
+	local ok, module = pcall(function()
+		local playerModule = player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule", 10)
+		return playerModule and require(playerModule):GetControls()
+	end)
+	if ok and module then
+		controls = module
+	else
+		warn("[AOT ODM] PlayerModule controls not found; steering while hooked is off.")
+	end
+end)
+
+-- Move input as X = right, Y = forward, each -1..1.
+local function moveInput(): Vector2
+	if not controls or Settings.IsMenuOpen() then
+		return Vector2.zero
+	end
+	local ok, vector = pcall(function()
+		return controls:GetMoveVector()
+	end)
+	if not ok or typeof(vector) ~= "Vector3" then
+		return Vector2.zero
+	end
+	return Vector2.new(vector.X, -vector.Z)
+end
 
 -- HUD -------------------------------------------------------------------------
 
@@ -89,7 +125,7 @@ local gasLabel = Instance.new("TextLabel")
 gasLabel.Name = "Label"
 gasLabel.AnchorPoint = Vector2.new(0, 1)
 gasLabel.Position = UDim2.new(0, 0, 0, -3)
-gasLabel.Size = UDim2.fromOffset(120, 16)
+gasLabel.Size = UDim2.fromOffset(260, 16)
 gasLabel.TextXAlignment = Enum.TextXAlignment.Left
 gasLabel.BackgroundTransparency = 1
 gasLabel.Font = Enum.Font.GothamMedium
@@ -327,6 +363,85 @@ ContextActionService:BindAction("ODM_Boost", function(_, inputState, input)
 	return Enum.ContextActionResult.Pass
 end, true, table.unpack(Bindings.Boost))
 
+-- Hooks that are attached and still held (forward-declared helper below).
+local activeAnchors: () -&gt; { Attachment }
+
+local function canUseGear(): boolean
+	return character ~= nil and humanoid ~= nil and root ~= nil and humanoid.Health &gt; 0
+		and not Settings.IsMenuOpen()
+		and not (character :: Model):GetAttribute(Config.GrabbedAttribute)
+end
+
+local function handleDash(inputState: Enum.UserInputState)
+	if inputState ~= Enum.UserInputState.Begin then
+		return Enum.ContextActionResult.Pass
+	end
+	if not canUseGear() then
+		return Enum.ContextActionResult.Pass
+	end
+	local now = os.clock()
+	local gas = (character :: Model):GetAttribute(Config.GasAttribute) or 0
+	local airborne = (humanoid :: Humanoid).FloorMaterial == Enum.Material.Air
+	if now &lt; nextDashAt or gas &lt; Config.DashGasCost or not (airborne or #activeAnchors() &gt; 0) then
+		return Enum.ContextActionResult.Sink
+	end
+	nextDashAt = now + Config.DashCooldown
+	local direction = camera.CFrame.LookVector
+	local backward = moveInput().Y &lt; -0.5
+	if backward then
+		direction = -direction
+	end
+	local rootPart = root :: BasePart
+	rootPart.AssemblyLinearVelocity = Physics.Dash(rootPart.AssemblyLinearVelocity, direction, Config)
+	dashRemote:FireServer(backward)
+	return Enum.ContextActionResult.Sink
+end
+
+local function handleReelIn(inputState: Enum.UserInputState)
+	if inputState ~= Enum.UserInputState.Begin then
+		return Enum.ContextActionResult.Pass
+	end
+	if not canUseGear() then
+		return Enum.ContextActionResult.Pass
+	end
+	local now = os.clock()
+	local anchors = activeAnchors()
+	if now &lt; nextReelInAt or #anchors == 0 then
+		return Enum.ContextActionResult.Sink
+	end
+	local rootPart = root :: BasePart
+	local toward = Vector3.zero
+	for _, anchor in ipairs(anchors) do
+		local offset = anchor.WorldPosition - rootPart.Position
+		if offset.Magnitude &gt; 1e-3 then
+			toward += offset.Unit
+		end
+	end
+	if toward.Magnitude &lt; 1e-3 then
+		return Enum.ContextActionResult.Sink
+	end
+	nextReelInAt = now + Config.ReelInCooldown
+	if (humanoid :: Humanoid).FloorMaterial ~= Enum.Material.Air then
+		(humanoid :: Humanoid):ChangeState(Enum.HumanoidStateType.Freefall)
+	end
+	rootPart.AssemblyLinearVelocity = Physics.ReelIn(rootPart.AssemblyLinearVelocity, toward.Unit, Config)
+	return Enum.ContextActionResult.Sink
+end
+
+-- High priority so Left Shift dashes instead of toggling shift lock.
+ContextActionService:BindActionAtPriority("ODM_Dash", function(_, inputState)
+	return handleDash(inputState)
+end, true, Enum.ContextActionPriority.High.Value, table.unpack(Bindings.Dash))
+
+ContextActionService:BindAction("ODM_ReelIn", function(_, inputState)
+	return handleReelIn(inputState)
+end, true, table.unpack(Bindings.ReelIn))
+
+ContextActionService:SetTitle("ODM_Dash", "DASH")
+ContextActionService:SetTitle("ODM_ReelIn", "REEL")
+ContextActionService:SetPosition("ODM_Dash", UDim2.new(1, -300, 1, -200))
+ContextActionService:SetPosition("ODM_ReelIn", UDim2.new(1, -160, 1, -270))
+
 ContextActionService:SetTitle("ODM_LeftHook", "L")
 ContextActionService:SetTitle("ODM_RightHook", "R")
 ContextActionService:SetTitle("ODM_Boost", "GAS")
@@ -353,6 +468,7 @@ local function onCharacterAdded(newCharacter: Model)
 	table.clear(boostInputs)
 	sentBoost = false
 	table.clear(ropeLengths)
+	nextDashAt, nextReelInAt = 0, 0
 	if not stateFolder then
 		warn("[AOT ODM] ODM_State folder missing; is AOT_ODMMovementServer installed?")
 	end
@@ -392,7 +508,7 @@ end)
 
 -- Per-frame movement ----------------------------------------------------------
 
-local function activeAnchors(): { Attachment }
+function activeAnchors(): { Attachment }
 	local anchors = {}
 	if not stateFolder then
 		return anchors
@@ -417,7 +533,12 @@ RunService.Heartbeat:Connect(function(dt)
 	gasFill.Size = UDim2.fromScale(gasFraction, 1)
 	gasFill.BackgroundColor3 = gasFraction &gt; 0.2 and GAS_COLOR or GAS_LOW_COLOR
 	tank.BackgroundColor3 = gasFill.BackgroundColor3
-	gasLabel.Text = ("GAS  %d%%"):format(math.floor(gasFraction * 100 + 0.5))
+	local gasText = ("GAS  %d%%"):format(math.floor(gasFraction * 100 + 0.5))
+	if character and #activeAnchors() &gt; 0 then
+		local wait = nextReelInAt - os.clock()
+		gasText ..= if wait &gt; 0 then ("     REEL IN %.1fs"):format(wait) else "     REEL IN READY"
+	end
+	gasLabel.Text = gasText
 
 	local target = findHookTarget()
 	local aimPoint = getAimScreenPoint()
@@ -467,11 +588,16 @@ RunService.Heartbeat:Connect(function(dt)
 			inputAnchors[index] = { position = position, ropeLength = ropeLengths[anchor] }
 		end
 
+		local move = moveInput()
+		local steer = (hooked and airborne and move.Magnitude &gt; 0.05) and Vector3.new(move.X, move.Y, 0) or nil
+
 		local velocity, lengths = Physics.Step({
 			position = root.Position,
 			velocity = root.AssemblyLinearVelocity,
 			anchors = inputAnchors,
 			boostDirection = boosting and camera.CFrame.LookVector or nil,
+			steer = steer,
+			steerRight = camera.CFrame.RightVector,
 			hasGas = hasGas,
 			dt = dt,
 		}, Config)
@@ -2150,6 +2276,7 @@ local FALLBACK_NAMES = {
 	[Enum.KeyCode.ButtonR1] = "RB",
 	[Enum.KeyCode.ButtonL2] = "LT",
 	[Enum.KeyCode.ButtonR2] = "RT",
+	[Enum.KeyCode.ButtonL3] = "LS",
 	[Enum.KeyCode.ButtonDPadDown] = "D-pad Down",
 	[Enum.KeyCode.ButtonDPadUp] = "D-pad Up",
 }
@@ -2258,10 +2385,12 @@ end
 
 hintRow(keysFor("LeftHook", "RightHook"), "Hooks (hold)", 1)
 hintRow(keysFor("Boost"), "Gas", 2)
-hintRow(keysFor("Slash"), "Cut", 3)
-hintRow(keysFor("Reload"), "Reload", 4)
-hintRow(keysFor("Menu"), "Menu", 6)
-local rumbleLabel = hintRow(keysFor("ToggleRumble"), "", 5)
+hintRow(keysFor("Dash"), "Dash", 3)
+hintRow(keysFor("ReelIn"), "Reel In", 4)
+hintRow(keysFor("Slash"), "Cut", 5)
+hintRow(keysFor("Reload"), "Reload", 6)
+hintRow(keysFor("Menu"), "Menu", 8)
+local rumbleLabel = hintRow(keysFor("ToggleRumble"), "", 7)
 
 local function refreshHints()
 	hud.Enabled = InputConfig.ShowControllerHints
@@ -2777,6 +2906,7 @@ local PAD_NAMES = {
 	ButtonR1 = "RB",
 	ButtonL2 = "LT",
 	ButtonR2 = "RT",
+	ButtonL3 = "Left stick click",
 	ButtonDPadUp = "D-pad up",
 	ButtonDPadDown = "D-pad down",
 	ButtonDPadLeft = "D-pad left",
@@ -2786,12 +2916,15 @@ local OTHER_NAMES = {
 	MouseButton1 = "Left click",
 	MouseButton2 = "Right click",
 	Space = "Space",
+	LeftShift = "Left Shift",
 }
 
 local ACTION_LABELS = {
 	{ "LeftHook", "Left hook (hold)" },
 	{ "RightHook", "Right hook (hold)" },
 	{ "Boost", "Gas boost (hold)" },
+	{ "Dash", "Gas dash (hold S: back)" },
+	{ "ReelIn", "Reel In launch (hooked)" },
 	{ "Slash", "Slash" },
 	{ "Reload", "Reload blades" },
 	{ "ToggleRumble", "Rumble on / off" },
@@ -2845,6 +2978,7 @@ controlsRow("ACTION", "KEYBOARD / MOUSE", "CONTROLLER", true)
 controlsRow("Move", "W A S D", "Left stick")
 controlsRow("Camera and aim", "Mouse (right-drag)", "Right stick")
 controlsRow("Jump", "Space", "A")
+controlsRow("Steer while hooked", "W up, S down, A D sideways", "Left stick")
 for _, entry in ipairs(ACTION_LABELS) do
 	local keyboard, pad = keyNames(entry[1])
 	controlsRow(entry[2], keyboard, pad)

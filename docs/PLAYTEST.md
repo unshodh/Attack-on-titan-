@@ -19,6 +19,9 @@ If the scripts change later, rebuild the file with `python3 tools/build_playtest
 | --- | --- | --- |
 | Left / right hook (hold) | Q / E | LT / RT |
 | Gas boost (in the air) | Space | LB (or A) |
+| Steer while hooked | W up, S down, A / D sideways | Left stick |
+| Gas dash (hold S: backward) | Left Shift | B |
+| Reel In launch (while hooked) | F | Left stick click |
 | Slash | Left click | RB (or X) |
 | Reload blades | R | Y |
 | Rumble on / off | | D-pad down |
@@ -61,6 +64,9 @@ Mark each one ✅ or ❌ and add a few words.
 - [ ] Holding Q/E at a building fires a cable and pulls you in.
 - [ ] Swinging between rooftops feels good. Too fast, too slow, too floaty?
 - [ ] Space boosts you in the air and the gas bar drains. A supply wagon refills it.
+- [ ] While hooked in the air: W swings you up, S down, A/D circle sideways; no key pulls you straight in.
+- [ ] Left Shift in the air gives a quick burst forward (S + Shift: backward) and takes a small bite of gas. Spamming it does nothing until the cooldown ends.
+- [ ] F while hooked snaps you toward the hook without using gas; the gas label shows REEL IN READY / the countdown.
 
 **Combat** (training yard, south-west corner)
 - [ ] Cutting a dummy's red nape shows damage, and about 4 cuts kill it.

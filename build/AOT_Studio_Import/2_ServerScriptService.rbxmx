@@ -52,6 +52,7 @@ end
 local fireHookRemote = getRemote(Config.FireHookRemote)
 local releaseHookRemote = getRemote(Config.ReleaseHookRemote)
 local boostRemote = getRemote(Config.BoostRemote)
+local dashRemote = getRemote(Config.DashRemote)
 
 -- Per-player state ------------------------------------------------------------
 
@@ -85,6 +86,7 @@ type PlayerState = {
 	maxGas: number, -- MaxGas × the player's rank perk, fixed for this life
 	overSpeedTime: number,
 	lastSpeedWarn: number,
+	lastDash: number,
 }
 
 local states: { [Player]: PlayerState } = {}
@@ -263,7 +265,7 @@ end
 
 local function debugReject(player: Player, reason: string)
 	if Config.DebugHookRejections and RunService:IsStudio() then
-		print(("[AOT ODM] %s's hook was refused: %s"):format(player.Name, reason))
+		print(("[AOT ODM] %s's request was refused: %s"):format(player.Name, reason))
 	end
 end
 
@@ -456,7 +458,28 @@ local function onBoost(player: Player, boosting: any)
 	end
 end
 
+-- Gas dash: the client moves itself (it owns its physics); the server only
+-- charges the gas and enforces the cooldown (with a little lag tolerance).
+local function onDash(player: Player, _backward: any)
+	local state = states[player]
+	if not state or not isAlive(state) or state.character:GetAttribute(Config.GrabbedAttribute) then
+		return
+	end
+	local now = os.clock()
+	if now - state.lastDash &lt; Config.DashCooldown * 0.8 then
+		debugReject(player, "dash on cooldown")
+		return
+	end
+	if state.gas &lt; Config.DashGasCost then
+		debugReject(player, "not enough gas to dash")
+		return
+	end
+	state.lastDash = now
+	setGas(state, state.gas - Config.DashGasCost)
+end
+
 fireHookRemote.OnServerEvent:Connect(onFireHook)
+dashRemote.OnServerEvent:Connect(onDash)
 releaseHookRemote.OnServerEvent:Connect(onReleaseHook)
 boostRemote.OnServerEvent:Connect(onBoost)
 
@@ -517,6 +540,7 @@ local function setupCharacter(player: Player, character: Model)
 		maxGas = Config.MaxGas,
 		overSpeedTime = 0,
 		lastSpeedWarn = -math.huge,
+		lastDash = -math.huge,
 	}
 	-- Rank perk (set by AOT_ProgressionService); applies from this spawn on.
 	local perk = player:GetAttribute(Config.GasPerkAttribute)
