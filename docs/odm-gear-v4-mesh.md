@@ -12,15 +12,14 @@ Plain Roblox Parts are always boxy, so the block gear can't look like the gear i
   - a **wire reel on each side**, with the wound wire visible between two flanges and a bolted axle cap;
   - **two exhaust arms** underneath, pointing back and down. The gas comes out of these.
 - **Anchor launchers** at the front of each hip: a barrel with bands, a flared muzzle and the point of the loaded anchor showing. The cables leave from the muzzles.
-- **Blade boxes** beside the thighs:
-  - a steel box with a slanted front holding four blade slots;
-  - a front collar, a rounded back cap, two bands and ribs along the outer side;
-  - a hanger up to the belt behind the arm.
-- **Gas tanks** on top of the back half of each box, with two straps, a brass valve, and a hose up to the wire reel.
-- **Grips** in the hands: handle, blade head, back cap, thumb lever, guard bow and two triggers, and a long blade with a slanted tip and a thin cutting edge.
+- **Blade boxes** hanging upright down the outer back of each thigh, from the belt to just above the knee, the way Venture and other current Roblox AoT games wear them:
+  - a steel box with a top cap holding four blade slots, a bottom rim with the stored blades' tips showing, two bands and ribs on the outer side;
+  - a hanger up to the belt.
+- **Gas tanks** standing along the back of each box, held by two clamps that wrap round box and tank (each with a slot window), with a brass valve on top and a hose up to the wire reel.
+- **Grips** in the hands: handle, blade head, back cap, thumb lever, guard bow and two triggers, and a long blade with a slanted tip, a thin cutting edge and break-off lines across it.
 - **Harness:** the leather straps and buckles stay as the block pieces from the block gear, which the game adds around the meshes.
 
-There are 27 meshes, about 38,000 triangles in total, with no mesh over 7,000.
+There are 31 meshes, about 39,000 triangles in total, with no mesh over 7,000.
 
 ## Files
 
@@ -39,7 +38,7 @@ There are 27 meshes, about 38,000 triangles in total, with no mesh over 7,000.
    - turn **off** anything that merges meshes (keep the meshes **separate**);
    - import it as a normal model, **not** a rig or avatar item;
    - other settings (size units, scene position, anchored) don't matter: the game fixes the size and turn itself.
-4. Click **Import**. You get a Model with 31 MeshParts: the 27 gear pieces and 4 tiny pink markers named `AOT_GearMarker_...`. **Keep the markers:** the game measures them to place the gear.
+4. Click **Import**. You get a Model with 35 MeshParts: the 31 gear pieces and 4 tiny pink markers named `AOT_GearMarker_...`. **Keep the markers:** the game measures them to place the gear.
 5. In the Explorer, open **ServerStorage**. If there is no Folder called **AOT_ServerAssets**, make one. Drag the imported Model into it and rename the Model to **ODMGearV4**.
 6. Press **Play**. Every character now spawns with the mesh gear.
 
@@ -67,7 +66,7 @@ After a change, rebuild the place (`python3 tools/build_playtest_place.py`) and 
 
 ## Test
 - [ ] After importing, Play: there are no `[AOT Gear]` warnings in Output.
-- [ ] The gear matches the renders: the hub and reels on the lower back, the launchers at the front of the hips, the blade boxes beside the thighs with tanks on top, and the grips and blades in the hands.
+- [ ] The gear matches the renders: the hub and reels on the lower back, the launchers at the front of the hips, the upright blade boxes down the thighs with tanks behind them, and the grips and blades in the hands.
 - [ ] The belt and straps are there too.
 - [ ] Hooks: the cables leave from the launcher muzzles.
 - [ ] Gas: boosting blows gas out of the two exhaust arms.

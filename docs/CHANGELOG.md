@@ -142,6 +142,7 @@ This is everything added to the Attack on Titan Roblox game so far, oldest first
 - **Round 2:** movement feel, titan types, combat ideas.
 - **Round 3:** how other games build gear, uniforms, titans, buildings, trees, graphics, map size and titan spawns.
 - **Round 4:** ODM gear in AOT Venture and other Roblox AoT games, with a ranked list of improvements.
+- **Round 5:** what the gear really looks like in game, from screenshots and gameplay frames.
 
 ## Files
 

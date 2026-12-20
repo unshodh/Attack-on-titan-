@@ -970,12 +970,14 @@ Layout.Pieces = {
 	{ Name = "LowerTorso_BladeBox_L", BodyPart = "LowerTorso", Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.12, HandBlade = false },
 	{ Name = "LowerTorso_BladeBoxTrim_L", BodyPart = "LowerTorso", Color = Color3.fromRGB(80, 84, 92), Material = "Metal", Reflectance = 0.04, HandBlade = false },
 	{ Name = "LowerTorso_BladeBoxSlots_L", BodyPart = "LowerTorso", Color = Color3.fromRGB(28, 29, 32), Material = "SmoothPlastic", Reflectance = 0.00, HandBlade = false },
+	{ Name = "LowerTorso_BladeBoxBlades_L", BodyPart = "LowerTorso", Color = Color3.fromRGB(222, 228, 234), Material = "Metal", Reflectance = 0.30, HandBlade = false },
 	{ Name = "LowerTorso_GasTank_L", BodyPart = "LowerTorso", Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.12, HandBlade = false },
 	{ Name = "LowerTorso_GasTankTrim_L", BodyPart = "LowerTorso", Color = Color3.fromRGB(80, 84, 92), Material = "Metal", Reflectance = 0.04, HandBlade = false },
 	{ Name = "LowerTorso_GasValve_L", BodyPart = "LowerTorso", Color = Color3.fromRGB(176, 150, 92), Material = "Metal", Reflectance = 0.10, HandBlade = false },
 	{ Name = "LowerTorso_BladeBox_R", BodyPart = "LowerTorso", Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.12, HandBlade = false },
 	{ Name = "LowerTorso_BladeBoxTrim_R", BodyPart = "LowerTorso", Color = Color3.fromRGB(80, 84, 92), Material = "Metal", Reflectance = 0.04, HandBlade = false },
 	{ Name = "LowerTorso_BladeBoxSlots_R", BodyPart = "LowerTorso", Color = Color3.fromRGB(28, 29, 32), Material = "SmoothPlastic", Reflectance = 0.00, HandBlade = false },
+	{ Name = "LowerTorso_BladeBoxBlades_R", BodyPart = "LowerTorso", Color = Color3.fromRGB(222, 228, 234), Material = "Metal", Reflectance = 0.30, HandBlade = false },
 	{ Name = "LowerTorso_GasTank_R", BodyPart = "LowerTorso", Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.12, HandBlade = false },
 	{ Name = "LowerTorso_GasTankTrim_R", BodyPart = "LowerTorso", Color = Color3.fromRGB(80, 84, 92), Material = "Metal", Reflectance = 0.04, HandBlade = false },
 	{ Name = "LowerTorso_GasValve_R", BodyPart = "LowerTorso", Color = Color3.fromRGB(176, 150, 92), Material = "Metal", Reflectance = 0.10, HandBlade = false },
@@ -983,10 +985,12 @@ Layout.Pieces = {
 	{ Name = "LeftHand_GripTrim", BodyPart = "LeftHand", Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.12, HandBlade = false },
 	{ Name = "LeftHand_Trigger", BodyPart = "LeftHand", Color = Color3.fromRGB(28, 29, 32), Material = "SmoothPlastic", Reflectance = 0.00, HandBlade = false },
 	{ Name = "LeftHand_Blade", BodyPart = "LeftHand", Color = Color3.fromRGB(222, 228, 234), Material = "Metal", Reflectance = 0.30, HandBlade = true },
+	{ Name = "LeftHand_BladeLines", BodyPart = "LeftHand", Color = Color3.fromRGB(80, 84, 92), Material = "Metal", Reflectance = 0.04, HandBlade = true },
 	{ Name = "RightHand_Grip", BodyPart = "RightHand", Color = Color3.fromRGB(80, 84, 92), Material = "Metal", Reflectance = 0.04, HandBlade = false },
 	{ Name = "RightHand_GripTrim", BodyPart = "RightHand", Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.12, HandBlade = false },
 	{ Name = "RightHand_Trigger", BodyPart = "RightHand", Color = Color3.fromRGB(28, 29, 32), Material = "SmoothPlastic", Reflectance = 0.00, HandBlade = false },
 	{ Name = "RightHand_Blade", BodyPart = "RightHand", Color = Color3.fromRGB(222, 228, 234), Material = "Metal", Reflectance = 0.30, HandBlade = true },
+	{ Name = "RightHand_BladeLines", BodyPart = "RightHand", Color = Color3.fromRGB(80, 84, 92), Material = "Metal", Reflectance = 0.04, HandBlade = true },
 }
 
 return Layout

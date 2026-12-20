@@ -295,6 +295,32 @@ Roblox developers usually build ODM in one of two ways. Either they use rope con
 - [Attack on titan ODM gear movement feedback (Roblox DevForum)](https://devforum.roblox.com/t/attack-on-titan-odm-gear-movement-feedback/3362176)
 - [ODM Gear Movement Help (Roblox DevForum)](https://devforum.roblox.com/t/odm-gear-movement-help/929684)
 
+## Round 5: what the gear really looks like in game
+
+Round 4 was mostly from text. This round looked at pictures: the store screenshots of Venture : AOT, Attack on Titan Revolution, AOT: Vengeance and Untitled Attack on Titan, and YouTube thumbnails and mid-video frames from gameplay videos. Most store images are drawn covers, not the game, so the findings below come from the real in-game frames.
+
+**Two ways games hang the blade boxes**
+1. **Upright down the thigh** (Venture, Revolution and other current games). Each box hangs from the belt down the outer back of the thigh to about the knee, in light grey metal. The stored blades' tips show at the bottom. Seen from behind, the back unit is a horizontal silver drum across the small of the back, with the wires coming off it.
+2. **Long and level at the hip** (Untitled AoT, Vengeance, Freedom Awaits, and closest to the anime). A long box at each hip runs from the front of the leg to well behind it. A gas cylinder lies along its whole top, and dark metal clamps wrap round both, with slot windows in the clamps.
+
+**Other details all of them share**
+- The gear is **big and chunky** next to the blocky body, so it reads from far away.
+- The **back unit is small** next to the boxes: a drum or a round housing at belt height.
+- **Grips** are C-shaped trigger handles. **Blades** are long with diagonal break-off lines.
+- The **gas** blasts from the back unit in a white cloud.
+
+**What we changed (v4 mesh gear)**
+- The blade boxes now hang upright down the thighs (style 1, as in Venture). The gas tanks stand along the backs of the boxes, held by clamps that wrap round both, with hoses up to the back unit.
+- The blades have break-off lines.
+- The back unit keeps the round hub with a wire reel on each side, so from behind it reads as a drum across the lower back.
+
+Pictures came from Roblox's own game pages (store screenshots) and YouTube video thumbnails. Nothing was copied into the game: these were only looked at to judge shapes and placement.
+
+Sources for this round:
+- [Venture : AOT](https://www.roblox.com/games/95647653793720), [AOT: Vengeance](https://www.roblox.com/games/15502637472) (store screenshots)
+- [How to Master ODM Gear in Attack on Titan: Revolution](https://www.youtube.com/watch?v=cY2K4Ao1WAA), [The MOST REALISTIC AOT Game on Roblox](https://www.youtube.com/watch?v=7Kk3WjvfKEs), [Roblox new incoming Aot Game AOT:Venture Guide](https://www.youtube.com/watch?v=H89WBv5eAe8), [Complete ODM Gear Tutorial](https://www.youtube.com/watch?v=c5UxgtJsq8w)
+- [EVERY ODM GEARS SHOWCASE IN UNTITLED ATTACK ON TITAN](https://www.youtube.com/watch?v=gYRgTH2mun4), [Attack on Titan: Freedom Awaits Beginners Guide](https://www.youtube.com/watch?v=d1NPPxcQLqY), [ODM Gear Sold Separately (Venture)](https://www.youtube.com/watch?v=whWLHL52kOE)
+
 ## Sources
 
 - [Attack on Titan Revolution ODM gear guide (Gamezebo)](https://www.gamezebo.com/walkthroughs/attack-on-titan-revolution-odm-gear/)

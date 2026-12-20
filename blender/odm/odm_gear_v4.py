@@ -104,6 +104,8 @@ def R(rx=0.0, ry=0.0, rz=0.0):
 
 ALONG_X = Matrix.Rotation(PI / 2, 4, "Y")   # turns a Z-axis primitive to run along X
 ALONG_Y = Matrix.Rotation(-PI / 2, 4, "X")  # ... to run along Y
+# For a blade(): its length points down (-Y), its flat sides face along Z.
+POINT_DOWN = Matrix(((0, 1, 0, 0), (0, 0, 1, 0), (1, 0, 0, 0), (0, 0, 0, 1)))
 
 
 def bevel_sharp(bm, offset, segments=3, angle=0.5):
@@ -161,12 +163,14 @@ class Piece:
         bmesh.ops.scale(bm, vec=scale, verts=bm.verts)
         return self.merge(bm, matrix)
 
-    def capsule(self, radius, length, matrix, segments=32, rings=16):
-        """A tank: a cylinder `length` long (overall) with round ends, along Z."""
+    def capsule(self, radius, length, matrix, segments=32, rings=16, end=1.0):
+        """A tank: a cylinder `length` long (overall) with round ends, along Z.
+        `end` < 1 flattens the round ends."""
         bm = bmesh.new()
         bmesh.ops.create_uvsphere(bm, u_segments=segments, v_segments=rings, radius=radius)
-        half = max(0.0, length / 2 - radius)
+        half = max(0.0, length / 2 - radius * end)
         for v in bm.verts:
+            v.co.z *= end
             if v.co.z > 1e-6:
                 v.co.z += half
             elif v.co.z < -1e-6:
@@ -320,58 +324,66 @@ for sx, side in ((-1, "L"), (1, "R")):
     body.box((0.16, 0.2, 0.36), T(sx * 0.82, 2.9, 0.64), bevel=0.03)
 
 # Blade boxes with gas tanks ---------------------------------------------------
+# As in Venture and the other current Roblox AoT games (seen in their in-game
+# footage): each blade box hangs UPRIGHT down the outer back of the thigh,
+# from the belt to just above the knee, with the stored blades' tips showing
+# at the bottom. A gas tank stands along the back of each box, held by
+# clamps that wrap round both, with a hose up to the back unit.
 for sx, side in ((-1, "L"), (1, "R")):
     shell = Piece("LowerTorso_BladeBox_" + side, LT, "steel")
     btrim = Piece("LowerTorso_BladeBoxTrim_" + side, LT, "darkSteel")
     slots = Piece("LowerTorso_BladeBoxSlots_" + side, LT, "black")
+    tips = Piece("LowerTorso_BladeBoxBlades_" + side, LT, "blade")
     tank = Piece("LowerTorso_GasTank_" + side, LT, "steel")
     ttrim = Piece("LowerTorso_GasTankTrim_" + side, LT, "darkSteel")
     valve = Piece("LowerTorso_GasValve_" + side, LT, "brass")
 
-    tilt = 0.12  # the back end hangs a little lower
-    box = T(sx * 1.2, 1.82, 0.4) @ R(tilt, 0, 0)
-    w, h, L = 0.34, 0.6, 2.1
-    slant = 0.2
-
-    def shape(v, h=h, L=L, slant=slant):
-        if v.co.z < 0 and v.co.y < 0:   # front face slanted: the bottom edge sits further back
-            v.co.z += slant
-            v.co.y += 0.05
-
-    shell.box((w, h, L), box, bevel=0.04, shape=shape)
-    btrim.box((w + 0.04, h + 0.03, 0.12), box @ T(0, 0, -L / 2 + 0.32), bevel=0.03)   # front collar
-    btrim.box((w + 0.05, h + 0.05, 0.2), box @ T(0, 0, L / 2 - 0.08), bevel=0.05)     # back cap
-    for z in (0.1, 0.6):
-        btrim.box((w + 0.03, h + 0.025, 0.06), box @ T(0, 0, z), bevel=0.02)         # bands
-    for y in (-0.15, 0.0, 0.15):
-        btrim.box((0.025, 0.035, 1.3), box @ T(sx * (w / 2 + 0.01), y, -0.12), bevel=0.01)  # ribs
-    # Four blade slots in the slanted front face.
-    face_dy, face_dz = h - 0.05, slant
-    angle = -math.atan2(face_dz, face_dy)
-    centre = Vector((0, (h / 2 + (-h / 2 + 0.05)) / 2, -L / 2 + slant / 2))
-    normal = Vector((0, math.sin(angle), -math.cos(angle)))
+    # Box frame: local Y runs down the box (top at +Y), Z is its depth
+    # (front -Z), X its thickness. The bottom kicks back and out a little.
+    w, h, d = 0.3, 1.45, 0.52   # thickness, height, depth
+    box = T(sx * 1.17, 1.98, 0.62) @ R(-0.12, 0, sx * 0.05)
+    shell.box((w, h, d), box, bevel=0.045)
+    btrim.box((w + 0.05, 0.16, d + 0.05), box @ T(0, h / 2 - 0.06, 0), bevel=0.04)   # top cap
+    btrim.box((w + 0.05, 0.12, d + 0.05), box @ T(0, -h / 2 + 0.05, 0), bevel=0.035)  # bottom rim
+    for y in (0.3, -0.25):                                                             # bands
+        btrim.box((w + 0.035, 0.07, d + 0.035), box @ T(0, y, 0), bevel=0.02)
+    for z in (-0.14, 0.0, 0.14):                                                       # ribs on the outer face
+        btrim.box((0.025, 1.0, 0.035), box @ T(sx * (w / 2 + 0.012), 0.02, z), bevel=0.01)
+    # Four blade grip slots on the top, and the blade tips out of the bottom.
     for k in range(4):
-        x = (k - 1.5) * 0.065
-        slots.box((0.035, h - 0.2, 0.02), box @ T(x, centre.y, centre.z) @ T(*(normal * 0.005)) @ R(angle, 0, 0),
-                  bevel=0.006, segments=1)
-    # Hanger from the belt behind the arm down to the box.
-    btrim.box((0.08, 0.46, 0.14), T(sx * 1.08, 2.42, 0.62), bevel=0.025)
-    btrim.box((0.2, 0.08, 0.2), T(sx * 1.13, 2.2, 0.62), bevel=0.02)
+        z = (k - 1.5) * 0.1
+        slots.box((w - 0.1, 0.02, 0.045), box @ T(0, h / 2 + 0.025, z), bevel=0.006, segments=1)
+        tips.blade(0.18, 0.05, 0.03, box @ T(0, -h / 2 - 0.01, z) @ POINT_DOWN, tip=0.1)
 
-    # Gas tank on top of the back half of the box.
-    r, tl = 0.15, 1.2
-    tframe = box @ T(0, h / 2 + r - 0.03, 0.78)
-    tank.capsule(r, tl, tframe, segments=40, rings=20)
-    for z in (-0.28, 0.28):
-        ttrim.cyl(r + 0.018, 0.05, tframe @ T(0, 0, z), bevel=0.01, segments=40)
-    ttrim.cyl(0.065, 0.12, tframe @ T(0, 0, -tl / 2 - 0.02), bevel=0.01, segments=20)  # neck
-    valve.cyl(0.085, 0.06, tframe @ T(0, 0, -tl / 2 - 0.09), bevel=0.012, segments=24)
-    valve.cyl(0.03, 0.12, tframe @ T(0, 0.08, -tl / 2 - 0.09) @ ALONG_Y, bevel=0.005, segments=12)
-    valve.cyl(0.06, 0.025, tframe @ T(0, 0.14, -tl / 2 - 0.09) @ ALONG_Y, bevel=0.006, segments=20)
-    # Hose from the valve up and round to the bottom of the wire reel.
-    start = tframe @ Vector((0, 0, -tl / 2 - 0.13))
-    dark.tube([start, start + Vector((0, 0.06, -0.08)), Vector((sx * 1.0, 2.55, 0.66)),
-               Vector((sx * 0.7, 2.7, 0.74)), Vector((sx * 0.55, 2.72, 0.74))], 0.04)
+    # Gas tank standing along the back of the box.
+    r, tl = 0.13, 1.2
+    tframe = box @ T(0, -0.02, d / 2 + r - 0.01) @ R(-PI / 2, 0, 0)  # tank's Z runs up the box
+    tank.capsule(r, tl, tframe, segments=36, rings=18, end=0.6)
+    ttrim.cyl(r * 0.5, 0.1, tframe @ T(0, 0, tl / 2 + 0.03), bevel=0.01, segments=20)   # neck at the top
+    valve.cyl(0.075, 0.05, tframe @ T(0, 0, tl / 2 + 0.1), bevel=0.01, segments=24)
+    valve.cyl(0.026, 0.1, tframe @ T(0, 0.07, tl / 2 + 0.1) @ ALONG_Y, bevel=0.005, segments=12)
+    ttrim.cyl(0.045, 0.06, tframe @ T(0, 0, -tl / 2 - 0.02), bevel=0.008, segments=16)  # bottom plug
+
+    # Clamps: frames round box and tank together, with a slot window on the
+    # outer side.
+    for y in (0.38, -0.38):
+        frame = box @ T(0, y, 0)
+        front, back = -d / 2 - 0.035, d / 2 + 2 * r + 0.02
+        mid, depth = (front + back) / 2, back - front
+        bar = 0.045
+        btrim.box((w + 0.08, 0.09, bar), frame @ T(0, 0, front + bar / 2), bevel=0.015)
+        btrim.box((w + 0.08, 0.09, bar), frame @ T(0, 0, back - bar / 2), bevel=0.015)
+        for xs in (-1, 1):
+            btrim.box((bar, 0.09, depth), frame @ T(xs * (w / 2 + 0.04 - bar / 2), 0, mid), bevel=0.015)
+        slots.box((0.012, 0.04, depth * 0.55), frame @ T(sx * (w / 2 + 0.042), 0, mid), bevel=0.004, segments=1)
+
+    # Hanger from the belt down to the box's top cap.
+    btrim.box((0.22, 0.12, 0.18), T(sx * 1.06, 2.78, 0.6), bevel=0.03)
+
+    # Hose from the valve up to the bottom of the wire reel.
+    start = tframe @ Vector((0, 0, tl / 2 + 0.14))
+    dark.tube([start, start + Vector((-sx * 0.03, 0.12, 0.0)), Vector((sx * 0.85, 2.84, 0.92)),
+               Vector((sx * 0.6, 2.76, 0.8)), Vector((sx * 0.55, 2.74, 0.74))], 0.04)
 
 # Grips and blades. With the arm hanging, the hand's -Z faces forward. ----------
 for sx, side in ((-1, "Left"), (1, "Right")):
@@ -392,6 +404,15 @@ for sx, side in ((-1, "Left"), (1, "Right")):
     for z in (-0.42, -0.24):                                                         # two trigger levers
         trigger.box((0.08, 0.22, 0.07), T(hx, hy - 0.26, z) @ R(-0.3, 0, 0), bevel=0.02)
     blade.blade(3.3, 0.32, 0.05, T(hx, hy - 0.02, -0.78))
+    # Break-off lines across the blade, parallel to the slanted tip, as on
+    # the anime blades and in other games.
+    lines = Piece(hand + "_BladeLines", hand, "darkSteel", hand_blade=True)
+    tip, bh = 0.45, 0.32
+    cut = -math.atan2(tip, bh)
+    for k in range(7):
+        z = -0.78 - 0.42 * (k + 1)
+        lines.box((0.056, bh / math.cos(cut) * 0.96, 0.014), T(hx, hy - 0.02, z) @ R(cut, 0, 0),
+                  bevel=0.0, segments=1)
 
 # Import markers: tiny cubes two studs apart along each Roblox axis.
 MARKER_POINTS = {"Origin": (0, 0, 0), "X": (MARKER_SPACING, 0, 0), "Y": (0, MARKER_SPACING, 0),
