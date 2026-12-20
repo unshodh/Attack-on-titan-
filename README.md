@@ -6,6 +6,8 @@ The project-wide visual requirement is anime-accurate modeling adapted to Roblox
 
 **[All updates so far](docs/CHANGELOG.md)**
 
+**[Smooth ODM gear: how to import it into Studio](docs/odm-gear-v4-mesh.md)**
+
 A realistic, multiplayer Attack on Titan-inspired experience built in Roblox Studio.
 
 ## Non-negotiable project standards

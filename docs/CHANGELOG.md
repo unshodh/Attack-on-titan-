@@ -149,6 +149,7 @@ This is everything added to the Attack on Titan Roblox game so far, oldest first
 | --- | --- |
 | `build/AOT_Playtest.rbxlx` | **The whole game in one place file.** Open it in Studio and press Play. |
 | `build/AOT_Studio_Import.zip` | The same scripts as three model files, to drop into your own place. |
+| `assets/odm/export/AOT_ODMGear_v4.fbx` | **The smooth mesh gear.** Import it into Studio once (see `docs/odm-gear-v4-mesh.md`). |
 | `build/AOT_ODMGear_Preview.rbxmx` | The new ODM gear on a standing character, to look at in Studio. |
 | `docs/PLAYTEST.md` | What to test, with a checklist. |
 | `docs/HOW_TO_OPEN_IN_STUDIO.md` | Step-by-step opening guide. |

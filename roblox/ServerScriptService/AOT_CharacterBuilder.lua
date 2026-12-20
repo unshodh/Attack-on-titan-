@@ -21,6 +21,7 @@ local CombatConfig = require(shared:WaitForChild("AOT_CombatConfig"))
 local SettingsConfig = require(shared:WaitForChild("AOT_SettingsConfig"))
 local GearLayout = require(script.Parent:WaitForChild("AOT_ODMGearV2Layout"))
 local BlockLayout = require(script.Parent:WaitForChild("AOT_BlockGearLayout"))
+local MeshLayout = require(script.Parent:WaitForChild("AOT_ODMGearMeshLayout"))
 
 local Builder = {}
 
@@ -160,15 +161,135 @@ local function buildMeshGear(character: Model, template: Instance, gear: Folder)
 	return placed
 end
 
+-- Imported v4 mesh gear (docs/odm-gear-v4-mesh.md): the model made from
+-- AOT_ODMGear_v4.fbx, anywhere in ServerStorage/AOT_ServerAssets. It holds
+-- four marker meshes two studs apart along each axis of the space the gear
+-- was modelled in; measuring them undoes whatever turn or scale the Studio
+-- importer applied, so each mesh goes back where it was modelled.
+type MeshPlacement = { body: string, offset: CFrame, size: Vector3, source: BasePart, piece: any }
+local meshPlacementCache: { [Instance]: { MeshPlacement } } = {}
+
+local function meshGearV4Template(): Instance?
+	local assets = ServerStorage:FindFirstChild("AOT_ServerAssets")
+	if not assets then
+		return nil
+	end
+	local named = assets:FindFirstChild(MeshLayout.FolderName)
+	if named and named:FindFirstChild(MeshLayout.Markers.Origin, true) then
+		return named
+	end
+	local marker = assets:FindFirstChild(MeshLayout.Markers.Origin, true)
+	return marker and marker.Parent
+end
+
+local function meshGearV4Placements(template: Instance): { MeshPlacement }?
+	local cached = meshPlacementCache[template]
+	if cached then
+		return cached
+	end
+	local function marker(key: string): BasePart?
+		local found = template:FindFirstChild(MeshLayout.Markers[key], true)
+		return if found and found:IsA("BasePart") then found else nil
+	end
+	local origin, markerX, markerY, markerZ = marker("Origin"), marker("X"), marker("Y"), marker("Z")
+	if not (origin and markerX and markerY and markerZ) then
+		warn("[AOT Gear] The imported v4 gear is missing its marker meshes; re-import AOT_ODMGear_v4.fbx with Merge Meshes off.")
+		return nil
+	end
+	local alongX = markerX.Position - origin.Position
+	local alongY = markerY.Position - origin.Position
+	local alongZ = markerZ.Position - origin.Position
+	local scale = alongX.Magnitude / MeshLayout.MarkerSpacing
+	if scale < 1e-4 or alongY.Magnitude < 1e-4 then
+		warn("[AOT Gear] The v4 gear markers are on top of each other; re-import AOT_ODMGear_v4.fbx.")
+		return nil
+	end
+	local unitX = alongX.Unit
+	local unitY = (alongY - unitX * alongY:Dot(unitX)).Unit
+	local unitZ = unitX:Cross(unitY)
+	if unitZ:Dot(alongZ) < 0 then
+		warn("[AOT Gear] The v4 gear was imported mirrored; the meshes may look inside out.")
+	end
+	-- The modelling space as the importer left it.
+	local space = CFrame.fromMatrix(origin.Position, unitX, unitY, unitZ)
+
+	local placements: { MeshPlacement } = {}
+	for _, piece in ipairs(MeshLayout.Pieces) do
+		local source = template:FindFirstChild(piece.Name, true)
+		local centre = MeshLayout.MannequinCentres[piece.BodyPart]
+		if source and source:IsA("BasePart") and centre then
+			local relative = space:ToObjectSpace(source.CFrame)
+			local modelled = CFrame.new(relative.Position / scale) * relative.Rotation
+			table.insert(placements, {
+				body = piece.BodyPart,
+				offset = CFrame.new(-centre) * modelled,
+				size = source.Size / scale,
+				source = source,
+				piece = piece,
+			})
+		end
+	end
+	if #placements < #MeshLayout.Pieces then
+		warn(("[AOT Gear] The imported v4 gear has %d of its %d meshes; check that Merge Meshes was off."):format(#placements, #MeshLayout.Pieces))
+	end
+	meshPlacementCache[template] = placements
+	return placements
+end
+
+local function buildMeshGearV4(character: Model, placements: { MeshPlacement }, gear: Folder): number
+	local placed = 0
+	for _, placement in ipairs(placements) do
+		local body = bodyPart(character, placement.body)
+		if body then
+			local piece = placement.piece
+			local p = placement.source:Clone()
+			for _, child in ipairs(p:GetChildren()) do
+				if child:IsA("JointInstance") or child:IsA("WeldConstraint") then
+					child:Destroy()
+				end
+			end
+			local offset = CFrame.new(scaledOffset(body, placement.offset.Position, MeshLayout.MannequinSizes))
+				* placement.offset.Rotation
+			p.Name = piece.Name
+			p.Size = placement.size
+			p.Anchored = false
+			p.Massless = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			local ok, material = pcall(function()
+				return (Enum.Material :: any)[piece.Material]
+			end)
+			if ok and material then
+				p.Material = material
+			end
+			p.Color = piece.Color
+			p.Reflectance = piece.Reflectance or 0
+			p.CFrame = body.CFrame * offset
+			local weld = Instance.new("Weld")
+			weld.Part0 = body
+			weld.Part1 = p
+			weld.C0 = offset
+			weld.Parent = p
+			if piece.HandBlade then
+				p:SetAttribute("AOT_GearBlade", true)
+			end
+			p.Parent = gear
+			placed += 1
+		end
+	end
+	return placed
+end
+
 -- Gear ------------------------------------------------------------------------------
 
 -- Block gear: plain Parts laid out by AOT_BlockGearLayout (generated by
 -- blender/odm/block_gear_v3.py, which also renders it for review).
-local function buildBlockGear(character: Model, gear: Folder): number
+local function buildBlockGear(character: Model, gear: Folder, harnessOnly: boolean?): number
 	local placed = 0
 	for _, piece in ipairs(BlockLayout.Pieces) do
 		local body = bodyPart(character, piece.BodyPart)
-		if body then
+		if body and (piece.Harness or not harnessOnly) then
 			local reference = BlockLayout.MannequinSizes[body.Name]
 			local size = piece.Size
 			if piece.Fit and reference then
@@ -222,17 +343,35 @@ function Builder.BuildGear(character: Model)
 
 	-- Gas exhaust nozzles under the back unit: AOT_VFXClient blows the gas
 	-- out of these, along each attachment's look direction.
-	for _, nozzle in ipairs(BlockLayout.GasNozzles) do
-		local attachment = lowerTorso:FindFirstChild(nozzle.Name) or Instance.new("Attachment")
-		attachment.Name = nozzle.Name
-		local position = scaledOffset(lowerTorso, nozzle.Position, BlockLayout.MannequinSizes)
-		attachment.CFrame = CFrame.lookAt(position, position + nozzle.Direction)
-		attachment.Parent = lowerTorso
+	local function gasNozzles(layout: any)
+		for _, nozzle in ipairs(layout.GasNozzles) do
+			local attachment = lowerTorso:FindFirstChild(nozzle.Name) or Instance.new("Attachment")
+			attachment.Name = nozzle.Name
+			local position = scaledOffset(lowerTorso, nozzle.Position, layout.MannequinSizes)
+			attachment.CFrame = CFrame.lookAt(position, position + nozzle.Direction)
+			attachment.Parent = lowerTorso
+		end
 	end
+	gasNozzles(BlockLayout)
 
 	local gear = folder(character, GEAR_FOLDER)
 
-	-- Imported Blender gear first; the block gear below is the fallback.
+	-- Imported v4 mesh gear first, with the block harness.
+	local v4 = meshGearV4Template()
+	local placements = v4 and meshGearV4Placements(v4)
+	if placements and #placements > 0 then
+		if buildMeshGearV4(character, placements, gear) > 0 then
+			buildBlockGear(character, gear, true)
+			cableOrigin(lowerTorso, ODMConfig.LeftCableAttachment, scaledOffset(lowerTorso, MeshLayout.LeftCableOrigin, MeshLayout.MannequinSizes))
+			cableOrigin(lowerTorso, ODMConfig.RightCableAttachment, scaledOffset(lowerTorso, MeshLayout.RightCableOrigin, MeshLayout.MannequinSizes))
+			gasNozzles(MeshLayout)
+			gear.Parent = character
+			Builder.WatchBlades(character, gear)
+			return
+		end
+	end
+
+	-- Older imported Blender gear (v2) next; the block gear below is the fallback.
 	local template = meshGearTemplate()
 	if template then
 		local placed = buildMeshGear(character, template, gear)

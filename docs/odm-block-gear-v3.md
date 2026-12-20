@@ -4,6 +4,8 @@ The gear every player wears when no Blender meshes have been imported. It's buil
 
 ![Three-quarter view](../assets/odm/review/block_gear_v3_three_quarter.png)
 
+> For the smooth gear made in Blender, see [ODM gear v4 (mesh)](odm-gear-v4-mesh.md). The block gear below is what the game uses until that model is imported.
+
 ## What it has
 
 The layout follows the anime gear and the usual Roblox AoT game gear:

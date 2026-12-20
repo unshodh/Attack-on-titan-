@@ -90,6 +90,7 @@ INCLUDE = [
     "ServerScriptService/AOT_ODMMovementServer.server.lua",
     "ServerScriptService/AOT_ODMGearV2Layout.lua",
     "ServerScriptService/AOT_BlockGearLayout.lua",
+    "ServerScriptService/AOT_ODMGearMeshLayout.lua",
     "ServerScriptService/AOT_CharacterBuilder.lua",
     "ServerScriptService/AOT_CharacterService.server.lua",
     "ServerScriptService/AOT_CombatServer.server.lua",

@@ -306,6 +306,15 @@ hook_add("TipCore", "Block", (0.09, 0.09, TIP_LEN * 0.7), (0, 0, -0.8 - TIP_LEN 
 z = -0.8 - TIP_LEN
 HOOK_TIP_DEPTH = -z  # how far the point reaches in front of the eye
 
+# Harness pieces (belt, upper-body straps, leg straps). The mesh gear
+# (blender/odm/odm_gear_v4.py) has no straps of its own and keeps these.
+HARNESS_PREFIXES = ("Belt", "Chest", "Shoulder", "BackStrap", "BackBand", "BackPlate")
+
+
+def is_harness(name):
+    return name.startswith(HARNESS_PREFIXES) or "Thigh" in name or "Calf" in name
+
+
 # ---------------------------------------------------------------------------
 # Lua layout
 # ---------------------------------------------------------------------------
@@ -346,7 +355,8 @@ def write_layout():
         "-- Each piece: name, R15 body part, Part shape, size, offset from the body",
         "-- part's centre (part space), rotation (CFrame.Angles, radians), colour,",
         "-- material, reflectance, Blade (a hand blade: hidden while reloading or",
-        "-- dull) and Fit (size follows the body part's size, for straps).",
+        "-- dull), Fit (size follows the body part's size, for straps) and Harness",
+        "-- (a strap or buckle: also used with the imported mesh gear).",
         "Layout.Pieces = {",
     ]
     for p in PIECES:
@@ -355,10 +365,11 @@ def write_layout():
         rgb, material, refl = MATS[p["mat"]]
         lines.append(
             "\t{ Name = %s, BodyPart = %s, Shape = %s, Size = %s, Offset = %s, Rotation = %s, "
-            "Color = Color3.fromRGB(%d, %d, %d), Material = %s, Reflectance = %.2f, Blade = %s, Fit = %s },"
+            "Color = Color3.fromRGB(%d, %d, %d), Material = %s, Reflectance = %.2f, Blade = %s, Fit = %s, Harness = %s },"
             % ('"%s"' % p["name"], '"%s"' % p["body"], '"%s"' % p["shape"], lua_vec(p["size"]), lua_vec(local),
                lua_vec(p["rot"]), rgb[0], rgb[1], rgb[2], '"%s"' % material, refl,
-               "true" if p["blade"] else "false", "true" if p["fit"] else "false"))
+               "true" if p["blade"] else "false", "true" if p["fit"] else "false",
+               "true" if is_harness(p["name"]) else "false"))
     lines += ["}", "", "return Layout", ""]
     with open(LAYOUT_PATH, "w", encoding="utf-8") as f:
         f.write("\n".join(lines))
