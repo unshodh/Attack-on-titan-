@@ -124,6 +124,118 @@ end
 local function listen(signal,fn)
     table.insert(connections,signal:Connect(fn))
 end
+-- Drive a local pose layer from real changes in velocity. Units are degrees.
+local function smooth(value,target,rate,dt)
+    local result = target+(value-target)*math.exp(-rate*dt)
+    if math.abs(result-target)<0.0001 then return target end
+    return result
+end
+local function bankTarget(vx,vz,x,z,dt)
+    local speed = math.sqrt(vx*vx+vz*vz)
+    local now = math.sqrt(x*x+z*z)
+    if speed<12 or now<12 or dt<=0 then return 0 end
+    local turn = (vx*z-vz*x)/(speed*now*dt)
+    return math.max(-1,math.min(1,turn/2.4))
+end
+local function lensTarget(speed,boosting,enabled)
+    if not enabled then return 0 end
+    return 5*math.max(0,math.min(1,(speed-35)/130))+(boosting and 3 or 0)
+end
+local joints, originals = {}, {}
+local function register(j)
+    if j:IsA("Motor6D") or j:IsA("AnimationConstraint") then
+        joints[j.Name] = j
+    end
+end
+for _,j in ipairs(character:GetDescendants()) do register(j) end
+listen(character.DescendantAdded,register)
+local function restorePose()
+    for j,base in pairs(originals) do
+        if j.Parent then j.Transform = base end
+    end
+    table.clear(originals)
+end
+-- Remove last frame's override before Roblox evaluates the default tracks.
+listen(Run.PreAnimation,restorePose)
+local function pose(name,x,y,z,weight)
+    local j = joints[name]
+    if not j or not j.Parent or weight<=0 then return end
+    originals[j] = j.Transform
+    local target = CFrame.Angles(math.rad(x),math.rad(y),math.rad(z))
+    j.Transform = j.Transform:Lerp(target,weight)
+end
+local arms = {[-1]=0,[1]=0}
+local flight,bank,drive,landing,coast = 0,0,0,0,0
+local lastVelocity = root.AssemblyLinearVelocity
+local camera,baseFov,extra = nil,nil,0
+local dynamicFov = true
+local function resetLens()
+    if camera and camera.Parent then camera.FieldOfView = baseFov end
+    camera,baseFov,extra = nil,nil,0
+end
+local function resetMotion()
+    restorePose()
+    resetLens()
+    arms[-1],arms[1] = 0,0
+    flight,bank,drive,landing,coast = 0,0,0,0,0
+    lastVelocity = root.AssemblyLinearVelocity
+end
+listen(Run.PreSimulation,function(dt)
+    local v = root.AssemblyLinearVelocity
+    local air = human.FloorMaterial == Enum.Material.Air
+    local linked = hooks[K.Q] or hooks[K.E]
+    local boost = linked and held[K.LeftShift] and gas>0 and v.Magnitude<SPEED
+    if linked and air then
+        coast = 0.55
+    elseif not air then
+        if coast>0 and lastVelocity.Y < -12 then
+            landing = math.min(1,-lastVelocity.Y/65)
+        end
+        coast = 0
+    else
+        coast = math.max(0,coast-dt)
+    end
+    local flying = coast>0
+    local lean = bankTarget(lastVelocity.X,lastVelocity.Z,v.X,v.Z,dt)
+    lastVelocity = v
+    flight = smooth(flight,flying and 1 or 0,13,dt)
+    bank = smooth(bank,flying and lean or 0,8,dt)
+    drive = smooth(drive,boost and 1 or 0,10,dt)
+    landing = smooth(landing,0,9,dt)
+    local w = math.max(flight,landing)
+    if w>0 then
+        local dive = math.clamp(-v.Y/100,-0.4,1)
+        local pitch = -17-19*drive-15*dive-12*landing
+        pose("Waist",pitch,-9*bank,-25*bank,w)
+        pose("Neck",-pitch*0.55,5*bank,15*bank,w)
+        for side=-1,1,2 do
+            local prefix = side==-1 and "Left" or "Right"
+            local attached = hooks[side==-1 and K.Q or K.E]
+            local tuck = side*bank*16
+            arms[side] = smooth(arms[side],attached and (held[K.F] and 0.68 or 1) or 0,22,dt)
+            local reach = -24+80*arms[side]
+            pose(prefix.."Shoulder",reach-22*drive,0,side*(21+8*landing),w)
+            pose(prefix.."Elbow",22+26*arms[side],0,0,w)
+            pose(prefix.."Hip",8+side*12+tuck-23*drive+38*landing,0,side*7,w)
+            pose(prefix.."Knee",-44-tuck+17*drive-34*landing,0,0,w)
+            pose(prefix.."Ankle",-14,0,0,w)
+        end
+    end
+    if w==0 then arms[-1],arms[1] = 0,0 end
+    local current = workspace.CurrentCamera
+    if current ~= camera then resetLens() end
+    local target = lensTarget(v.Magnitude,boost,dynamicFov and flying)
+    if current and (target>0 or camera) then
+        if not camera then camera,baseFov = current,current.FieldOfView end
+        extra = smooth(extra,target,9,dt)
+        if extra<0.01 and target==0 then
+            resetLens()
+        else
+            camera.FieldOfView = math.min(120,baseFov+extra)
+        end
+    end
+end)
+
 local function highlight()
     for i,g in ipairs(gates) do
         for _,bar in ipairs(g.bars) do
@@ -137,7 +249,12 @@ listen(Input.InputBegan,function(input,processed)
     local key = input.KeyCode
     held[key] = true
     if key==K.Q or key==K.E then fire(key) end
+    if key==K.V then
+        dynamicFov = not dynamicFov
+        resetLens()
+    end
     if key==K.R then
+        resetMotion()
         clear()
         root.CFrame = CFrame.new(origin+Vector3.new(0,6,0))
         root.AssemblyLinearVelocity = Vector3.zero
@@ -213,12 +330,13 @@ listen(Run.Heartbeat,function(dt)
     end
     previous = pos
     local status = gates[gate] and ("GATE "..gate.."/5") or "FINISHED"
-    label.Text = string.format("%s    %.2f s    |    GAS %d%%    |    %d studs/s\nAim at tower tops • Hold Q/E hooks • WASD steer • F reel • Left Shift boost • R restart",
+    label.Text = string.format("%s    %.2f s    |    GAS %d%%    |    %d studs/s\nAim at tower tops • Hold Q/E hooks • WASD steer • F reel • Left Shift boost • V lens • R restart",
         status,elapsed,math.floor(gas),math.floor(root.AssemblyLinearVelocity.Magnitude))
 end)
 local function cleanup()
     for _,connection in ipairs(connections) do connection:Disconnect() end
     clear()
+    resetMotion()
     thrust:Destroy()
     mount:Destroy()
     gui:Destroy()
