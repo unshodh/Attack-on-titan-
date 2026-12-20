@@ -48,6 +48,9 @@ for i=1,6 do
         end
     end
 end
+-- Long outside lane on the right for sustained wall runs.
+block("Tower",Vector3.new(94,44,-192),Vector3.new(8,88,288),stone)
+block("Band",Vector3.new(94,36,-192),Vector3.new(8.2,1,288.2),gold,true)
 local gates = {}
 for i=1,5 do
     local pos = Vector3.new((-1)^i*11, 23+i*4,-80*i-20)
@@ -62,7 +65,7 @@ local gui = Instance.new("ScreenGui")
 gui.Name = "SkyRun"
 gui.Parent = player:WaitForChild("PlayerGui")
 local label = Instance.new("TextLabel")
-label.Size = UDim2.new(1,0,0,54)
+label.Size = UDim2.new(1,0,0,74)
 label.BackgroundColor3 = Color3.fromRGB(12,20,33)
 label.BackgroundTransparency = 0.15
 label.Font = Enum.Font.GothamBold
@@ -93,7 +96,81 @@ local function detach(key)
         hooks[key] = nil
     end
 end
+local function canSpend(air,linked,cooldown,fuel,cost)
+    return air and not linked and cooldown<=0 and fuel>=cost
+end
+local function flipPose(t)
+    local p = math.max(0,math.min(1,t/0.56))
+    return -360*p*p*(3-2*p),math.sin(math.pi*p)
+end
+local function wallEligible(speed,normalSpeed,ny)
+    return speed>=22 and math.abs(ny)<0.15 and math.abs(normalSpeed)<=speed*0.55
+end
+local function dashAmount(along)
+    return math.max(0,math.min(55,165-along))
+end
+local wall,wallTime,wallLock = nil,0,0
+local dashLock,flipTime,flipLock = 0,nil,0
+local function endWall()
+    if wall then wallLock = 0.45 end
+    wall,wallTime = nil,0
+end
+local function stopTricks()
+    endWall()
+    flipTime = nil
+end
+local function impulse(change)
+    root:ApplyImpulse(change*root.AssemblyMass)
+end
+local function trick(key)
+    if not started or flipTime then return end
+    local air = human.FloorMaterial==Enum.Material.Air
+    local linked = hooks[K.Q] or hooks[K.E]
+    if key==K.X and canSpend(air,linked,dashLock,gas,18) then
+        local dir = human.MoveDirection
+        if dir.Magnitude<0.1 then dir = root.CFrame.LookVector end
+        dir = Vector3.new(dir.X,0,dir.Z)
+        if dir.Magnitude<0.01 then return end
+        local amount = dashAmount(root.AssemblyLinearVelocity:Dot(dir.Unit))
+        if amount<=0 then return end
+        endWall()
+        dashLock,gas = 0.65,gas-18
+        impulse(dir.Unit*amount)
+    elseif key==K.C and canSpend(air,linked,flipLock,gas,12) then
+        endWall()
+        flipTime,flipLock,gas = 0,0.95,gas-12
+        impulse(Vector3.yAxis*29)
+    end
+end
+local function updateWall(dt,v,air,linked)
+    dashLock = math.max(0,dashLock-dt)
+    flipLock = math.max(0,flipLock-dt)
+    wallLock = math.max(0,wallLock-dt)
+    if flipTime then
+        flipTime = flipTime+dt
+        if not air or linked or flipTime>=0.56 then flipTime=nil end
+    end
+    local flat = Vector3.new(v.X,0,v.Z)
+    if not started or not held[K.T] or not air or linked or flipTime or wallLock>0
+        or gas<=0 or wallTime>=1.1 or flat.Magnitude<22 then
+        endWall()
+        return
+    end
+    local side = flat.Unit:Cross(Vector3.yAxis)
+    for _,sign in ipairs({-1,1}) do
+        local hit = workspace:Raycast(root.Position,side*(sign*4.5),params)
+        if hit and hit.Instance.Parent==course and hit.Instance.Name=="Tower"
+            and wallEligible(flat.Magnitude,flat:Dot(hit.Normal),hit.Normal.Y) then
+            wall = hit.Normal
+            wallTime = wallTime+dt
+            gas = math.max(0,gas-14*dt)
+            return
+        end
+    end
+    endWall()
+end
 local function clear()
+    stopTricks()
     detach(K.Q)
     detach(K.E)
     held = {}
@@ -119,6 +196,7 @@ local function fire(key)
     rope.Color = BrickColor.new(key == K.Q and cyan or gold)
     rope.Parent = mount
     hooks[key] = {rope=rope,pin=pin}
+    stopTricks()
     started = true
 end
 local function listen(signal,fn)
@@ -185,7 +263,12 @@ listen(Run.PreSimulation,function(dt)
     local air = human.FloorMaterial == Enum.Material.Air
     local linked = hooks[K.Q] or hooks[K.E]
     local boost = linked and held[K.LeftShift] and gas>0 and v.Magnitude<SPEED
-    if linked and air then
+    updateWall(dt,v,air,linked)
+    if flipTime then
+        local angle = flipPose(flipTime)
+        pose("Root",angle,0,0,1)
+    end
+    if (linked or wall or flipTime or dashLock>0.45) and air then
         coast = 0.55
     elseif not air then
         if coast>0 and lastVelocity.Y < -12 then
@@ -202,16 +285,19 @@ listen(Run.PreSimulation,function(dt)
     bank = smooth(bank,flying and lean or 0,8,dt)
     drive = smooth(drive,boost and 1 or 0,10,dt)
     landing = smooth(landing,0,9,dt)
-    local w = math.max(flight,landing)
+    local _,curl = flipPose(flipTime or 0)
+    local stride = wall and math.sin(wallTime*17) or 0
+    local tilt = wall and wall:Dot(root.CFrame.RightVector)*24 or 0
+    local w = math.max(flight,landing,curl)
     if w>0 then
         local dive = math.clamp(-v.Y/100,-0.4,1)
         local pitch = -17-19*drive-15*dive-12*landing
-        pose("Waist",pitch,-9*bank,-25*bank,w)
+        pose("Waist",pitch,-9*bank,-25*bank+tilt,w)
         pose("Neck",-pitch*0.55,5*bank,15*bank,w)
         for side=-1,1,2 do
             local prefix = side==-1 and "Left" or "Right"
             local attached = hooks[side==-1 and K.Q or K.E]
-            local tuck = side*bank*16
+            local tuck = side*(bank*16+stride*36)+curl*66
             arms[side] = smooth(arms[side],attached and (held[K.F] and 0.68 or 1) or 0,22,dt)
             local reach = -24+80*arms[side]
             pose(prefix.."Shoulder",reach-22*drive,0,side*(21+8*landing),w)
@@ -248,6 +334,7 @@ listen(Input.InputBegan,function(input,processed)
     if processed then return end
     local key = input.KeyCode
     held[key] = true
+    if key==K.X or key==K.C then trick(key) end
     if key==K.Q or key==K.E then fire(key) end
     if key==K.V then
         dynamicFov = not dynamicFov
@@ -255,6 +342,7 @@ listen(Input.InputBegan,function(input,processed)
     end
     if key==K.R then
         resetMotion()
+        dashLock,flipLock,wallLock = 0,0,0
         clear()
         root.CFrame = CFrame.new(origin+Vector3.new(0,6,0))
         root.AssemblyLinearVelocity = Vector3.zero
@@ -266,6 +354,12 @@ listen(Input.InputBegan,function(input,processed)
     end
 end)
 listen(Input.InputEnded,function(input)
+    if input.KeyCode==K.T and wall then
+        if human.FloorMaterial==Enum.Material.Air then
+            impulse(wall*42+Vector3.yAxis*40)
+        end
+        endWall()
+    end
     held[input.KeyCode] = nil
     detach(input.KeyCode)
 end)
@@ -284,6 +378,13 @@ listen(Run.PreSimulation,function(dt)
     local left,right = hooks[K.Q],hooks[K.E]
     local active = left or right
     local cam = workspace.CurrentCamera
+    if wall and not active then
+        local v = root.AssemblyLinearVelocity
+        local lift = workspace.Gravity+math.clamp((2-v.Y)*14,-350,700)
+        local press = math.clamp(-18-v:Dot(wall)*12,-260,260)
+        thrust.Force = (Vector3.yAxis*lift+wall*press)*root.AssemblyMass
+        return
+    end
     if not active or not cam then
         thrust.Force = Vector3.zero
         if human.FloorMaterial ~= Enum.Material.Air then gas = math.min(100,gas+30*dt) end
@@ -330,7 +431,9 @@ listen(Run.Heartbeat,function(dt)
     end
     previous = pos
     local status = gates[gate] and ("GATE "..gate.."/5") or "FINISHED"
-    label.Text = string.format("%s    %.2f s    |    GAS %d%%    |    %d studs/s\nAim at tower tops • Hold Q/E hooks • WASD steer • F reel • Left Shift boost • V lens • R restart",
+    local move = wall and "WALL RUN" or flipTime and "FLIP" or dashLock>0.45 and "DODGE" or ""
+    if move~="" then status = status.."  "..move end
+    label.Text = string.format("%s    %.2f s    |    GAS %d%%    |    %d studs/s\nAim at tower tops • Hold Q/E hooks • WASD steer • F reel • Left Shift boost • V lens • R restart\nUnhook • T wall run / release to kick • X dodge • C flip",
         status,elapsed,math.floor(gas),math.floor(root.AssemblyLinearVelocity.Magnitude))
 end)
 local function cleanup()
