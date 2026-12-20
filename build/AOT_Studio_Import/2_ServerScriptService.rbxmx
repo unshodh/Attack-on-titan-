@@ -64,6 +64,7 @@ type SideState = {
 	requestId: number, -- bumped on release so in-flight hooks are cancelled
 	flight: Flight?, -- the hook while it flies out (or winds back after a miss)
 	head: BasePart?, -- the visible hook head
+	queueId: number, -- bumped to cancel a fire waiting out the cooldown
 }
 
 type Flight = {
@@ -284,14 +285,16 @@ local function attachHook(state: PlayerState, side: string, anchor: Attachment, 
 
 	-- The head stays stuck where the hook bit, following moving targets.
 	local head = sideState.head
-	if head and not hitPart:IsA("Terrain") then
+	if head then
 		head.CFrame = CFrame.new(hitPosition)
-		head.Anchored = false
-		head.Massless = true
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0 = hitPart
-		weld.Part1 = head
-		weld.Parent = head
+		if not hitPart:IsA("Terrain") then
+			head.Anchored = false
+			head.Massless = true
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = hitPart
+			weld.Part1 = head
+			weld.Parent = head
+		end
 	end
 
 	-- If the hooked part is destroyed (building collapse, dead Titan), let go.
@@ -326,7 +329,17 @@ local function onFireHook(player: Player, side: any, target: any)
 
 	local sideState = state.sides[side]
 	local now = os.clock()
-	if now - sideState.lastFire &lt; Config.HookCooldown then
+	local wait = Config.HookCooldown - (now - sideState.lastFire)
+	sideState.queueId += 1
+	if wait &gt; 0 then
+		-- A quick re-press: fire as soon as the cooldown ends, unless the key
+		-- is let go first.
+		local id = sideState.queueId
+		task.delay(wait, function()
+			if states[player] == state and sideState.queueId == id then
+				onFireHook(player, side, target)
+			end
+		end)
 		return
 	end
 	sideState.lastFire = now
@@ -427,6 +440,7 @@ local function onReleaseHook(player: Player, side: any)
 	if not state or not isValidSide(side) then
 		return
 	end
+	state.sides[side].queueId += 1 -- drop a fire still waiting on the cooldown
 	local flight = state.sides[side].flight
 	if flight then
 		flight.cancelled = true -- still flying: it winds back in by itself
@@ -488,6 +502,7 @@ local function setupCharacter(player: Player, character: Model)
 			requestId = 0,
 			flight = nil,
 			head = nil,
+			queueId = 0,
 		}
 	end
 
@@ -858,11 +873,26 @@ end
 
 -- Clothes (Shirt, Pants, T-shirt, BodyColors, layered clothing) are moved into
 -- a folder while in uniform, where they don't render, and moved back after.
+-- A stored accessory still renders (it keeps its welded Handle), so hide it.
+local function setAccessoryHidden(accessory: Instance, hidden: boolean)
+	for _, descendant in ipairs(accessory:GetDescendants()) do
+		if descendant:IsA("BasePart") then
+			if descendant:GetAttribute(ORIGINAL_TRANSPARENCY) == nil then
+				descendant:SetAttribute(ORIGINAL_TRANSPARENCY, descendant.Transparency)
+			end
+			descendant.Transparency = hidden and 1 or descendant:GetAttribute(ORIGINAL_TRANSPARENCY)
+		end
+	end
+end
+
 local function storeClothes(character: Model, stored: Folder)
 	for _, child in ipairs(character:GetChildren()) do
 		if child:IsA("Clothing") or child:IsA("ShirtGraphic") or child:IsA("BodyColors")
 			or (child:IsA("Accessory") and isLayeredClothing(child))
 		then
+			if child:IsA("Accessory") then
+				setAccessoryHidden(child, true)
+			end
 			child.Parent = stored
 		end
 	end
@@ -873,6 +903,7 @@ local function restoreClothes(character: Model, stored: Folder)
 		if child:IsA("Accessory") then
 			local humanoid = character:FindFirstChildOfClass("Humanoid")
 			if humanoid then
+				setAccessoryHidden(child, false)
 				humanoid:AddAccessory(child)
 			end
 		else
@@ -922,7 +953,8 @@ end
 
 local function setHairVisible(character: Model, visible: boolean)
 	for _, accessory in ipairs(character:GetChildren()) do
-		if accessory:IsA("Accessory") and not isLayeredClothing(accessory) then
+		-- ODM_* accessories are imported gear, not hair or hats.
+		if accessory:IsA("Accessory") and not isLayeredClothing(accessory) and not accessory.Name:match("^ODM_") then
 			for _, descendant in ipairs(accessory:GetDescendants()) do
 				if descendant:IsA("BasePart") then
 					if descendant:GetAttribute(ORIGINAL_TRANSPARENCY) == nil then
@@ -1024,6 +1056,7 @@ local SettingsConfig = require(ReplicatedStorage:WaitForChild("AOT_Shared"):Wait
 local Builder = require(script.Parent:WaitForChild("AOT_CharacterBuilder"))
 
 local LOOK_KEYS = { "Outfit", "SkinTone", "Regiment", "Cloak", "Hair" }
+local LOOK_READY = "AOT_LookReady" -- on the character once its avatar has loaded
 local APPEARANCE_WAIT = 6 -- seconds to wait for the avatar to finish loading
 
 local function lookFor(player: Player)
@@ -1067,6 +1100,7 @@ local function setupCharacter(player: Player, character: Model)
 	if not ok then
 		warn(("[AOT Character] Could not build gear for %s: %s"):format(player.Name, tostring(err)))
 	end
+	character:SetAttribute(LOOK_READY, true)
 	apply(player, character)
 
 	-- Accessories that arrive later (slow loads) get the same treatment.
@@ -1089,8 +1123,9 @@ local function bindPlayer(player: Player)
 	end)
 	for _, key in ipairs(LOOK_KEYS) do
 		player:GetAttributeChangedSignal(SettingsConfig.AttributePrefix .. key):Connect(function()
+			-- Before the avatar has loaded, setupCharacter applies the look itself.
 			local character = player.Character
-			if character then
+			if character and character:GetAttribute(LOOK_READY) then
 				apply(player, character)
 			end
 		end)
@@ -1653,7 +1688,10 @@ local Config = require(ReplicatedStorage:WaitForChild("AOT_Shared"):WaitForChild
 
 local Builder = {}
 
-local placeholderCache: { [string]: Model } = {}
+-- A few placeholder rigs per type, each with its own random build; every
+-- titan clones one of them at random.
+local VARIANTS_PER_TYPE = 4
+local placeholderCache: { [string]: { Model } } = {}
 
 local function findImportedTemplate(typeName: string): Model?
 	local folder: Instance? = ServerStorage
@@ -1735,6 +1773,8 @@ local function buildPlaceholder(typeName: string, typeConfig): Model?
 	local model = result :: Model
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 
+	-- Stop the Humanoid re-deriving sizes from its scale values after ScaleTo.
+	humanoid.AutomaticScalingEnabled = false
 	local hipHeightBefore = humanoid.HipHeight
 	local scale = typeConfig.Height / model:GetExtentsSize().Y
 	model:ScaleTo(scale)
@@ -1922,14 +1962,18 @@ function Builder.Create(typeName: string): Model?
 	local source = findImportedTemplate(typeName)
 	local isPlaceholder = source == nil
 	if not source then
-		source = placeholderCache[typeName]
-		if not source then
-			source = buildPlaceholder(typeName, typeConfig)
-			if not source then
-				return nil
+		local variants = placeholderCache[typeName] or {}
+		placeholderCache[typeName] = variants
+		if #variants &lt; VARIANTS_PER_TYPE then
+			local built = buildPlaceholder(typeName, typeConfig)
+			if built then
+				table.insert(variants, built)
 			end
-			placeholderCache[typeName] = source
 		end
+		if #variants == 0 then
+			return nil
+		end
+		source = variants[math.random(1, #variants)]
 	end
 
 	local model = source:Clone()
@@ -2304,18 +2348,24 @@ function Controller:_requestPath(goal: Vector3, now: number)
 end
 
 function Controller:_moveToward(goal: Vector3, now: number)
+	-- Path to the ground under the target: a flying player is often 50-150
+	-- studs up, and a path to a point in the air comes back empty.
+	goal = Vector3.new(goal.X, self:_groundY(), goal.Z)
 	if not self.path or flat(goal - self.root.Position).Magnitude &lt;= Config.PathDirectRange then
 		self.humanoid:MoveTo(goal)
 		return
 	end
 
 	local goalMoved = not self.pathGoal or flat(goal - self.pathGoal).Magnitude &gt; Config.PathGoalMoveThreshold
-	if not self.pathPending and (goalMoved or now &gt;= self.pathExpiresAt) then
+	-- At most two path requests a second: a flyer "moves" every tick.
+	if not self.pathPending and now &gt;= (self.nextPathAt or 0) and (goalMoved or now &gt;= self.pathExpiresAt) then
+		self.nextPathAt = now + 0.5
 		self:_requestPath(goal, now)
 	end
 
+	-- Keep following the current path until a fresh one arrives.
 	local waypoints = self.waypoints
-	if not waypoints or goalMoved then
+	if not waypoints then
 		self.humanoid:MoveTo(goal) -- until a fresh path arrives
 		return
 	end
@@ -3514,6 +3564,7 @@ type Profile = {
 	saving: boolean, -- false: never write (load failed or no DataStore)
 	dirty: boolean,
 	pending: { () -&gt; () }, -- rewards that arrived while loading
+	inFlight: boolean, -- a save is running; saves go one at a time
 }
 
 local profiles: { [Player]: Profile } = {}
@@ -3567,30 +3618,47 @@ local function modify(player: Player, change: (data: { [string]: any }) -&gt; ()
 	end
 end
 
+-- One save at a time per player, so an older snapshot can never land after
+-- a newer one; a failed write is retried before giving up.
+local SAVE_ATTEMPTS = 3
 local function save(player: Player, profile: Profile)
-	if not store or not profile.saving or not profile.dirty then
+	if not store or not profile.saving then
 		return
 	end
-	local snapshot = table.clone(profile.data)
-	snapshot.Settings = table.clone(profile.data.Settings)
-	-- Clear before the yielding call: rewards that arrive while it is in
-	-- flight mark the profile dirty again and are saved next time.
-	profile.dirty = false
-	activeSaves += 1
-	local ok, err = pcall(function()
-		store:UpdateAsync(keyFor(player), function()
-			return snapshot
-		end)
-	end)
-	activeSaves -= 1
-	if not ok then
-		profile.dirty = true
-		warn(("[AOT Progression] Save failed for %s: %s"):format(player.Name, tostring(err)))
+	while profile.inFlight do
+		task.wait(0.1)
 	end
+	if not profile.dirty then
+		return
+	end
+	profile.inFlight = true
+	activeSaves += 1
+	for attempt = 1, SAVE_ATTEMPTS do
+		local snapshot = table.clone(profile.data)
+		snapshot.Settings = table.clone(profile.data.Settings)
+		-- Clear before the yielding call: rewards that arrive while it is in
+		-- flight mark the profile dirty again and are saved next time.
+		profile.dirty = false
+		local ok, err = pcall(function()
+			store:UpdateAsync(keyFor(player), function()
+				return snapshot
+			end)
+		end)
+		if ok then
+			break
+		end
+		profile.dirty = true
+		warn(("[AOT Progression] Save attempt %d failed for %s: %s"):format(attempt, player.Name, tostring(err)))
+		if attempt &lt; SAVE_ATTEMPTS then
+			task.wait(1)
+		end
+	end
+	activeSaves -= 1
+	profile.inFlight = false
 end
 
 local function load(player: Player)
-	local profile: Profile = { data = withDefaults(nil), ready = false, saving = false, dirty = false, pending = {} }
+	local profile: Profile = { data = withDefaults(nil), ready = false, saving = false, dirty = false, pending = {}, inFlight = false }
 	profiles[player] = profile
 	publish(player, profile) -- leaderstats appear immediately as Trainee
 
@@ -3624,6 +3692,13 @@ local function load(player: Player)
 		apply()
 	end
 	table.clear(profile.pending)
+
+	-- The first character usually spawns before saved data arrives, with
+	-- Trainee perks (gas, blades). Respawn ranked players once so their perks
+	-- apply from the start.
+	if player.Character and player.Parent and Progression.RankIndexForXP(profile.data.XP) &gt; 1 then
+		player:LoadCharacter()
+	end
 end
 
 -- Settings -------------------------------------------------------------------

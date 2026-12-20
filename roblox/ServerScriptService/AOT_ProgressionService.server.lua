@@ -94,6 +94,7 @@ type Profile = {
 	saving: boolean, -- false: never write (load failed or no DataStore)
 	dirty: boolean,
 	pending: { () -> () }, -- rewards that arrived while loading
+	inFlight: boolean, -- a save is running; saves go one at a time
 }
 
 local profiles: { [Player]: Profile } = {}
@@ -147,30 +148,47 @@ local function modify(player: Player, change: (data: { [string]: any }) -> ())
 	end
 end
 
+-- One save at a time per player, so an older snapshot can never land after
+-- a newer one; a failed write is retried before giving up.
+local SAVE_ATTEMPTS = 3
 local function save(player: Player, profile: Profile)
-	if not store or not profile.saving or not profile.dirty then
+	if not store or not profile.saving then
 		return
 	end
-	local snapshot = table.clone(profile.data)
-	snapshot.Settings = table.clone(profile.data.Settings)
-	-- Clear before the yielding call: rewards that arrive while it is in
-	-- flight mark the profile dirty again and are saved next time.
-	profile.dirty = false
-	activeSaves += 1
-	local ok, err = pcall(function()
-		store:UpdateAsync(keyFor(player), function()
-			return snapshot
-		end)
-	end)
-	activeSaves -= 1
-	if not ok then
-		profile.dirty = true
-		warn(("[AOT Progression] Save failed for %s: %s"):format(player.Name, tostring(err)))
+	while profile.inFlight do
+		task.wait(0.1)
 	end
+	if not profile.dirty then
+		return
+	end
+	profile.inFlight = true
+	activeSaves += 1
+	for attempt = 1, SAVE_ATTEMPTS do
+		local snapshot = table.clone(profile.data)
+		snapshot.Settings = table.clone(profile.data.Settings)
+		-- Clear before the yielding call: rewards that arrive while it is in
+		-- flight mark the profile dirty again and are saved next time.
+		profile.dirty = false
+		local ok, err = pcall(function()
+			store:UpdateAsync(keyFor(player), function()
+				return snapshot
+			end)
+		end)
+		if ok then
+			break
+		end
+		profile.dirty = true
+		warn(("[AOT Progression] Save attempt %d failed for %s: %s"):format(attempt, player.Name, tostring(err)))
+		if attempt < SAVE_ATTEMPTS then
+			task.wait(1)
+		end
+	end
+	activeSaves -= 1
+	profile.inFlight = false
 end
 
 local function load(player: Player)
-	local profile: Profile = { data = withDefaults(nil), ready = false, saving = false, dirty = false, pending = {} }
+	local profile: Profile = { data = withDefaults(nil), ready = false, saving = false, dirty = false, pending = {}, inFlight = false }
 	profiles[player] = profile
 	publish(player, profile) -- leaderstats appear immediately as Trainee
 
@@ -204,6 +222,13 @@ local function load(player: Player)
 		apply()
 	end
 	table.clear(profile.pending)
+
+	-- The first character usually spawns before saved data arrives, with
+	-- Trainee perks (gas, blades). Respawn ranked players once so their perks
+	-- apply from the start.
+	if player.Character and player.Parent and Progression.RankIndexForXP(profile.data.XP) > 1 then
+		player:LoadCharacter()
+	end
 end
 
 -- Settings -------------------------------------------------------------------

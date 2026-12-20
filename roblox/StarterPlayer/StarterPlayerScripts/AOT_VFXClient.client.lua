@@ -28,7 +28,7 @@ local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
 
 -- Particle amounts follow the player's graphics quality (Automatic counts as full).
-local function qualityScale(): number
+local function readQualityScale(): number
 	local ok, level = pcall(function()
 		return UserSettings():GetService("UserGameSettings").SavedQualityLevel.Value
 	end)
@@ -36,6 +36,18 @@ local function qualityScale(): number
 		return 1
 	end
 	return math.clamp(level / 7, 0.35, 1)
+end
+
+-- Read at most every 2 seconds: it's used per character and per titan, per frame.
+local cachedQuality = readQualityScale()
+local qualityReadAt = os.clock()
+local function qualityScale(): number
+	local now = os.clock()
+	if now - qualityReadAt > 2 then
+		qualityReadAt = now
+		cachedQuality = readQualityScale()
+	end
+	return cachedQuality
 end
 
 local function scaled(count: number): number
@@ -444,7 +456,7 @@ local function updateTitans(now: number, localRoot: BasePart?)
 		end
 
 		-- White diamond over the nape: shows where to cut, through the body.
-		local napePart = titan:FindFirstChild(Config.NapePartName)
+		local napePart = titan:FindFirstChild(Config.NapePartName, true)
 		if napePart and napePart:IsA("BasePart") then
 			if not fx.napeMarker then
 				local marker = Instance.new("BillboardGui")
@@ -473,7 +485,7 @@ local function updateTitans(now: number, localRoot: BasePart?)
 		end
 
 		if Config.NapeSteam then
-			local nape = titan:FindFirstChild(Config.NapePartName)
+			local nape = titan:FindFirstChild(Config.NapePartName, true)
 			if nape and nape:IsA("BasePart") then
 				if not fx.napeSteam then
 					local steam = Instance.new("ParticleEmitter")

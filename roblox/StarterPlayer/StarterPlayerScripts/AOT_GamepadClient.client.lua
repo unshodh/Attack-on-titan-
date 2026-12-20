@@ -366,6 +366,9 @@ refreshHints()
 -- Rumble toggle ------------------------------------------------------------------------
 
 ContextActionService:BindAction("AOT_ToggleRumble", function(_, inputState)
+	if Settings.IsMenuOpen() then
+		return Enum.ContextActionResult.Pass -- the D-pad navigates the menu
+	end
 	if inputState == Enum.UserInputState.Begin and not Settings.IsMenuOpen() then
 		Settings.Set("Rumble", not Settings.Get("Rumble"))
 		if rumbleOn() then

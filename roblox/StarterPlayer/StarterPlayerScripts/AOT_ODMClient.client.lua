@@ -370,6 +370,18 @@ if player.Character then
 	task.spawn(onCharacterAdded, player.Character)
 end
 
+-- Alt-tab while holding a key may never send the key-up: let go of everything.
+UserInputService.WindowFocusReleased:Connect(function()
+	for _, side in ipairs(Config.Sides) do
+		if held[side] then
+			held[side] = false
+			releaseHookRemote:FireServer(side)
+		end
+	end
+	table.clear(boostInputs)
+	boostHeld = false
+end)
+
 -- Per-frame movement ----------------------------------------------------------
 
 local function activeAnchors(): { Attachment }

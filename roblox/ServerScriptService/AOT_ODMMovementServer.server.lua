@@ -56,6 +56,7 @@ type SideState = {
 	requestId: number, -- bumped on release so in-flight hooks are cancelled
 	flight: Flight?, -- the hook while it flies out (or winds back after a miss)
 	head: BasePart?, -- the visible hook head
+	queueId: number, -- bumped to cancel a fire waiting out the cooldown
 }
 
 type Flight = {
@@ -276,14 +277,16 @@ local function attachHook(state: PlayerState, side: string, anchor: Attachment, 
 
 	-- The head stays stuck where the hook bit, following moving targets.
 	local head = sideState.head
-	if head and not hitPart:IsA("Terrain") then
+	if head then
 		head.CFrame = CFrame.new(hitPosition)
-		head.Anchored = false
-		head.Massless = true
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0 = hitPart
-		weld.Part1 = head
-		weld.Parent = head
+		if not hitPart:IsA("Terrain") then
+			head.Anchored = false
+			head.Massless = true
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = hitPart
+			weld.Part1 = head
+			weld.Parent = head
+		end
 	end
 
 	-- If the hooked part is destroyed (building collapse, dead Titan), let go.
@@ -318,7 +321,17 @@ local function onFireHook(player: Player, side: any, target: any)
 
 	local sideState = state.sides[side]
 	local now = os.clock()
-	if now - sideState.lastFire < Config.HookCooldown then
+	local wait = Config.HookCooldown - (now - sideState.lastFire)
+	sideState.queueId += 1
+	if wait > 0 then
+		-- A quick re-press: fire as soon as the cooldown ends, unless the key
+		-- is let go first.
+		local id = sideState.queueId
+		task.delay(wait, function()
+			if states[player] == state and sideState.queueId == id then
+				onFireHook(player, side, target)
+			end
+		end)
 		return
 	end
 	sideState.lastFire = now
@@ -419,6 +432,7 @@ local function onReleaseHook(player: Player, side: any)
 	if not state or not isValidSide(side) then
 		return
 	end
+	state.sides[side].queueId += 1 -- drop a fire still waiting on the cooldown
 	local flight = state.sides[side].flight
 	if flight then
 		flight.cancelled = true -- still flying: it winds back in by itself
@@ -480,6 +494,7 @@ local function setupCharacter(player: Player, character: Model)
 			requestId = 0,
 			flight = nil,
 			head = nil,
+			queueId = 0,
 		}
 	end
 

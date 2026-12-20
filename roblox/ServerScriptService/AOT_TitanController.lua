@@ -355,18 +355,24 @@ function Controller:_requestPath(goal: Vector3, now: number)
 end
 
 function Controller:_moveToward(goal: Vector3, now: number)
+	-- Path to the ground under the target: a flying player is often 50-150
+	-- studs up, and a path to a point in the air comes back empty.
+	goal = Vector3.new(goal.X, self:_groundY(), goal.Z)
 	if not self.path or flat(goal - self.root.Position).Magnitude <= Config.PathDirectRange then
 		self.humanoid:MoveTo(goal)
 		return
 	end
 
 	local goalMoved = not self.pathGoal or flat(goal - self.pathGoal).Magnitude > Config.PathGoalMoveThreshold
-	if not self.pathPending and (goalMoved or now >= self.pathExpiresAt) then
+	-- At most two path requests a second: a flyer "moves" every tick.
+	if not self.pathPending and now >= (self.nextPathAt or 0) and (goalMoved or now >= self.pathExpiresAt) then
+		self.nextPathAt = now + 0.5
 		self:_requestPath(goal, now)
 	end
 
+	-- Keep following the current path until a fresh one arrives.
 	local waypoints = self.waypoints
-	if not waypoints or goalMoved then
+	if not waypoints then
 		self.humanoid:MoveTo(goal) -- until a fresh path arrives
 		return
 	end

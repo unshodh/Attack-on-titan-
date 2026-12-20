@@ -378,6 +378,18 @@ if player.Character then
 	task.spawn(onCharacterAdded, player.Character)
 end
 
+-- Alt-tab while holding a key may never send the key-up: let go of everything.
+UserInputService.WindowFocusReleased:Connect(function()
+	for _, side in ipairs(Config.Sides) do
+		if held[side] then
+			held[side] = false
+			releaseHookRemote:FireServer(side)
+		end
+	end
+	table.clear(boostInputs)
+	boostHeld = false
+end)
+
 -- Per-frame movement ----------------------------------------------------------
 
 local function activeAnchors(): { Attachment }
@@ -1022,7 +1034,7 @@ local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
 
 -- Particle amounts follow the player's graphics quality (Automatic counts as full).
-local function qualityScale(): number
+local function readQualityScale(): number
 	local ok, level = pcall(function()
 		return UserSettings():GetService("UserGameSettings").SavedQualityLevel.Value
 	end)
@@ -1030,6 +1042,18 @@ local function qualityScale(): number
 		return 1
 	end
 	return math.clamp(level / 7, 0.35, 1)
+end
+
+-- Read at most every 2 seconds: it's used per character and per titan, per frame.
+local cachedQuality = readQualityScale()
+local qualityReadAt = os.clock()
+local function qualityScale(): number
+	local now = os.clock()
+	if now - qualityReadAt &gt; 2 then
+		qualityReadAt = now
+		cachedQuality = readQualityScale()
+	end
+	return cachedQuality
 end
 
 local function scaled(count: number): number
@@ -1438,7 +1462,7 @@ local function updateTitans(now: number, localRoot: BasePart?)
 		end
 
 		-- White diamond over the nape: shows where to cut, through the body.
-		local napePart = titan:FindFirstChild(Config.NapePartName)
+		local napePart = titan:FindFirstChild(Config.NapePartName, true)
 		if napePart and napePart:IsA("BasePart") then
 			if not fx.napeMarker then
 				local marker = Instance.new("BillboardGui")
@@ -1467,7 +1491,7 @@ local function updateTitans(now: number, localRoot: BasePart?)
 		end
 
 		if Config.NapeSteam then
-			local nape = titan:FindFirstChild(Config.NapePartName)
+			local nape = titan:FindFirstChild(Config.NapePartName, true)
 			if nape and nape:IsA("BasePart") then
 				if not fx.napeSteam then
 					local steam = Instance.new("ParticleEmitter")
@@ -2257,6 +2281,9 @@ refreshHints()
 -- Rumble toggle ------------------------------------------------------------------------
 
 ContextActionService:BindAction("AOT_ToggleRumble", function(_, inputState)
+	if Settings.IsMenuOpen() then
+		return Enum.ContextActionResult.Pass -- the D-pad navigates the menu
+	end
 	if inputState == Enum.UserInputState.Begin and not Settings.IsMenuOpen() then
 		Settings.Set("Rumble", not Settings.Get("Rumble"))
 		if rumbleOn() then
@@ -3044,9 +3071,12 @@ customizeBack.Activated:Connect(back)
 controlsBack.Activated:Connect(back)
 menuButton.Activated:Connect(openMenu)
 
-ContextActionService:BindAction("AOT_Menu", function(_, inputState)
+ContextActionService:BindAction("AOT_Menu", function(_, inputState, input)
 	if inputState ~= Enum.UserInputState.Begin or UserInputService:GetFocusedTextBox() then
 		return Enum.ContextActionResult.Pass
+	end
+	if isOpen and input.KeyCode == Enum.KeyCode.ButtonDPadUp then
+		return Enum.ContextActionResult.Pass -- in the menu the D-pad moves between buttons; B or M leave
 	end
 	if isOpen then
 		back()

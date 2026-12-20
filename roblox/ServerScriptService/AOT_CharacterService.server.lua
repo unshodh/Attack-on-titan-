@@ -19,6 +19,7 @@ local SettingsConfig = require(ReplicatedStorage:WaitForChild("AOT_Shared"):Wait
 local Builder = require(script.Parent:WaitForChild("AOT_CharacterBuilder"))
 
 local LOOK_KEYS = { "Outfit", "SkinTone", "Regiment", "Cloak", "Hair" }
+local LOOK_READY = "AOT_LookReady" -- on the character once its avatar has loaded
 local APPEARANCE_WAIT = 6 -- seconds to wait for the avatar to finish loading
 
 local function lookFor(player: Player)
@@ -62,6 +63,7 @@ local function setupCharacter(player: Player, character: Model)
 	if not ok then
 		warn(("[AOT Character] Could not build gear for %s: %s"):format(player.Name, tostring(err)))
 	end
+	character:SetAttribute(LOOK_READY, true)
 	apply(player, character)
 
 	-- Accessories that arrive later (slow loads) get the same treatment.
@@ -84,8 +86,9 @@ local function bindPlayer(player: Player)
 	end)
 	for _, key in ipairs(LOOK_KEYS) do
 		player:GetAttributeChangedSignal(SettingsConfig.AttributePrefix .. key):Connect(function()
+			-- Before the avatar has loaded, setupCharacter applies the look itself.
 			local character = player.Character
-			if character then
+			if character and character:GetAttribute(LOOK_READY) then
 				apply(player, character)
 			end
 		end)

@@ -21,7 +21,10 @@ local Config = require(ReplicatedStorage:WaitForChild("AOT_Shared"):WaitForChild
 
 local Builder = {}
 
-local placeholderCache: { [string]: Model } = {}
+-- A few placeholder rigs per type, each with its own random build; every
+-- titan clones one of them at random.
+local VARIANTS_PER_TYPE = 4
+local placeholderCache: { [string]: { Model } } = {}
 
 local function findImportedTemplate(typeName: string): Model?
 	local folder: Instance? = ServerStorage
@@ -103,6 +106,8 @@ local function buildPlaceholder(typeName: string, typeConfig): Model?
 	local model = result :: Model
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 
+	-- Stop the Humanoid re-deriving sizes from its scale values after ScaleTo.
+	humanoid.AutomaticScalingEnabled = false
 	local hipHeightBefore = humanoid.HipHeight
 	local scale = typeConfig.Height / model:GetExtentsSize().Y
 	model:ScaleTo(scale)
@@ -290,14 +295,18 @@ function Builder.Create(typeName: string): Model?
 	local source = findImportedTemplate(typeName)
 	local isPlaceholder = source == nil
 	if not source then
-		source = placeholderCache[typeName]
-		if not source then
-			source = buildPlaceholder(typeName, typeConfig)
-			if not source then
-				return nil
+		local variants = placeholderCache[typeName] or {}
+		placeholderCache[typeName] = variants
+		if #variants < VARIANTS_PER_TYPE then
+			local built = buildPlaceholder(typeName, typeConfig)
+			if built then
+				table.insert(variants, built)
 			end
-			placeholderCache[typeName] = source
 		end
+		if #variants == 0 then
+			return nil
+		end
+		source = variants[math.random(1, #variants)]
 	end
 
 	local model = source:Clone()

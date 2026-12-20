@@ -771,9 +771,12 @@ customizeBack.Activated:Connect(back)
 controlsBack.Activated:Connect(back)
 menuButton.Activated:Connect(openMenu)
 
-ContextActionService:BindAction("AOT_Menu", function(_, inputState)
+ContextActionService:BindAction("AOT_Menu", function(_, inputState, input)
 	if inputState ~= Enum.UserInputState.Begin or UserInputService:GetFocusedTextBox() then
 		return Enum.ContextActionResult.Pass
+	end
+	if isOpen and input.KeyCode == Enum.KeyCode.ButtonDPadUp then
+		return Enum.ContextActionResult.Pass -- in the menu the D-pad moves between buttons; B or M leave
 	end
 	if isOpen then
 		back()

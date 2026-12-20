@@ -259,11 +259,26 @@ end
 
 -- Clothes (Shirt, Pants, T-shirt, BodyColors, layered clothing) are moved into
 -- a folder while in uniform, where they don't render, and moved back after.
+-- A stored accessory still renders (it keeps its welded Handle), so hide it.
+local function setAccessoryHidden(accessory: Instance, hidden: boolean)
+	for _, descendant in ipairs(accessory:GetDescendants()) do
+		if descendant:IsA("BasePart") then
+			if descendant:GetAttribute(ORIGINAL_TRANSPARENCY) == nil then
+				descendant:SetAttribute(ORIGINAL_TRANSPARENCY, descendant.Transparency)
+			end
+			descendant.Transparency = hidden and 1 or descendant:GetAttribute(ORIGINAL_TRANSPARENCY)
+		end
+	end
+end
+
 local function storeClothes(character: Model, stored: Folder)
 	for _, child in ipairs(character:GetChildren()) do
 		if child:IsA("Clothing") or child:IsA("ShirtGraphic") or child:IsA("BodyColors")
 			or (child:IsA("Accessory") and isLayeredClothing(child))
 		then
+			if child:IsA("Accessory") then
+				setAccessoryHidden(child, true)
+			end
 			child.Parent = stored
 		end
 	end
@@ -274,6 +289,7 @@ local function restoreClothes(character: Model, stored: Folder)
 		if child:IsA("Accessory") then
 			local humanoid = character:FindFirstChildOfClass("Humanoid")
 			if humanoid then
+				setAccessoryHidden(child, false)
 				humanoid:AddAccessory(child)
 			end
 		else
@@ -323,7 +339,8 @@ end
 
 local function setHairVisible(character: Model, visible: boolean)
 	for _, accessory in ipairs(character:GetChildren()) do
-		if accessory:IsA("Accessory") and not isLayeredClothing(accessory) then
+		-- ODM_* accessories are imported gear, not hair or hats.
+		if accessory:IsA("Accessory") and not isLayeredClothing(accessory) and not accessory.Name:match("^ODM_") then
 			for _, descendant in ipairs(accessory:GetDescendants()) do
 				if descendant:IsA("BasePart") then
 					if descendant:GetAttribute(ORIGINAL_TRANSPARENCY) == nil then
