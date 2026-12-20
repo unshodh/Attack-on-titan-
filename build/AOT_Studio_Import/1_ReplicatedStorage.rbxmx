@@ -1,9 +1,9 @@
 <roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
-	<Item class="Folder" referent="RBX0000002A">
+	<Item class="Folder" referent="RBX0000002B">
 		<Properties>
 			<string name="Name">AOT_Shared</string>
 		</Properties>
-		<Item class="ModuleScript" referent="RBX0000002B">
+		<Item class="ModuleScript" referent="RBX0000002C">
 			<Properties>
 				<string name="Name">AOT_ODMConfig</string>
 				<ProtectedString name="Source">-- AOT ODM movement tuning values.
@@ -126,7 +126,7 @@ return Config
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX0000002C">
+		<Item class="ModuleScript" referent="RBX0000002D">
 			<Properties>
 				<string name="Name">AOT_ODMPhysics</string>
 				<ProtectedString name="Source">-- AOT ODM movement physics.
@@ -264,7 +264,7 @@ return Physics
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX0000002D">
+		<Item class="ModuleScript" referent="RBX0000002E">
 			<Properties>
 				<string name="Name">AOT_CombatConfig</string>
 				<ProtectedString name="Source">-- AOT blade combat tuning values.
@@ -362,7 +362,7 @@ return Config
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX0000002E">
+		<Item class="ModuleScript" referent="RBX0000002F">
 			<Properties>
 				<string name="Name">AOT_CombatMath</string>
 				<ProtectedString name="Source">-- AOT blade combat math.
@@ -416,7 +416,7 @@ return CombatMath
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX0000002F">
+		<Item class="ModuleScript" referent="RBX00000030">
 			<Properties>
 				<string name="Name">AOT_TitanConfig</string>
 				<ProtectedString name="Source">-- AOT Titan AI tuning values.
@@ -537,7 +537,7 @@ return Config
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000030">
+		<Item class="ModuleScript" referent="RBX00000031">
 			<Properties>
 				<string name="Name">AOT_SupplyStations</string>
 				<ProtectedString name="Source">-- AOT supply stations.
@@ -576,7 +576,7 @@ return SupplyStations
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000031">
+		<Item class="ModuleScript" referent="RBX00000032">
 			<Properties>
 				<string name="Name">AOT_Progression</string>
 				<ProtectedString name="Source">-- AOT progression: ranks, XP rewards and perks.
@@ -682,7 +682,7 @@ return Progression
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000032">
+		<Item class="ModuleScript" referent="RBX00000033">
 			<Properties>
 				<string name="Name">AOT_VFXConfig</string>
 				<ProtectedString name="Source">-- AOT visual effects settings.
@@ -749,7 +749,7 @@ return Config
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000033">
+		<Item class="ModuleScript" referent="RBX00000034">
 			<Properties>
 				<string name="Name">AOT_SoundConfig</string>
 				<ProtectedString name="Source">-- AOT sound settings: every sound slot in the game.
@@ -832,7 +832,7 @@ return Config
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000034">
+		<Item class="ModuleScript" referent="RBX00000035">
 			<Properties>
 				<string name="Name">AOT_InputConfig</string>
 				<ProtectedString name="Source">-- AOT input bindings, controller aim assist and rumble settings.
@@ -896,7 +896,7 @@ return InputConfig
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000035">
+		<Item class="ModuleScript" referent="RBX00000036">
 			<Properties>
 				<string name="Name">AOT_InputMode</string>
 				<ProtectedString name="Source">-- Tracks which kind of input the local player is using right now.
@@ -981,7 +981,7 @@ return InputMode
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000036">
+		<Item class="ModuleScript" referent="RBX00000037">
 			<Properties>
 				<string name="Name">AOT_SettingsConfig</string>
 				<ProtectedString name="Source">-- AOT player settings: the list of settings, their choices and defaults.
@@ -1119,7 +1119,7 @@ return SettingsConfig
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000037">
+		<Item class="ModuleScript" referent="RBX00000038">
 			<Properties>
 				<string name="Name">AOT_Settings</string>
 				<ProtectedString name="Source">-- The local player's settings, shared by every LocalScript.
