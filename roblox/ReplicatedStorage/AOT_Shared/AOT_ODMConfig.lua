@@ -43,7 +43,7 @@ local Config = {
 	-- Gas recovery while standing on the ground. 0 makes gas a real resource:
 	-- refill at supply stations (AOT_SupplyStations). Raise it for testing in
 	-- places without stations.
-	GroundGasRegenPerSecond = 0,
+	GroundGasRegenPerSecond = 5,
 	SupplyGasPerSecond = 35, -- refill rate near a supply station
 
 	-- Movement limits -------------------------------------------------------
@@ -67,7 +67,7 @@ local Config = {
 	RequiredGearAccessoryName = "ODM_Belt",
 
 	-- Cable visuals -----------------------------------------------------------
-	CableWidth = 0.12,
+	CableWidth = 0.2,
 	CableColor = Color3.fromRGB(40, 40, 44),
 	-- Where the cables leave from: the hip launchers (falls back to the hands).
 	LeftCableAttachment = "AOT_LeftCableOrigin", -- on the hip launcher; added by AOT_CharacterBuilder

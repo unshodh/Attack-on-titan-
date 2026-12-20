@@ -49,16 +49,18 @@ local function setupCharacter(player: Player, character: Model)
 	for _, name in ipairs({ "UpperTorso", "LowerTorso", "LeftHand", "RightHand" }) do
 		character:WaitForChild(name, 10)
 	end
-	local ok, err = pcall(Builder.BuildGear, character)
-	if not ok then
-		warn(("[AOT Character] Could not build gear for %s: %s"):format(player.Name, tostring(err)))
-	end
-
-	-- Wait for the avatar's clothes and accessories, so the uniform replaces
-	-- them and their colours are remembered correctly.
+	-- Wait for the avatar to finish loading first: loading can replace body
+	-- parts, which would leave gear welded to the old ones.
 	local deadline = os.clock() + APPEARANCE_WAIT
 	while not player:HasAppearanceLoaded() and os.clock() < deadline and player.Character == character do
 		task.wait(0.1)
+	end
+	if player.Character ~= character or not character.Parent then
+		return
+	end
+	local ok, err = pcall(Builder.BuildGear, character)
+	if not ok then
+		warn(("[AOT Character] Could not build gear for %s: %s"):format(player.Name, tostring(err)))
 	end
 	apply(player, character)
 

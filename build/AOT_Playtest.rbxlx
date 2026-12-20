@@ -3,11 +3,11 @@
 		<Properties>
 			<string name="Name">ReplicatedStorage</string>
 		</Properties>
-		<Item class="Folder" referent="RBX00000005">
+		<Item class="Folder" referent="RBX00000006">
 			<Properties>
 				<string name="Name">AOT_Shared</string>
 			</Properties>
-			<Item class="ModuleScript" referent="RBX00000006">
+			<Item class="ModuleScript" referent="RBX00000007">
 				<Properties>
 					<string name="Name">AOT_ODMConfig</string>
 					<ProtectedString name="Source">-- AOT ODM movement tuning values.
@@ -55,7 +55,7 @@ local Config = {
 	-- Gas recovery while standing on the ground. 0 makes gas a real resource:
 	-- refill at supply stations (AOT_SupplyStations). Raise it for testing in
 	-- places without stations.
-	GroundGasRegenPerSecond = 0,
+	GroundGasRegenPerSecond = 5,
 	SupplyGasPerSecond = 35, -- refill rate near a supply station
 
 	-- Movement limits -------------------------------------------------------
@@ -79,7 +79,7 @@ local Config = {
 	RequiredGearAccessoryName = "ODM_Belt",
 
 	-- Cable visuals -----------------------------------------------------------
-	CableWidth = 0.12,
+	CableWidth = 0.2,
 	CableColor = Color3.fromRGB(40, 40, 44),
 	-- Where the cables leave from: the hip launchers (falls back to the hands).
 	LeftCableAttachment = "AOT_LeftCableOrigin", -- on the hip launcher; added by AOT_CharacterBuilder
@@ -106,7 +106,7 @@ return Config
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000007">
+			<Item class="ModuleScript" referent="RBX00000008">
 				<Properties>
 					<string name="Name">AOT_ODMPhysics</string>
 					<ProtectedString name="Source">-- AOT ODM movement physics.
@@ -200,7 +200,7 @@ return Physics
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000008">
+			<Item class="ModuleScript" referent="RBX00000009">
 				<Properties>
 					<string name="Name">AOT_CombatConfig</string>
 					<ProtectedString name="Source">-- AOT blade combat tuning values.
@@ -298,7 +298,7 @@ return Config
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000009">
+			<Item class="ModuleScript" referent="RBX0000000A">
 				<Properties>
 					<string name="Name">AOT_CombatMath</string>
 					<ProtectedString name="Source">-- AOT blade combat math.
@@ -352,7 +352,7 @@ return CombatMath
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX0000000A">
+			<Item class="ModuleScript" referent="RBX0000000B">
 				<Properties>
 					<string name="Name">AOT_TitanConfig</string>
 					<ProtectedString name="Source">-- AOT Titan AI tuning values.
@@ -463,7 +463,7 @@ return Config
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX0000000B">
+			<Item class="ModuleScript" referent="RBX0000000C">
 				<Properties>
 					<string name="Name">AOT_SupplyStations</string>
 					<ProtectedString name="Source">-- AOT supply stations.
@@ -502,7 +502,7 @@ return SupplyStations
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX0000000C">
+			<Item class="ModuleScript" referent="RBX0000000D">
 				<Properties>
 					<string name="Name">AOT_Progression</string>
 					<ProtectedString name="Source">-- AOT progression: ranks, XP rewards and perks.
@@ -608,7 +608,7 @@ return Progression
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX0000000D">
+			<Item class="ModuleScript" referent="RBX0000000E">
 				<Properties>
 					<string name="Name">AOT_VFXConfig</string>
 					<ProtectedString name="Source">-- AOT visual effects settings.
@@ -675,7 +675,7 @@ return Config
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX0000000E">
+			<Item class="ModuleScript" referent="RBX0000000F">
 				<Properties>
 					<string name="Name">AOT_SoundConfig</string>
 					<ProtectedString name="Source">-- AOT sound settings: every sound slot in the game.
@@ -758,7 +758,7 @@ return Config
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX0000000F">
+			<Item class="ModuleScript" referent="RBX00000010">
 				<Properties>
 					<string name="Name">AOT_InputConfig</string>
 					<ProtectedString name="Source">-- AOT input bindings, controller aim assist and rumble settings.
@@ -818,7 +818,7 @@ return InputConfig
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000010">
+			<Item class="ModuleScript" referent="RBX00000011">
 				<Properties>
 					<string name="Name">AOT_InputMode</string>
 					<ProtectedString name="Source">-- Tracks which kind of input the local player is using right now.
@@ -903,7 +903,7 @@ return InputMode
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000011">
+			<Item class="ModuleScript" referent="RBX00000012">
 				<Properties>
 					<string name="Name">AOT_SettingsConfig</string>
 					<ProtectedString name="Source">-- AOT player settings: the list of settings, their choices and defaults.
@@ -1041,7 +1041,7 @@ return SettingsConfig
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000012">
+			<Item class="ModuleScript" referent="RBX00000013">
 				<Properties>
 					<string name="Name">AOT_Settings</string>
 					<ProtectedString name="Source">-- The local player's settings, shared by every LocalScript.
@@ -1155,7 +1155,7 @@ return Settings
 		<Properties>
 			<string name="Name">ServerScriptService</string>
 		</Properties>
-		<Item class="Script" referent="RBX00000013">
+		<Item class="Script" referent="RBX00000014">
 			<Properties>
 				<string name="Name">AOT_ODMMovementServer</string>
 				<ProtectedString name="Source">-- AOT ODM movement server.
@@ -1215,12 +1215,14 @@ type SideState = {
 	lastFire: number,
 	requestId: number, -- bumped on release so in-flight hooks are cancelled
 	flight: Flight?, -- the hook while it flies out (or winds back after a miss)
+	head: BasePart?, -- the visible hook head
 }
 
 type Flight = {
 	anchor: Attachment,
 	beam: Beam?,
 	connection: RBXScriptConnection?,
+	cancelled: boolean, -- let go mid-flight: wind back in instead of vanishing
 }
 
 type PlayerState = {
@@ -1288,6 +1290,36 @@ local function setGas(state: PlayerState, gas: number)
 	end
 end
 
+-- The hook head: a small dark part at the end of the cable, so the hook can
+-- be seen flying. Decoration only: it never collides or blocks rays.
+local hookHeads = Instance.new("Folder")
+hookHeads.Name = "AOT_HookHeads"
+hookHeads.Parent = workspace
+
+local function makeHead(sideState: SideState, position: Vector3): BasePart
+	local head = Instance.new("Part")
+	head.Name = "ODM_HookHead"
+	head.Size = Vector3.new(0.35, 0.35, 0.7)
+	head.Color = Color3.fromRGB(60, 62, 66)
+	head.Material = Enum.Material.Metal
+	head.Anchored = true
+	head.CanCollide = false
+	head.CanQuery = false
+	head.CanTouch = false
+	head.CastShadow = false
+	head.CFrame = CFrame.new(position)
+	head.Parent = hookHeads
+	sideState.head = head
+	return head
+end
+
+local function removeHead(sideState: SideState)
+	if sideState.head then
+		sideState.head:Destroy()
+		sideState.head = nil
+	end
+end
+
 local function stopFlight(sideState: SideState)
 	local flight = sideState.flight
 	if not flight then
@@ -1301,12 +1333,14 @@ local function stopFlight(sideState: SideState)
 		flight.beam:Destroy()
 	end
 	flight.anchor:Destroy()
+	removeHead(sideState)
 end
 
 local function releaseSide(state: PlayerState, side: string)
 	local sideState = state.sides[side]
 	sideState.requestId += 1
 	stopFlight(sideState)
+	removeHead(sideState)
 	if sideState.anchorConnection then
 		sideState.anchorConnection:Disconnect()
 		sideState.anchorConnection = nil
@@ -1373,7 +1407,7 @@ local function createCable(state: PlayerState, side: string, anchor: Attachment)
 	beam.Color = ColorSequence.new(Config.CableColor)
 	beam.FaceCamera = true
 	beam.Segments = 1
-	beam.LightInfluence = 1
+	beam.LightInfluence = 0 -- stays visible in shadow and fog
 	beam.Parent = state.character
 	return beam
 end
@@ -1399,6 +1433,18 @@ local function attachHook(state: PlayerState, side: string, anchor: Attachment, 
 	sideState.anchor = anchor
 	sideState.beam = beam
 	sideState.anchorValue.Value = anchor
+
+	-- The head stays stuck where the hook bit, following moving targets.
+	local head = sideState.head
+	if head and not hitPart:IsA("Terrain") then
+		head.CFrame = CFrame.new(hitPosition)
+		head.Anchored = false
+		head.Massless = true
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = hitPart
+		weld.Part1 = head
+		weld.Parent = head
+	end
 
 	-- If the hooked part is destroyed (building collapse, dead Titan), let go.
 	sideState.anchorConnection = anchor.AncestryChanged:Connect(function(_, parent)
@@ -1440,8 +1486,11 @@ local function onFireHook(player: Player, side: any, target: any)
 	local origin = state.root.Position
 	local offset = target - origin
 	local distance = offset.Magnitude
-	if distance &lt; Config.MinHookRange or distance &gt; Config.MaxHookRange + Config.HookServerTolerance then
-		debugReject(player, ("aim point %.0f studs away (allowed %d to %d)"):format(distance, Config.MinHookRange, Config.MaxHookRange))
+	-- Only a minimum: the server's own ray is capped at MaxHookRange and uses
+	-- the target for direction only. (An upper check refused hooks fired while
+	-- flying, because the server's copy of the character lags behind.)
+	if distance &lt; Config.MinHookRange then
+		debugReject(player, ("aim point %.0f studs away (minimum %d)"):format(distance, Config.MinHookRange))
 		return
 	end
 	local direction = offset.Unit
@@ -1470,8 +1519,9 @@ local function onFireHook(player: Player, side: any, target: any)
 	anchor.Parent = workspace.Terrain
 	anchor.WorldPosition = origin
 	local beam = createCable(state, side, anchor)
-	local flight: Flight = { anchor = anchor, beam = beam, connection = nil }
+	local flight: Flight = { anchor = anchor, beam = beam, connection = nil, cancelled = false }
 	sideState.flight = flight
+	local head = makeHead(sideState, origin)
 
 	local missPoint = origin + direction * Config.MaxHookRange
 	local retracting = false
@@ -1482,7 +1532,13 @@ local function onFireHook(player: Player, side: any, target: any)
 			end
 			return
 		end
+		if flight.cancelled and not retracting then
+			retracting = true -- let go mid-flight: wind back in, visibly
+			hitPart = nil
+		end
 		local current = anchor.WorldPosition
+		local outward = current - state.root.Position
+		head.CFrame = if outward.Magnitude &gt; 0.05 then CFrame.lookAt(current, current + outward) else CFrame.new(current)
 		if not retracting then
 			local destination = missPoint
 			if hitPart then
@@ -1520,9 +1576,15 @@ end
 
 local function onReleaseHook(player: Player, side: any)
 	local state = states[player]
-	if state and isValidSide(side) then
-		releaseSide(state, side)
+	if not state or not isValidSide(side) then
+		return
 	end
+	local flight = state.sides[side].flight
+	if flight then
+		flight.cancelled = true -- still flying: it winds back in by itself
+		return
+	end
+	releaseSide(state, side)
 end
 
 local function onBoost(player: Player, boosting: any)
@@ -1577,6 +1639,7 @@ local function setupCharacter(player: Player, character: Model)
 			lastFire = 0,
 			requestId = 0,
 			flight = nil,
+			head = nil,
 		}
 	end
 
@@ -1683,7 +1746,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000014">
+		<Item class="ModuleScript" referent="RBX00000015">
 			<Properties>
 				<string name="Name">AOT_CharacterBuilder</string>
 				<ProtectedString name="Source">-- AOT character builder: ODM gear, harness, uniform and cloak from Parts.
@@ -2089,7 +2152,7 @@ return Builder
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000015">
+		<Item class="Script" referent="RBX00000016">
 			<Properties>
 				<string name="Name">AOT_CharacterService</string>
 				<ProtectedString name="Source">-- AOT character service: gear and appearance on every character.
@@ -2143,16 +2206,18 @@ local function setupCharacter(player: Player, character: Model)
 	for _, name in ipairs({ "UpperTorso", "LowerTorso", "LeftHand", "RightHand" }) do
 		character:WaitForChild(name, 10)
 	end
-	local ok, err = pcall(Builder.BuildGear, character)
-	if not ok then
-		warn(("[AOT Character] Could not build gear for %s: %s"):format(player.Name, tostring(err)))
-	end
-
-	-- Wait for the avatar's clothes and accessories, so the uniform replaces
-	-- them and their colours are remembered correctly.
+	-- Wait for the avatar to finish loading first: loading can replace body
+	-- parts, which would leave gear welded to the old ones.
 	local deadline = os.clock() + APPEARANCE_WAIT
 	while not player:HasAppearanceLoaded() and os.clock() &lt; deadline and player.Character == character do
 		task.wait(0.1)
+	end
+	if player.Character ~= character or not character.Parent then
+		return
+	end
+	local ok, err = pcall(Builder.BuildGear, character)
+	if not ok then
+		warn(("[AOT Character] Could not build gear for %s: %s"):format(player.Name, tostring(err)))
 	end
 	apply(player, character)
 
@@ -2194,7 +2259,7 @@ end
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000016">
+		<Item class="Script" referent="RBX00000017">
 			<Properties>
 				<string name="Name">AOT_CombatServer</string>
 				<ProtectedString name="Source">-- AOT blade combat server.
@@ -2572,7 +2637,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000017">
+		<Item class="Script" referent="RBX00000018">
 			<Properties>
 				<string name="Name">AOT_TrainingDummyService</string>
 				<ProtectedString name="Source">-- AOT training dummies.
@@ -2714,7 +2779,7 @@ end
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000018">
+		<Item class="ModuleScript" referent="RBX00000019">
 			<Properties>
 				<string name="Name">AOT_TitanBuilder</string>
 				<ProtectedString name="Source">-- AOT Titan builder.
@@ -3031,7 +3096,7 @@ return Builder
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000019">
+		<Item class="ModuleScript" referent="RBX0000001A">
 			<Properties>
 				<string name="Name">AOT_TitanController</string>
 				<ProtectedString name="Source">-- AOT Titan AI controller.
@@ -3584,7 +3649,7 @@ return Controller
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX0000001A">
+		<Item class="Script" referent="RBX0000001B">
 			<Properties>
 				<string name="Name">AOT_TitanService</string>
 				<ProtectedString name="Source">-- AOT Titan service.
@@ -3761,7 +3826,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX0000001B">
+		<Item class="ModuleScript" referent="RBX0000001C">
 			<Properties>
 				<string name="Name">AOT_DistrictBuilder</string>
 				<ProtectedString name="Source">-- AOT District 01 builder: the first playable map, built from Parts.
@@ -4482,7 +4547,7 @@ return Builder
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX0000001C">
+		<Item class="Script" referent="RBX0000001D">
 			<Properties>
 				<string name="Name">AOT_DistrictSetup</string>
 				<ProtectedString name="Source">-- AOT district setup.
@@ -4502,7 +4567,7 @@ end
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX0000001D">
+		<Item class="Script" referent="RBX0000001E">
 			<Properties>
 				<string name="Name">AOT_ProgressionService</string>
 				<ProtectedString name="Source">-- AOT progression service: saved stats, XP, ranks and perks.
@@ -4804,7 +4869,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX0000001E">
+		<Item class="Script" referent="RBX0000001F">
 			<Properties>
 				<string name="Name">AOT_DiagnosticsServer</string>
 				<ProtectedString name="Source">-- AOT diagnostics relay (Studio only).
@@ -4874,11 +4939,11 @@ end)
 			<string name="Name">StarterPlayer</string>
 			<token name="GameSettingsAvatar">1</token>
 		</Properties>
-		<Item class="StarterPlayerScripts" referent="RBX0000001F">
+		<Item class="StarterPlayerScripts" referent="RBX00000020">
 			<Properties>
 				<string name="Name">StarterPlayerScripts</string>
 			</Properties>
-			<Item class="LocalScript" referent="RBX00000020">
+			<Item class="LocalScript" referent="RBX00000021">
 				<Properties>
 					<string name="Name">AOT_ODMClient</string>
 					<ProtectedString name="Source">-- AOT ODM movement client.
@@ -5355,7 +5420,7 @@ end)
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX00000021">
+			<Item class="LocalScript" referent="RBX00000022">
 				<Properties>
 					<string name="Name">AOT_CombatClient</string>
 					<ProtectedString name="Source">-- AOT blade combat client.
@@ -5667,7 +5732,7 @@ end)
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX00000022">
+			<Item class="LocalScript" referent="RBX00000023">
 				<Properties>
 					<string name="Name">AOT_ProgressionClient</string>
 					<ProtectedString name="Source">-- AOT progression HUD.
@@ -5864,7 +5929,7 @@ refresh()
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX00000023">
+			<Item class="LocalScript" referent="RBX00000024">
 				<Properties>
 					<string name="Name">AOT_VFXClient</string>
 					<ProtectedString name="Source">-- AOT visual effects.
@@ -6405,7 +6470,7 @@ end)
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX00000024">
+			<Item class="LocalScript" referent="RBX00000025">
 				<Properties>
 					<string name="Name">AOT_SoundClient</string>
 					<ProtectedString name="Source">-- AOT sound.
@@ -6761,7 +6826,7 @@ end)
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX00000025">
+			<Item class="LocalScript" referent="RBX00000026">
 				<Properties>
 					<string name="Name">AOT_GamepadClient</string>
 					<ProtectedString name="Source">-- AOT controller extras: rumble and on-screen button hints.
@@ -7143,7 +7208,7 @@ end, false, table.unpack(InputConfig.Bindings.ToggleRumble))
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX00000026">
+			<Item class="LocalScript" referent="RBX00000027">
 				<Properties>
 					<string name="Name">AOT_MenuClient</string>
 					<ProtectedString name="Source">-- AOT main menu, settings and controls screens.
@@ -8031,7 +8096,7 @@ openMenu()
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX00000027">
+			<Item class="LocalScript" referent="RBX00000028">
 				<Properties>
 					<string name="Name">AOT_DiagnosticsClient</string>
 					<ProtectedString name="Source">-- AOT on-screen check panel (Studio only).
@@ -8263,7 +8328,13 @@ gui.Parent = player:WaitForChild("PlayerGui")
 			</Item>
 		</Item>
 	</Item>
-	<Item class="Lighting" referent="RBX00000004">
+	<Item class="Workspace" referent="RBX00000004">
+		<Properties>
+			<string name="Name">Workspace</string>
+			<bool name="StreamingEnabled">false</bool>
+		</Properties>
+	</Item>
+	<Item class="Lighting" referent="RBX00000005">
 		<Properties>
 			<string name="Name">Lighting</string>
 			<token name="Technology">4</token>

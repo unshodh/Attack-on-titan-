@@ -25,6 +25,8 @@ Keys are set in `AOT_InputConfig.Bindings` (see [Xbox controller support](xbox-c
 
 Hooks aim at the mouse cursor, or at the centre of the screen on touch, gamepad or shift-lock. Holding a hook keeps it attached and reels you in. Letting go detaches it.
 
+- **Tap or hold.** Tapping a hook key sends the hook out and it winds back in on its own. Hold the key to stay attached and reel in.
+- **Hook head:** a small dark hook flies at the end of the cable and sticks where it bites.
 - **Hooks always fly out.** You see the hook and cable shoot from your hip. It catches the first thing on the line from your hips toward the crosshair, up to 220 studs. If nothing is in range, it flies to full range and winds back in.
 - **Crosshair:** white when a hook would catch something, red when it would miss.
 - **Nape assist:** aim within 5° of a titan's nape that's in range, and the hook goes for the nape (`NapeAssistEnabled`, `NapeAssistDegrees`).
@@ -39,7 +41,7 @@ The gear and harness on every character are built by `AOT_CharacterService`; see
 - **Client (feel):** every frame, the LocalScript reads the active anchors and calls `AOT_ODMPhysics.Step`, then writes the result to `HumanoidRootPart.AssemblyLinearVelocity`. The player's client already owns its character's physics in Roblox, so movement responds with no network delay.
 - **Rope model:** a rope never lengthens. While it is taut, any velocity away from the anchor is removed, which turns falling into a swing. With gas, the rope shortens at `ReelSpeed` and pulls you toward the anchor. Without gas, hooks still hold, so you can swing but not reel.
 - **Server (authority):** the server re-checks every hook request. It checks side name, number validity, cooldown, gas, alive state, optional gear requirement and range, then casts its *own* ray from the character toward the aim point. The hook catches whatever that ray hits first, never the client's point. The server moves the flying hook every frame, so everyone sees it fly. In Studio, the Output window says why a hook was refused (`DebugHookRejections`). Anchors are Attachments parented to the hit part, so hooks follow moving targets such as Titans. If that part is destroyed, the hook releases. The server also draws the cables (Beams), so every player sees them.
-- **Gas:** owned by the server and stored in the character attribute `ODM_Gas`. It drains per attached hook and while boosting, and regenerates on the ground (`GroundGasRegenPerSecond`; set it to 0 once resupply stations exist).
+- **Gas:** owned by the server and stored in the character attribute `ODM_Gas`. It drains per attached hook and while boosting, and refills slowly on the ground (`GroundGasRegenPerSecond = 5`, so you never get stuck) and fast at SUPPLY wagons.
 - **Anti-exploit:** the server logs a warning when a player stays faster than `MaxSpeed × ServerSpeedWarnMultiplier` for too long. It only warns and never kicks; tune the numbers before acting on these warnings.
 
 ## Tuning

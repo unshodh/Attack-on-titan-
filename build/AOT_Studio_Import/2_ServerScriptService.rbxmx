@@ -1,9 +1,9 @@
 <roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
-	<Item class="Folder" referent="RBX00000036">
+	<Item class="Folder" referent="RBX00000037">
 		<Properties>
 			<string name="Name">AOT_Server</string>
 		</Properties>
-		<Item class="Script" referent="RBX00000037">
+		<Item class="Script" referent="RBX00000038">
 			<Properties>
 				<string name="Name">AOT_ODMMovementServer</string>
 				<ProtectedString name="Source">-- AOT ODM movement server.
@@ -63,12 +63,14 @@ type SideState = {
 	lastFire: number,
 	requestId: number, -- bumped on release so in-flight hooks are cancelled
 	flight: Flight?, -- the hook while it flies out (or winds back after a miss)
+	head: BasePart?, -- the visible hook head
 }
 
 type Flight = {
 	anchor: Attachment,
 	beam: Beam?,
 	connection: RBXScriptConnection?,
+	cancelled: boolean, -- let go mid-flight: wind back in instead of vanishing
 }
 
 type PlayerState = {
@@ -136,6 +138,36 @@ local function setGas(state: PlayerState, gas: number)
 	end
 end
 
+-- The hook head: a small dark part at the end of the cable, so the hook can
+-- be seen flying. Decoration only: it never collides or blocks rays.
+local hookHeads = Instance.new("Folder")
+hookHeads.Name = "AOT_HookHeads"
+hookHeads.Parent = workspace
+
+local function makeHead(sideState: SideState, position: Vector3): BasePart
+	local head = Instance.new("Part")
+	head.Name = "ODM_HookHead"
+	head.Size = Vector3.new(0.35, 0.35, 0.7)
+	head.Color = Color3.fromRGB(60, 62, 66)
+	head.Material = Enum.Material.Metal
+	head.Anchored = true
+	head.CanCollide = false
+	head.CanQuery = false
+	head.CanTouch = false
+	head.CastShadow = false
+	head.CFrame = CFrame.new(position)
+	head.Parent = hookHeads
+	sideState.head = head
+	return head
+end
+
+local function removeHead(sideState: SideState)
+	if sideState.head then
+		sideState.head:Destroy()
+		sideState.head = nil
+	end
+end
+
 local function stopFlight(sideState: SideState)
 	local flight = sideState.flight
 	if not flight then
@@ -149,12 +181,14 @@ local function stopFlight(sideState: SideState)
 		flight.beam:Destroy()
 	end
 	flight.anchor:Destroy()
+	removeHead(sideState)
 end
 
 local function releaseSide(state: PlayerState, side: string)
 	local sideState = state.sides[side]
 	sideState.requestId += 1
 	stopFlight(sideState)
+	removeHead(sideState)
 	if sideState.anchorConnection then
 		sideState.anchorConnection:Disconnect()
 		sideState.anchorConnection = nil
@@ -221,7 +255,7 @@ local function createCable(state: PlayerState, side: string, anchor: Attachment)
 	beam.Color = ColorSequence.new(Config.CableColor)
 	beam.FaceCamera = true
 	beam.Segments = 1
-	beam.LightInfluence = 1
+	beam.LightInfluence = 0 -- stays visible in shadow and fog
 	beam.Parent = state.character
 	return beam
 end
@@ -247,6 +281,18 @@ local function attachHook(state: PlayerState, side: string, anchor: Attachment, 
 	sideState.anchor = anchor
 	sideState.beam = beam
 	sideState.anchorValue.Value = anchor
+
+	-- The head stays stuck where the hook bit, following moving targets.
+	local head = sideState.head
+	if head and not hitPart:IsA("Terrain") then
+		head.CFrame = CFrame.new(hitPosition)
+		head.Anchored = false
+		head.Massless = true
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = hitPart
+		weld.Part1 = head
+		weld.Parent = head
+	end
 
 	-- If the hooked part is destroyed (building collapse, dead Titan), let go.
 	sideState.anchorConnection = anchor.AncestryChanged:Connect(function(_, parent)
@@ -288,8 +334,11 @@ local function onFireHook(player: Player, side: any, target: any)
 	local origin = state.root.Position
 	local offset = target - origin
 	local distance = offset.Magnitude
-	if distance &lt; Config.MinHookRange or distance &gt; Config.MaxHookRange + Config.HookServerTolerance then
-		debugReject(player, ("aim point %.0f studs away (allowed %d to %d)"):format(distance, Config.MinHookRange, Config.MaxHookRange))
+	-- Only a minimum: the server's own ray is capped at MaxHookRange and uses
+	-- the target for direction only. (An upper check refused hooks fired while
+	-- flying, because the server's copy of the character lags behind.)
+	if distance &lt; Config.MinHookRange then
+		debugReject(player, ("aim point %.0f studs away (minimum %d)"):format(distance, Config.MinHookRange))
 		return
 	end
 	local direction = offset.Unit
@@ -318,8 +367,9 @@ local function onFireHook(player: Player, side: any, target: any)
 	anchor.Parent = workspace.Terrain
 	anchor.WorldPosition = origin
 	local beam = createCable(state, side, anchor)
-	local flight: Flight = { anchor = anchor, beam = beam, connection = nil }
+	local flight: Flight = { anchor = anchor, beam = beam, connection = nil, cancelled = false }
 	sideState.flight = flight
+	local head = makeHead(sideState, origin)
 
 	local missPoint = origin + direction * Config.MaxHookRange
 	local retracting = false
@@ -330,7 +380,13 @@ local function onFireHook(player: Player, side: any, target: any)
 			end
 			return
 		end
+		if flight.cancelled and not retracting then
+			retracting = true -- let go mid-flight: wind back in, visibly
+			hitPart = nil
+		end
 		local current = anchor.WorldPosition
+		local outward = current - state.root.Position
+		head.CFrame = if outward.Magnitude &gt; 0.05 then CFrame.lookAt(current, current + outward) else CFrame.new(current)
 		if not retracting then
 			local destination = missPoint
 			if hitPart then
@@ -368,9 +424,15 @@ end
 
 local function onReleaseHook(player: Player, side: any)
 	local state = states[player]
-	if state and isValidSide(side) then
-		releaseSide(state, side)
+	if not state or not isValidSide(side) then
+		return
 	end
+	local flight = state.sides[side].flight
+	if flight then
+		flight.cancelled = true -- still flying: it winds back in by itself
+		return
+	end
+	releaseSide(state, side)
 end
 
 local function onBoost(player: Player, boosting: any)
@@ -425,6 +487,7 @@ local function setupCharacter(player: Player, character: Model)
 			lastFire = 0,
 			requestId = 0,
 			flight = nil,
+			head = nil,
 		}
 	end
 
@@ -531,7 +594,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000038">
+		<Item class="ModuleScript" referent="RBX00000039">
 			<Properties>
 				<string name="Name">AOT_CharacterBuilder</string>
 				<ProtectedString name="Source">-- AOT character builder: ODM gear, harness, uniform and cloak from Parts.
@@ -937,7 +1000,7 @@ return Builder
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000039">
+		<Item class="Script" referent="RBX0000003A">
 			<Properties>
 				<string name="Name">AOT_CharacterService</string>
 				<ProtectedString name="Source">-- AOT character service: gear and appearance on every character.
@@ -991,16 +1054,18 @@ local function setupCharacter(player: Player, character: Model)
 	for _, name in ipairs({ "UpperTorso", "LowerTorso", "LeftHand", "RightHand" }) do
 		character:WaitForChild(name, 10)
 	end
-	local ok, err = pcall(Builder.BuildGear, character)
-	if not ok then
-		warn(("[AOT Character] Could not build gear for %s: %s"):format(player.Name, tostring(err)))
-	end
-
-	-- Wait for the avatar's clothes and accessories, so the uniform replaces
-	-- them and their colours are remembered correctly.
+	-- Wait for the avatar to finish loading first: loading can replace body
+	-- parts, which would leave gear welded to the old ones.
 	local deadline = os.clock() + APPEARANCE_WAIT
 	while not player:HasAppearanceLoaded() and os.clock() &lt; deadline and player.Character == character do
 		task.wait(0.1)
+	end
+	if player.Character ~= character or not character.Parent then
+		return
+	end
+	local ok, err = pcall(Builder.BuildGear, character)
+	if not ok then
+		warn(("[AOT Character] Could not build gear for %s: %s"):format(player.Name, tostring(err)))
 	end
 	apply(player, character)
 
@@ -1042,7 +1107,7 @@ end
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX0000003A">
+		<Item class="Script" referent="RBX0000003B">
 			<Properties>
 				<string name="Name">AOT_CombatServer</string>
 				<ProtectedString name="Source">-- AOT blade combat server.
@@ -1420,7 +1485,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX0000003B">
+		<Item class="Script" referent="RBX0000003C">
 			<Properties>
 				<string name="Name">AOT_TrainingDummyService</string>
 				<ProtectedString name="Source">-- AOT training dummies.
@@ -1562,7 +1627,7 @@ end
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX0000003C">
+		<Item class="ModuleScript" referent="RBX0000003D">
 			<Properties>
 				<string name="Name">AOT_TitanBuilder</string>
 				<ProtectedString name="Source">-- AOT Titan builder.
@@ -1879,7 +1944,7 @@ return Builder
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX0000003D">
+		<Item class="ModuleScript" referent="RBX0000003E">
 			<Properties>
 				<string name="Name">AOT_TitanController</string>
 				<ProtectedString name="Source">-- AOT Titan AI controller.
@@ -2432,7 +2497,7 @@ return Controller
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX0000003E">
+		<Item class="Script" referent="RBX0000003F">
 			<Properties>
 				<string name="Name">AOT_TitanService</string>
 				<ProtectedString name="Source">-- AOT Titan service.
@@ -2609,7 +2674,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX0000003F">
+		<Item class="ModuleScript" referent="RBX00000040">
 			<Properties>
 				<string name="Name">AOT_DistrictBuilder</string>
 				<ProtectedString name="Source">-- AOT District 01 builder: the first playable map, built from Parts.
@@ -3330,7 +3395,7 @@ return Builder
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000040">
+		<Item class="Script" referent="RBX00000041">
 			<Properties>
 				<string name="Name">AOT_DistrictSetup</string>
 				<ProtectedString name="Source">-- AOT district setup.
@@ -3350,7 +3415,7 @@ end
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000041">
+		<Item class="Script" referent="RBX00000042">
 			<Properties>
 				<string name="Name">AOT_ProgressionService</string>
 				<ProtectedString name="Source">-- AOT progression service: saved stats, XP, ranks and perks.
@@ -3652,7 +3717,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000042">
+		<Item class="Script" referent="RBX00000043">
 			<Properties>
 				<string name="Name">AOT_DiagnosticsServer</string>
 				<ProtectedString name="Source">-- AOT diagnostics relay (Studio only).

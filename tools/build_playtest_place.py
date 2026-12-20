@@ -61,6 +61,8 @@ Then:
   * Home > Game Settings > Avatar: make sure the avatar type is R15.
   * Explorer > Lighting > Properties: set Technology to Future (best shadows
     and lighting; scripts can't set it).
+  * Explorer > Workspace > Properties: untick StreamingEnabled (hooks need
+    the whole map loaded on every player).
   * Delete the Baseplate if there is one (the game builds its own district).
   * View > Output, then press Play (F5).
 
@@ -161,6 +163,11 @@ def build() -> str:
     # Services exist in a fixed order so the file diffs cleanly.
     for service in ("ReplicatedStorage", "ServerScriptService", "StarterPlayer"):
         container((service,))
+
+    # Workspace: streaming off. With streaming on, a part the server hooked
+    # may not exist on the client yet, so the client can't pull toward it.
+    _, workspace = new_item(root, "Workspace", "Workspace")
+    ET.SubElement(workspace, "bool", {"name": "StreamingEnabled"}).text = "false"
 
     # Lighting: Future technology (real-time shadows and lights). Scripts can't
     # set Technology, so it lives in the place file; the district builder sets

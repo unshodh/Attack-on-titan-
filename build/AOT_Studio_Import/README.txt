@@ -20,6 +20,8 @@ Then:
   * Home > Game Settings > Avatar: make sure the avatar type is R15.
   * Explorer > Lighting > Properties: set Technology to Future (best shadows
     and lighting; scripts can't set it).
+  * Explorer > Workspace > Properties: untick StreamingEnabled (hooks need
+    the whole map loaded on every player).
   * Delete the Baseplate if there is one (the game builds its own district).
   * View > Output, then press Play (F5).
 

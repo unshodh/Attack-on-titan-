@@ -20,7 +20,7 @@ Inside are the place file plus three drop-in files, and a `README.txt`:
 | ServerScriptService | `2_ServerScriptService.rbxmx` | AOT_Server (12 scripts) |
 | StarterPlayer → StarterPlayerScripts | `3_StarterPlayerScripts.rbxmx` | AOT_Client (8 scripts) |
 
-Don't drag the files into the 3D view: that puts them in Workspace, where they don't run. After inserting them, set the avatar type to **R15** (Home → Game Settings → Avatar) set **Lighting → Technology** to **Future**, and delete the Baseplate. Then go to step 3 below.
+Don't drag the files into the 3D view: that puts them in Workspace, where they don't run. After inserting them, set the avatar type to **R15** (Home → Game Settings → Avatar), set **Lighting → Technology** to **Future**, untick **Workspace → StreamingEnabled** (hooks need the whole map loaded), and delete the Baseplate. Then go to step 3 below.
 
 ## 1. Get the file
 
