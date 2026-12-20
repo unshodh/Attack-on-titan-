@@ -48,7 +48,7 @@ In the **Explorer** panel (View → Explorer), you should see:
 | Where | What | How many |
 | --- | --- | --- |
 | ReplicatedStorage → **AOT_Shared** | Modules like AOT_ODMConfig, AOT_Settings | 14 |
-| **ServerScriptService** | Scripts like AOT_DistrictSetup, AOT_TitanService | 11 |
+| **ServerScriptService** (or its AOT_Server folder) | Scripts like AOT_DistrictSetup, AOT_TitanService | 11 |
 | StarterPlayer → **StarterPlayerScripts** (or its AOT_Client folder) | Scripts like AOT_ODMClient, AOT_MenuClient | 8 |
 
 If they're missing, you opened a different place. Go back to step 2.
