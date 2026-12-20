@@ -12,10 +12,10 @@ Plain Roblox Parts are always boxy, so the block gear can't look like the gear i
   - a **wire reel capped at each end**, with the wound wire showing and a bolted axle cap;
   - **two exhausts** underneath, pointing back and down. The gas comes out of these.
 - **Anchor launchers** at the front of each hip: a barrel with bands, a flared muzzle and the point of the loaded anchor showing. The cables leave from the muzzles.
-- **Blade boxes** hugging the outside of each thigh, from just below the belt down towards the knee, the way Venture and other current Roblox AoT games wear them:
-  - a steel box with a top cap holding four blade slots, a bottom rim with the stored blades' tips showing, two bands and ribs on the outer side;
+- **Blade boxes** lying lengthways along each hip, front to back, and sticking out behind, as in AOT Venture's and AOT: Revolution's gameplay (and the anime):
+  - a long steel box with a cap at each end, two bands and ribs on top, four blade grips showing at the front end and the blade tips at the back end;
   - a clip on the belt and a strap down to the box.
-- **Gas tanks** standing along the back of each box, held by two clamps that wrap round box and tank (each with a slot window), with a brass valve on top and a hose up to the wire reel.
+- **Gas tanks** along the outside of each box, held by two clamps that wrap round box and tank (each with a slot window), with a brass valve at the back and a hose forward to the wire reel.
 - **Grips** in the hands: handle, blade head, back cap, thumb lever, guard bow and two triggers, and a long blade with a slanted tip, a thin cutting edge and break-off lines across it.
 - **Harness:** the leather straps and buckles stay as the block pieces from the block gear, which the game adds around the meshes.
 
@@ -66,7 +66,7 @@ After a change, rebuild the place (`python3 tools/build_playtest_place.py`) and 
 
 ## Test
 - [ ] After importing, Play: there are no `[AOT Gear]` warnings in Output.
-- [ ] The gear matches the renders: the wide silver housing and reels on the lower back, the launchers at the front of the hips, the big blade boxes on the outside of the thighs with tanks behind them, and the grips and blades in the hands.
+- [ ] The gear matches the renders: the wide silver housing and reels on the lower back, the launchers at the front of the hips, the long blade boxes along the hips, sticking out behind, with tanks on their outsides, and the grips and blades in the hands.
 - [ ] The belt and straps are there too.
 - [ ] Hooks: the cables leave from the launcher muzzles.
 - [ ] Gas: boosting blows gas out of the two exhaust arms.

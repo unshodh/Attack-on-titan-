@@ -321,11 +321,14 @@ for sx, side in ((-1, "L"), (1, "R")):
     body.box((0.16, 0.2, 0.36), T(sx * 0.82, 2.9, 0.64), bevel=0.03)
 
 # Blade boxes with gas tanks ---------------------------------------------------
-# As in Venture and the other current Roblox AoT games (seen in their in-game
-# footage): each blade box hangs UPRIGHT down the outer back of the thigh,
-# from the belt to just above the knee, with the stored blades' tips showing
-# at the bottom. A gas tank stands along the back of each box, held by
-# clamps that wrap round both, with a hose up to the back unit.
+# Studied from gameplay, not covers: AOT Venture's gear showcase (the gear laid
+# out on a table) and AOT: Revolution's menu and flying shots. The blade boxes
+# lie LENGTHWAYS along each hip, front to back, sticking out behind like the
+# anime scabbards. Seen straight from behind or in front you only see their
+# square ends, which is why they looked upright in back-view frames. The blade
+# grips show at the front end, the blade tips at the back end, and a gas tank
+# rides along the outside of each box in two clamps, with a hose from its back
+# valve to the reel on the back unit.
 for sx, side in ((-1, "L"), (1, "R")):
     shell = Piece("LowerTorso_BladeBox_" + side, LT, "steel")
     btrim = Piece("LowerTorso_BladeBoxTrim_" + side, LT, "darkSteel")
@@ -335,53 +338,53 @@ for sx, side in ((-1, "L"), (1, "R")):
     ttrim = Piece("LowerTorso_GasTankTrim_" + side, LT, "darkSteel")
     valve = Piece("LowerTorso_GasValve_" + side, LT, "brass")
 
-    # Box frame: local Y runs down the box (top at +Y), Z is its depth
-    # (front -Z), X its thickness. The bottom kicks back and out a little.
-    w, h, d = 0.46, 1.4, 0.8    # thickness, height, depth
-    box = T(sx * 1.27, 1.5, 0.1) @ R(-0.06, 0, sx * 0.03)
-    shell.box((w, h, d), box, bevel=0.045)
-    btrim.box((w + 0.05, 0.16, d + 0.05), box @ T(0, h / 2 - 0.06, 0), bevel=0.04)   # top cap
-    btrim.box((w + 0.05, 0.12, d + 0.05), box @ T(0, -h / 2 + 0.05, 0), bevel=0.035)  # bottom rim
-    for y in (0.3, -0.25):                                                             # bands
-        btrim.box((w + 0.035, 0.07, d + 0.035), box @ T(0, y, 0), bevel=0.02)
-    for z in (-0.24, 0.0, 0.24):                                                       # ribs on the outer face
-        btrim.box((0.025, 1.0, 0.035), box @ T(sx * (w / 2 + 0.012), 0.02, z), bevel=0.01)
-    # Four blade grip slots on the top, and the blade tips out of the bottom.
+    # Box frame: local Z runs along the box (front at -Z), Y is its height,
+    # X its thickness. The back end dips a little.
+    w, h, L = 0.46, 0.7, 1.8
+    box = T(sx * 1.24, 1.95, 0.6) @ R(0.08, 0, 0)
+    shell.box((w, h, L), box, bevel=0.06, segments=4)
+    btrim.box((w + 0.05, h + 0.05, 0.12), box @ T(0, 0, -L / 2 + 0.05), bevel=0.035)   # front cap
+    btrim.box((w + 0.05, h + 0.05, 0.1), box @ T(0, 0, L / 2 - 0.04), bevel=0.035)     # back cap
+    for z in (-0.35, 0.4):                                                              # bands
+        btrim.box((w + 0.035, h + 0.035, 0.07), box @ T(0, 0, z), bevel=0.02)
+    for x in (-0.12, 0.0, 0.12):                                                        # ribs on the top
+        btrim.box((0.035, 0.025, 1.3), box @ T(x, h / 2 + 0.012, 0.03), bevel=0.01)
+    btrim.box((0.025, 0.05, 1.3), box @ T(-sx * (w / 2 + 0.012), -0.12, 0.03), bevel=0.01)  # rib on the inner side
+    # Four blade grips showing at the front, the blade tips at the back.
     for k in range(4):
-        z = (k - 1.5) * 0.16
-        slots.box((w - 0.14, 0.02, 0.06), box @ T(0, h / 2 + 0.025, z), bevel=0.006, segments=1)
-        tips.blade(0.24, 0.08, 0.04, box @ T(0, -h / 2 - 0.01, z) @ POINT_DOWN, tip=0.1)
+        y = (k - 1.5) * 0.14
+        slots.box((w - 0.14, 0.06, 0.03), box @ T(0, y, -L / 2 - 0.025), bevel=0.01, segments=1)
+        tips.blade(0.2, 0.06, 0.03, box @ T(0, y, L / 2 + 0.01) @ R(-PI / 2, 0, 0), tip=0.1)
 
-    # Gas tank standing along the back of the box.
-    r, tl = 0.14, 1.15
-    tframe = box @ T(0, -0.02, d / 2 + r - 0.01) @ R(-PI / 2, 0, 0)  # tank's Z runs up the box
+    # Gas tank along the outside of the box (capsule axis = local Z).
+    r, tl = 0.14, 1.5
+    tframe = box @ T(sx * (w / 2 + r - 0.03), 0.04, 0.02)
     tank.capsule(r, tl, tframe, segments=36, rings=18, end=0.6)
-    ttrim.cyl(r * 0.5, 0.1, tframe @ T(0, 0, tl / 2 + 0.03), bevel=0.01, segments=20)   # neck at the top
+    ttrim.cyl(r * 0.5, 0.1, tframe @ T(0, 0, tl / 2 + 0.03), bevel=0.01, segments=20)   # neck at the back
     valve.cyl(0.075, 0.05, tframe @ T(0, 0, tl / 2 + 0.1), bevel=0.01, segments=24)
     valve.cyl(0.026, 0.1, tframe @ T(0, 0.07, tl / 2 + 0.1) @ ALONG_Y, bevel=0.005, segments=12)
-    ttrim.cyl(0.045, 0.06, tframe @ T(0, 0, -tl / 2 - 0.02), bevel=0.008, segments=16)  # bottom plug
+    ttrim.cyl(0.045, 0.06, tframe @ T(0, 0, -tl / 2 - 0.02), bevel=0.008, segments=16)  # front plug
 
-    # Clamps: frames round box and tank together, with a slot window on the
-    # outer side.
-    for y in (0.38, -0.38):
-        frame = box @ T(0, y, 0)
-        front, back = -d / 2 - 0.035, d / 2 + 2 * r + 0.02
-        mid, depth = (front + back) / 2, back - front
-        bar = 0.045
-        btrim.box((w + 0.08, 0.09, bar), frame @ T(0, 0, front + bar / 2), bevel=0.015)
-        btrim.box((w + 0.08, 0.09, bar), frame @ T(0, 0, back - bar / 2), bevel=0.015)
-        for xs in (-1, 1):
-            btrim.box((bar, 0.09, depth), frame @ T(xs * (w / 2 + 0.04 - bar / 2), 0, mid), bevel=0.015)
-        slots.box((0.012, 0.04, depth * 0.55), frame @ T(sx * (w / 2 + 0.042), 0, mid), bevel=0.004, segments=1)
+    # Clamps round box and tank together, with a slot window on the outside.
+    lo, hi = w / 2 + 0.035, w / 2 + 2 * r + 0.02     # inner and outer reach from the box centre
+    span, xmid = lo + hi, sx * (hi - lo) / 2
+    bar = 0.045
+    for z in (-0.5, 0.55):
+        frame = box @ T(0, 0, z)
+        for ys in (-1, 1):
+            btrim.box((span, bar, 0.09), frame @ T(xmid, ys * (h / 2 + 0.04 - bar / 2), 0), bevel=0.015)
+        btrim.box((bar, h + 0.08, 0.09), frame @ T(-sx * (lo - bar / 2), 0, 0), bevel=0.015)
+        btrim.box((bar, h + 0.08, 0.09), frame @ T(sx * (hi - bar / 2), 0, 0), bevel=0.015)
+        slots.box((0.012, (h + 0.08) * 0.5, 0.04), frame @ T(sx * (hi + 0.006), 0, 0), bevel=0.004, segments=1)
 
-    # Hanger from the belt down to the box's top cap.
-    btrim.box((0.18, 0.12, 0.2), T(sx * 1.04, 2.74, 0.3), bevel=0.03)          # clip on the belt
-    btrim.box((0.12, 0.5, 0.16), T(sx * 1.12, 2.45, 0.22) @ R(0, 0, sx * 0.2), bevel=0.03)  # strap down
+    # Hanger from the belt down to the top of the box.
+    btrim.box((0.2, 0.14, 0.26), T(sx * 1.05, 2.74, 0.3), bevel=0.03)                 # clip on the belt
+    btrim.box((0.12, 0.42, 0.18), T(sx * 1.12, 2.5, 0.3), bevel=0.03)                 # strap down
 
-    # Hose from the valve up to the bottom of the wire reel.
+    # Hose from the tank's back valve forward to the reel on the back unit.
     start = tframe @ Vector((0, 0, tl / 2 + 0.14))
-    dark.tube([start, start + Vector((-sx * 0.03, 0.12, 0.0)), Vector((sx * 1.05, 2.6, 0.95)),
-               Vector((sx * 0.9, 2.78, 0.88)), Vector((sx * 0.76, 2.8, 0.8))], 0.04)
+    dark.tube([start, start + Vector((0.0, 0.08, 0.08)), Vector((sx * 1.05, 2.75, 1.1)),
+               Vector((sx * 0.92, 2.92, 0.9)), Vector((sx * 0.8, 2.95, 0.76))], 0.04)
 
 # Grips and blades. With the arm hanging, the hand's -Z faces forward. ----------
 for sx, side in ((-1, "Left"), (1, "Right")):

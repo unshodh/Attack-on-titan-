@@ -147,12 +147,18 @@ This is everything added to the Attack on Titan Roblox game so far, oldest first
 - **Back unit:** one wide silver housing across the belt, with grooves across it, a wire reel capped at each end and the two gas exhausts underneath.
 - **Blade boxes:** bigger and lower. They now hug the outside of each thigh down towards the knee, with a gas tank behind each box, clamps round both and a strap up to the belt.
 
+### 28. Blade boxes turned the right way
+- **Studied more:** a Venture video that shows the gear by itself on a table, and AOT: Revolution's menu and flying shots.
+- **What we got wrong:** the boxes are not upright. They lie lengthways along each hip, front to back, and stick out behind. Back-view frames only show their square ends, which made them look upright.
+- **Blade boxes now:** long boxes along the hips with the blade grips at the front and the blade tips at the back. The gas tank rides along the outside of each box in two clamps, with a hose from its back valve to the reel.
+
 ## Research (in `docs/reference-research.md`)
 - **Round 1:** ODM gear in the anime, Roblox AoT games, titan looks.
 - **Round 2:** movement feel, titan types, combat ideas.
 - **Round 3:** how other games build gear, uniforms, titans, buildings, trees, graphics, map size and titan spawns.
 - **Round 4:** ODM gear in AOT Venture and other Roblox AoT games, with a ranked list of improvements.
 - **Round 5:** what the gear really looks like in game, from screenshots and gameplay frames.
+- **Round 6:** the blade boxes studied again from a Venture gear showcase and AOT: Revolution shots: they lie lengthways along the hips.
 
 ## Files
 

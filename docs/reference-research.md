@@ -321,6 +321,24 @@ Sources for this round:
 - [How to Master ODM Gear in Attack on Titan: Revolution](https://www.youtube.com/watch?v=cY2K4Ao1WAA), [The MOST REALISTIC AOT Game on Roblox](https://www.youtube.com/watch?v=7Kk3WjvfKEs), [Roblox new incoming Aot Game AOT:Venture Guide](https://www.youtube.com/watch?v=H89WBv5eAe8), [Complete ODM Gear Tutorial](https://www.youtube.com/watch?v=c5UxgtJsq8w)
 - [EVERY ODM GEARS SHOWCASE IN UNTITLED ATTACK ON TITAN](https://www.youtube.com/watch?v=gYRgTH2mun4), [Attack on Titan: Freedom Awaits Beginners Guide](https://www.youtube.com/watch?v=d1NPPxcQLqY), [ODM Gear Sold Separately (Venture)](https://www.youtube.com/watch?v=whWLHL52kOE)
 
+## Round 6: the blade boxes, looked at again
+
+Round 5 read the blade boxes as upright from back-view frames. This round looked for views from the side and of the gear on its own:
+- **AOT Venture gear showcase** (the "First Generation" and "Third Generation" gear laid out on a table): the whole set is long and low. A boxy back unit with grooves sits in the middle, with a long rectangular silver blade box on each side, lying flat, with mechanisms on their ends.
+- **AOT: Revolution menu** (a player from the back and side): a long dark box on the hip, running front to back and sticking out behind the body, with bands round it.
+- **AOT: Revolution flying shot** (from the front): you only see the square front ends of the boxes beside the thighs, with a small cylinder on top. That is the same front-to-back box seen end-on.
+- **ODM Gear Advance** (another Roblox game): long boxes along the hips pointing back, with tanks on them.
+
+**Conclusion:** the boxes lie lengthways along each hip, front to back, like the anime scabbards. Back and front views only show their ends, so they looked upright in Round 5.
+
+**What we changed:** the v4 blade boxes now lie lengthways along the hips (from just in front of the hip to well behind it) with the blade grips at the front and the tips at the back. The gas tank rides along the outside of each box in two clamps, and a hose runs from its back valve to the reel. The back unit stays the wide grooved housing.
+
+Sources for this round (thumbnails and auto-frames only, looked at, nothing copied):
+- [AOT: Venture Re-Showcasing all gear with maxed out upgrades](https://www.youtube.com/watch?v=Lolksr6cLDI)
+- [Attack on Titan: Revolution Advanced Customization Gamepass Showcase](https://www.youtube.com/watch?v=907OrTOwFjI)
+- [AOT: Revolution Blades Guide](https://www.youtube.com/watch?v=0BRvdC9V7dA)
+- [WORKING "ADVANCE ODM GEAR" tutorial](https://www.youtube.com/watch?v=iY_Ru8b49aA)
+
 ## Sources
 
 - [Attack on Titan Revolution ODM gear guide (Gamezebo)](https://www.gamezebo.com/walkthroughs/attack-on-titan-revolution-odm-gear/)
