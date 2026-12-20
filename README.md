@@ -70,6 +70,8 @@ Keep source files, implementation notes, setup instructions, and decisions in th
 
 ## Gameplay systems
 
+**New to Studio? Start with [How to open the game in Roblox Studio](docs/HOW_TO_OPEN_IN_STUDIO.md).**
+
 **Playtest:** open [`build/AOT_Playtest.rbxlx`](build/AOT_Playtest.rbxlx) in Roblox Studio and follow [the playtest guide](docs/PLAYTEST.md). Rebuild it after script changes with `python3 tools/build_playtest_place.py`.
 
 - [ODM movement system (v1)](docs/odm-movement-system.md): grapple hooks, reeling, swinging, gas and boost. Includes Studio install and test steps.
