@@ -170,6 +170,11 @@ local function createCable(state: PlayerState, side: string, anchor: Attachment)
 	local bodyPart = state.character:FindFirstChild(bodyPartName)
 	local handAttachment = bodyPart and bodyPart:FindFirstChild(attachmentName)
 	if not handAttachment or not handAttachment:IsA("Attachment") then
+		-- No hip launcher (AOT_ODMGear missing): fall back to the hand.
+		local hand = state.character:FindFirstChild(side .. "Hand")
+		handAttachment = hand and hand:FindFirstChild(side .. "GripAttachment")
+	end
+	if not handAttachment or not handAttachment:IsA("Attachment") then
 		warn(("[AOT ODM] %s has no %s.%s; cable not drawn."):format(state.character.Name, bodyPartName, attachmentName))
 		return nil
 	end

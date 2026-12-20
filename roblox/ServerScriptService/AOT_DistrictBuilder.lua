@@ -12,10 +12,13 @@
 --   * the north (outer) gate is breached; Titans roam the field beyond it
 --     and walk in through the breach
 --   * players spawn on top of the south Wall, above the closed inner gate
---   * main avenue (N-S), cross street (E-W), central plaza, side streets and
---     a ring road inside the Wall; building blocks with narrow alleys
---   * supply stations: south Wall top, south avenue, plaza
---   * a training yard with dummies in the south-west block
+--   * main avenue (N-S), cross street (E-W), central plaza, two rings of
+--     side streets and a ring road inside the Wall; building blocks with
+--     narrow alleys
+--   * supply stations: south Wall top, south avenue, plaza, east and west
+--   * a training yard with dummies in a block south-west of the centre
+--   * graphics: Plaster/ClayRoofTiles/Limestone materials, windows, doors,
+--     timber corner posts, and bloom, sun rays and colour grading
 -- This is blockout geometry. Swap in modular meshes per
 -- docs/modular-wall-building-asset-specification.md as they are imported.
 
@@ -29,7 +32,7 @@ local Builder = {}
 local DISTRICT_NAME = "District_01"
 local SEED = 1845 -- fixed seed: the same layout every build
 
-local HALF = 320 -- district interior is [-HALF, HALF] on X and Z
+local HALF = 560 -- district interior is [-HALF, HALF] on X and Z (1120 x 1120)
 local WALL_HEIGHT = 100
 local WALL_THICKNESS = 24
 local WALL_CENTER = HALF + WALL_THICKNESS / 2
@@ -38,12 +41,12 @@ local WALL_OUTER = HALF + WALL_THICKNESS
 local GATE_WIDTH = 48
 local BREACH_HEIGHT = 64 -- opening height in the north Wall
 
-local FIELD_DEPTH = 320 -- open field north of the Wall
+local FIELD_DEPTH = 480 -- open field north of the Wall
 
 local AVENUE_WIDTH = 48 -- x = 0, north-south
 local CROSS_WIDTH = 40 -- z = 0, east-west
-local SIDE_STREET_WIDTH = 28 -- x = ±160 and z = ±160
-local SIDE_STREET_AT = 160
+local SIDE_STREET_WIDTH = 28
+local SIDE_STREETS = { 180, 360 } -- side streets at x = ±each and z = ±each
 local RING_ROAD_WIDTH = 24 -- just inside the Wall
 local PLAZA_HALF = 60
 
@@ -51,6 +54,8 @@ local BUILDING_CELL = 40 -- buildings sit on this sub-grid inside each block
 local ALLEY = 8 -- gap between neighbouring buildings
 local MIN_BUILDING_HEIGHT = 24
 local MAX_BUILDING_HEIGHT = 56
+local TALL_BUILDING_CHANCE = 0.06 -- occasional towers up to TALL_BUILDING_HEIGHT
+local TALL_BUILDING_HEIGHT = 84
 
 local SUPPLY_TAG = "AOT_SupplyStation"
 local TITAN_SPAWN_TAG = "AOT_TitanSpawn"
@@ -58,7 +63,7 @@ local DUMMY_SPAWN_TAG = "AOT_DummySpawn"
 
 -- Palette, after the Blender district blockout materials.
 local COLORS = {
-	wall = Color3.fromRGB(150, 140, 118), -- pale limestone
+	wall = Color3.fromRGB(165, 156, 134), -- pale limestone
 	wallCap = Color3.fromRGB(170, 160, 138),
 	building = { Color3.fromRGB(196, 186, 162), Color3.fromRGB(181, 168, 140), Color3.fromRGB(205, 197, 178) },
 	timber = Color3.fromRGB(72, 46, 28),
@@ -71,6 +76,22 @@ local COLORS = {
 	rubble = Color3.fromRGB(132, 124, 106),
 	crate = Color3.fromRGB(120, 86, 52),
 	canister = Color3.fromRGB(150, 155, 160),
+	window = Color3.fromRGB(46, 54, 62),
+	door = Color3.fromRGB(64, 40, 24),
+}
+
+-- Materials (Roblox's built-in 2022 material set; no imported textures).
+local MATERIALS = {
+	wall = Enum.Material.Limestone,
+	wallCap = Enum.Material.Pavement,
+	building = Enum.Material.Plaster,
+	timber = Enum.Material.WoodPlanks,
+	roof = Enum.Material.ClayRoofTiles,
+	flatRoof = Enum.Material.Slate,
+	road = Enum.Material.Cobblestone,
+	ground = Enum.Material.Ground,
+	field = Enum.Material.LeafyGrass,
+	window = Enum.Material.Glass,
 }
 
 -- Helpers ---------------------------------------------------------------------
@@ -123,10 +144,10 @@ local function buildGround(root: Instance)
 	local fieldNorth = fieldSouth - FIELD_DEPTH
 
 	-- District floor (inside and under the Wall).
-	part(ground, "DistrictFloor", Vector3.new(WALL_OUTER * 2, 4, WALL_OUTER * 2), CFrame.new(0, -2, 0), COLORS.ground, Enum.Material.Ground)
+	part(ground, "DistrictFloor", Vector3.new(WALL_OUTER * 2, 4, WALL_OUTER * 2), CFrame.new(0, -2, 0), COLORS.ground, MATERIALS.ground)
 	-- Open field north of the Wall where Titans roam.
 	local fieldLength = fieldSouth - fieldNorth
-	part(ground, "OuterField", Vector3.new(WALL_OUTER * 2, 4, fieldLength), CFrame.new(0, -2, (fieldSouth + fieldNorth) / 2), COLORS.field, Enum.Material.Grass)
+	part(ground, "OuterField", Vector3.new(WALL_OUTER * 2, 4, fieldLength), CFrame.new(0, -2, (fieldSouth + fieldNorth) / 2), COLORS.field, MATERIALS.field)
 
 	-- Invisible boundary around the field so nothing walks off the map.
 	-- CanQuery = false: hooks pass straight through them.
@@ -143,16 +164,18 @@ local function buildGround(root: Instance)
 	-- Streets are flush, non-colliding overlays so they never trip anyone.
 	local streets = folder(root, "Streets")
 	local function street(name: string, size: Vector2, center: Vector2, color: Color3?)
-		local s = part(streets, name, Vector3.new(size.X, 0.2, size.Y), CFrame.new(center.X, 0.1, center.Y), color or COLORS.road, Enum.Material.Cobblestone)
+		local s = part(streets, name, Vector3.new(size.X, 0.2, size.Y), CFrame.new(center.X, 0.1, center.Y), color or COLORS.road, MATERIALS.road)
 		s.CanCollide = false
 		s.CanQuery = false
 	end
 	local full = HALF * 2
 	street("MainAvenue", Vector2.new(AVENUE_WIDTH, full), Vector2.new(0, 0))
 	street("CrossStreet", Vector2.new(full, CROSS_WIDTH), Vector2.new(0, 0))
-	for _, offset in ipairs({ -SIDE_STREET_AT, SIDE_STREET_AT }) do
-		street("SideStreetNS_" .. offset, Vector2.new(SIDE_STREET_WIDTH, full), Vector2.new(offset, 0))
-		street("SideStreetEW_" .. offset, Vector2.new(full, SIDE_STREET_WIDTH), Vector2.new(0, offset))
+	for _, at in ipairs(SIDE_STREETS) do
+		for _, offset in ipairs({ -at, at }) do
+			street("SideStreetNS_" .. offset, Vector2.new(SIDE_STREET_WIDTH, full), Vector2.new(offset, 0))
+			street("SideStreetEW_" .. offset, Vector2.new(full, SIDE_STREET_WIDTH), Vector2.new(0, offset))
+		end
 	end
 	local ringCenter = HALF - RING_ROAD_WIDTH / 2
 	street("RingNorth", Vector2.new(full, RING_ROAD_WIDTH), Vector2.new(0, -ringCenter))
@@ -178,19 +201,19 @@ local function buildWall(root: Instance, rng: Random)
 		local mid = (a + b) / 2
 		local size = alongX and Vector3.new(length, h, WALL_THICKNESS) or Vector3.new(WALL_THICKNESS, h, length)
 		local center = alongX and Vector3.new(mid, y0 + h / 2, fixed) or Vector3.new(fixed, y0 + h / 2, mid)
-		part(walls, name, size, CFrame.new(center), COLORS.wall, Enum.Material.Slate)
+		part(walls, name, size, CFrame.new(center), COLORS.wall, MATERIALS.wall)
 
 		if y0 + h >= WALL_HEIGHT then
 			-- Wall-walk cap and outer parapet on top.
 			local capSize = alongX and Vector3.new(length, 1, WALL_THICKNESS + 2) or Vector3.new(WALL_THICKNESS + 2, 1, length)
 			local capCenter = alongX and Vector3.new(mid, WALL_HEIGHT + 0.5, fixed) or Vector3.new(fixed, WALL_HEIGHT + 0.5, mid)
-			part(walls, name .. "_Cap", capSize, CFrame.new(capCenter), COLORS.wallCap, Enum.Material.Concrete)
+			part(walls, name .. "_Cap", capSize, CFrame.new(capCenter), COLORS.wallCap, MATERIALS.wallCap)
 
 			local parapetOffset = outward * (WALL_THICKNESS / 2 - 1)
 			local parapetSize = alongX and Vector3.new(length, 4, 2) or Vector3.new(2, 4, length)
 			local parapetCenter = alongX and Vector3.new(mid, WALL_HEIGHT + 3, fixed + parapetOffset)
 				or Vector3.new(fixed + parapetOffset, WALL_HEIGHT + 3, mid)
-			part(walls, name .. "_Parapet", parapetSize, CFrame.new(parapetCenter), COLORS.wallCap, Enum.Material.Concrete)
+			part(walls, name .. "_Parapet", parapetSize, CFrame.new(parapetCenter), COLORS.wallCap, MATERIALS.wall)
 		end
 	end
 
@@ -209,7 +232,18 @@ local function buildWall(root: Instance, rng: Random)
 	-- Corner towers.
 	for _, x in ipairs({ -WALL_CENTER, WALL_CENTER }) do
 		for _, z in ipairs({ -WALL_CENTER, WALL_CENTER }) do
-			part(walls, "Tower", Vector3.new(36, WALL_HEIGHT + 16, 36), CFrame.new(x, (WALL_HEIGHT + 16) / 2, z), COLORS.wallCap, Enum.Material.Slate)
+			part(walls, "Tower", Vector3.new(36, WALL_HEIGHT + 16, 36), CFrame.new(x, (WALL_HEIGHT + 16) / 2, z), COLORS.wallCap, MATERIALS.wall)
+		end
+	end
+	-- Buttress towers along each side so the long Wall doesn't look flat.
+	for _, along in ipairs({ -HALF / 2, HALF / 2 }) do
+		for _, spot in ipairs({
+			Vector3.new(along, 0, WALL_CENTER),
+			Vector3.new(-WALL_CENTER, 0, along),
+			Vector3.new(WALL_CENTER, 0, along),
+			Vector3.new(along, 0, -WALL_CENTER),
+		}) do
+			part(walls, "Buttress", Vector3.new(30, WALL_HEIGHT + 8, 30), CFrame.new(spot.X, (WALL_HEIGHT + 8) / 2, spot.Z), COLORS.wallCap, MATERIALS.wall)
 		end
 	end
 
@@ -229,7 +263,7 @@ local function buildWall(root: Instance, rng: Random)
 			Vector3.new(s, s * rng:NextNumber(0.5, 0.9), s * rng:NextNumber(0.7, 1.2)),
 			CFrame.new(x, s * 0.3, z) * CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, math.pi), rng:NextNumber(-0.4, 0.4)),
 			COLORS.rubble,
-			Enum.Material.Slate
+			MATERIALS.wall
 		)
 		chunk.CanQuery = true
 	end
@@ -243,12 +277,54 @@ local function buildHouse(parent: Instance, rng: Random, center: Vector3, width:
 	model.Parent = parent
 
 	local wallColor = COLORS.building[rng:NextInteger(1, #COLORS.building)]
-	local body = part(model, "Body", Vector3.new(width, height, depth), CFrame.new(center + Vector3.new(0, height / 2, 0)), wallColor, Enum.Material.Brick)
+	local body = part(model, "Body", Vector3.new(width, height, depth), CFrame.new(center + Vector3.new(0, height / 2, 0)), wallColor, MATERIALS.building)
 	model.PrimaryPart = body
 
-	-- Timber band at the first floor line.
+	-- Timber band at the first floor line, and timber posts at the corners.
 	local bandY = math.min(14, height * 0.45)
-	part(model, "TimberBand", Vector3.new(width + 0.6, 1.4, depth + 0.6), CFrame.new(center + Vector3.new(0, bandY, 0)), COLORS.timber, Enum.Material.WoodPlanks)
+	part(model, "TimberBand", Vector3.new(width + 0.6, 1.4, depth + 0.6), CFrame.new(center + Vector3.new(0, bandY, 0)), COLORS.timber, MATERIALS.timber)
+	for _, cx in ipairs({ -1, 1 }) do
+		for _, cz in ipairs({ -1, 1 }) do
+			part(model, "CornerPost", Vector3.new(1.2, height, 1.2), CFrame.new(center + Vector3.new(cx * width / 2, height / 2, cz * depth / 2)), COLORS.timber, MATERIALS.timber)
+		end
+	end
+
+	-- Windows on the two long faces (up to three rows above the band), and a
+	-- door on each of them.
+	local alongX = width >= depth
+	local faceLength = alongX and width or depth
+	local faceOffset = (alongX and depth or width) / 2 + 0.15
+	local columns = math.max(1, math.floor((faceLength - 4) / 9))
+	local spacing = faceLength / columns
+	local rows = {}
+	for y = bandY + 6, height - 5, 11 do
+		table.insert(rows, y)
+		if #rows == 3 then
+			break
+		end
+	end
+	for _, side in ipairs({ -1, 1 }) do
+		for _, y in ipairs(rows) do
+			for column = 1, columns do
+				local along = -faceLength / 2 + spacing * (column - 0.5)
+				local position = alongX and Vector3.new(along, y, side * faceOffset) or Vector3.new(side * faceOffset, y, along)
+				local size = alongX and Vector3.new(2.6, 4, 0.3) or Vector3.new(0.3, 4, 2.6)
+				local window = part(model, "Window", size, CFrame.new(center + position), COLORS.window, MATERIALS.window)
+				window.Reflectance = 0.15
+				window.CastShadow = false
+				window.CanCollide = false -- decoration only: hooks and players hit the wall behind
+				window.CanQuery = false
+				window.CanTouch = false
+			end
+		end
+		local doorPosition = alongX and Vector3.new(0, 4, side * faceOffset) or Vector3.new(side * faceOffset, 4, 0)
+		local doorSize = alongX and Vector3.new(4, 8, 0.3) or Vector3.new(0.3, 8, 4)
+		local door = part(model, "Door", doorSize, CFrame.new(center + doorPosition), COLORS.door, MATERIALS.timber)
+		door.CastShadow = false
+		door.CanCollide = false
+		door.CanQuery = false
+		door.CanTouch = false
+	end
 
 	local roofColor = COLORS.roof[rng:NextInteger(1, #COLORS.roof)]
 	if rng:NextNumber() < 0.6 then
@@ -270,11 +346,11 @@ local function buildHouse(parent: Instance, rng: Random, center: Vector3, width:
 				yaw = side < 0 and math.pi / 2 or -math.pi / 2
 			end
 			local position = ridgeAlongX and Vector3.new(0, top, offset) or Vector3.new(offset, top, 0)
-			part(model, "Roof", Vector3.new(length + 1, roofHeight, span / 2 + 0.5), CFrame.new(center + position) * CFrame.Angles(0, yaw, 0), roofColor, Enum.Material.Slate, "WedgePart")
+			part(model, "Roof", Vector3.new(length + 1, roofHeight, span / 2 + 0.5), CFrame.new(center + position) * CFrame.Angles(0, yaw, 0), roofColor, MATERIALS.roof, "WedgePart")
 		end
 	else
 		-- Flat roof with a low parapet lip: good landing spots.
-		part(model, "RoofSlab", Vector3.new(width + 1, 1, depth + 1), CFrame.new(center + Vector3.new(0, height + 0.5, 0)), roofColor, Enum.Material.Slate)
+		part(model, "RoofSlab", Vector3.new(width + 1, 1, depth + 1), CFrame.new(center + Vector3.new(0, height + 0.5, 0)), roofColor, MATERIALS.flatRoof)
 	end
 
 	if rng:NextNumber() < 0.35 then
@@ -282,11 +358,18 @@ local function buildHouse(parent: Instance, rng: Random, center: Vector3, width:
 	end
 end
 
+-- Training yard: the block south-west of the centre, between the two side
+-- street rings, next to the south Wall.
+local YARD_X_MIN = -SIDE_STREETS[2] + SIDE_STREET_WIDTH / 2
+local YARD_X_MAX = -SIDE_STREETS[1] - SIDE_STREET_WIDTH / 2
+local YARD_Z_MIN = SIDE_STREETS[2] + SIDE_STREET_WIDTH / 2
+local YARD_Z_MAX = HALF - RING_ROAD_WIDTH
+
 -- Axis-aligned areas kept free of buildings.
 local function isReserved(xMin: number, xMax: number, zMin: number, zMax: number): boolean
 	local reserved = {
 		{ -PLAZA_HALF, PLAZA_HALF, -PLAZA_HALF, PLAZA_HALF }, -- plaza
-		{ -HALF + RING_ROAD_WIDTH, -SIDE_STREET_AT - SIDE_STREET_WIDTH / 2, SIDE_STREET_AT + SIDE_STREET_WIDTH / 2, HALF - RING_ROAD_WIDTH }, -- training yard (SW block)
+		{ YARD_X_MIN, YARD_X_MAX, YARD_Z_MIN, YARD_Z_MAX }, -- training yard
 	}
 	for _, r in ipairs(reserved) do
 		if rangesOverlap(xMin, xMax, r[1], r[2]) and rangesOverlap(zMin, zMax, r[3], r[4]) then
@@ -299,15 +382,19 @@ end
 -- Street-bounded block edges along one axis.
 local function blockSpans(centerStreetWidth: number): { { number } }
 	local inner = HALF - RING_ROAD_WIDTH
-	local sideMin = SIDE_STREET_AT - SIDE_STREET_WIDTH / 2
-	local sideMax = SIDE_STREET_AT + SIDE_STREET_WIDTH / 2
-	local center = centerStreetWidth / 2
-	return {
-		{ -inner, -sideMax },
-		{ -sideMin, -center },
-		{ center, sideMin },
-		{ sideMax, inner },
-	}
+	-- Street edges on the positive side, from the centre street outward.
+	local edges = { centerStreetWidth / 2 }
+	for _, at in ipairs(SIDE_STREETS) do
+		table.insert(edges, at - SIDE_STREET_WIDTH / 2)
+		table.insert(edges, at + SIDE_STREET_WIDTH / 2)
+	end
+	table.insert(edges, inner)
+	local spans = {}
+	for i = 1, #edges - 1, 2 do
+		table.insert(spans, { edges[i], edges[i + 1] })
+		table.insert(spans, { -edges[i + 1], -edges[i] })
+	end
+	return spans
 end
 
 local function buildBlocks(root: Instance, rng: Random)
@@ -332,6 +419,9 @@ local function buildBlocks(root: Instance, rng: Random)
 					local zMax = zMin + cellD - ALLEY
 					if not isReserved(xMin, xMax, zMin, zMax) and rng:NextNumber() > 0.08 then
 						local height = rng:NextInteger(MIN_BUILDING_HEIGHT, MAX_BUILDING_HEIGHT)
+						if rng:NextNumber() < TALL_BUILDING_CHANCE then
+							height = TALL_BUILDING_HEIGHT
+						end
 						local center = Vector3.new((xMin + xMax) / 2, 0, (zMin + zMax) / 2)
 						buildHouse(buildings, rng, center, xMax - xMin, zMax - zMin, height)
 					end
@@ -390,26 +480,33 @@ local function buildGameplay(root: Instance)
 		spawn.Neutral = true
 		spawn.Duration = 0
 		spawn.Color = COLORS.wallCap
-		spawn.Material = Enum.Material.Concrete
+		spawn.Material = MATERIALS.wallCap
 		spawn.Parent = gameplay
 	end
 
 	supplyStation(gameplay, "Supply_WallSouth", Vector3.new(30, WALL_HEIGHT + 1, WALL_CENTER - 4))
 	supplyStation(gameplay, "Supply_SouthAvenue", Vector3.new(-AVENUE_WIDTH / 2 + 7, 0, HALF - RING_ROAD_WIDTH - 20))
 	supplyStation(gameplay, "Supply_Plaza", Vector3.new(0, 0, 0))
+	local crossEnd = HALF - RING_ROAD_WIDTH - 30
+	supplyStation(gameplay, "Supply_West", Vector3.new(-crossEnd, 0, -CROSS_WIDTH / 2 + 7))
+	supplyStation(gameplay, "Supply_East", Vector3.new(crossEnd, 0, -CROSS_WIDTH / 2 + 7))
 
-	-- Titan spawns: three groups in the outer field, two already inside.
+	-- Titan spawns: groups in the outer field, and some already inside, on
+	-- streets (inside markers must sit on a street, never in a block).
 	local field = -WALL_OUTER - FIELD_DEPTH / 2
-	marker(gameplay, "TitanSpawn_FieldWest", Vector3.new(-200, 0, field), TITAN_SPAWN_TAG, { TitanType = "Pure", MaxAlive = 2, WanderRadius = 110 })
-	marker(gameplay, "TitanSpawn_FieldEast", Vector3.new(200, 0, field), TITAN_SPAWN_TAG, { TitanType = "Pure", MaxAlive = 2, WanderRadius = 110 })
-	marker(gameplay, "TitanSpawn_FieldNorth", Vector3.new(0, 0, field - 80), TITAN_SPAWN_TAG, { TitanType = "Abnormal", MaxAlive = 1, WanderRadius = 70 })
-	marker(gameplay, "TitanSpawn_BreachInside", Vector3.new(0, 0, -HALF + 70), TITAN_SPAWN_TAG, { TitanType = "Pure", MaxAlive = 1, WanderRadius = 50, RespawnSeconds = 25 })
-	marker(gameplay, "TitanSpawn_EastRing", Vector3.new(HALF - RING_ROAD_WIDTH / 2, 0, -100), TITAN_SPAWN_TAG, { TitanType = "Random", MaxAlive = 1, WanderRadius = 40, RespawnSeconds = 30 })
+	local ring = HALF - RING_ROAD_WIDTH / 2
+	marker(gameplay, "TitanSpawn_FieldWest", Vector3.new(-HALF * 0.6, 0, field), TITAN_SPAWN_TAG, { TitanType = "Pure", MaxAlive = 2, WanderRadius = 150 })
+	marker(gameplay, "TitanSpawn_FieldEast", Vector3.new(HALF * 0.6, 0, field), TITAN_SPAWN_TAG, { TitanType = "Pure", MaxAlive = 2, WanderRadius = 150 })
+	marker(gameplay, "TitanSpawn_FieldNorth", Vector3.new(0, 0, field - 100), TITAN_SPAWN_TAG, { TitanType = "Abnormal", MaxAlive = 1, WanderRadius = 90 })
+	marker(gameplay, "TitanSpawn_BreachInside", Vector3.new(0, 0, -HALF + 70), TITAN_SPAWN_TAG, { TitanType = "Pure", MaxAlive = 1, WanderRadius = 60, RespawnSeconds = 25 })
+	marker(gameplay, "TitanSpawn_EastRing", Vector3.new(ring, 0, -HALF / 3), TITAN_SPAWN_TAG, { TitanType = "Random", MaxAlive = 1, WanderRadius = 50, RespawnSeconds = 30 })
+	marker(gameplay, "TitanSpawn_WestRing", Vector3.new(-ring, 0, -HALF / 3), TITAN_SPAWN_TAG, { TitanType = "Random", MaxAlive = 1, WanderRadius = 50, RespawnSeconds = 30 })
+	marker(gameplay, "TitanSpawn_NorthCross", Vector3.new(SIDE_STREETS[1], 0, -SIDE_STREETS[2]), TITAN_SPAWN_TAG, { TitanType = "Pure", MaxAlive = 1, WanderRadius = 50, RespawnSeconds = 30 })
 
-	-- Training yard dummies (south-west block). They face north, so players
-	-- arriving from the south Wall approach their napes from behind.
-	local yardX = -(SIDE_STREET_AT + HALF) / 2
-	local yardZ = (SIDE_STREET_AT + HALF) / 2
+	-- Training yard dummies. They face north, so players arriving from the
+	-- south Wall approach their napes from behind.
+	local yardX = (YARD_X_MIN + YARD_X_MAX) / 2
+	local yardZ = (YARD_Z_MIN + YARD_Z_MAX) / 2
 	for i, offset in ipairs({ Vector3.new(-30, 0, -25), Vector3.new(30, 0, -25), Vector3.new(-30, 0, 30), Vector3.new(30, 0, 30) }) do
 		marker(gameplay, "DummySpawn_" .. i, Vector3.new(yardX, 0, yardZ) + offset, DUMMY_SPAWN_TAG)
 	end
@@ -419,21 +516,57 @@ local function buildGameplay(root: Instance)
 	end
 end
 
-local function setupLighting()
-	Lighting.ClockTime = 15.5
-	Lighting.Brightness = 2.5
-	Lighting.OutdoorAmbient = Color3.fromRGB(128, 120, 110)
-	Lighting.EnvironmentDiffuseScale = 0.6
-	Lighting.EnvironmentSpecularScale = 0.4
-	if not Lighting:FindFirstChildOfClass("Atmosphere") then
-		local atmosphere = Instance.new("Atmosphere")
-		atmosphere.Density = 0.32
-		atmosphere.Offset = 0.1
-		atmosphere.Haze = 1.6
-		atmosphere.Color = Color3.fromRGB(214, 200, 176)
-		atmosphere.Decay = Color3.fromRGB(120, 105, 90)
-		atmosphere.Parent = Lighting
+-- Lighting.Technology can't be set from a script: set it to Future in
+-- Studio (the playtest place file already has it). Everything else is here.
+local function lightingEffect(className: string, name: string, props: { [string]: any })
+	local effect = Lighting:FindFirstChild(name) or Instance.new(className)
+	effect.Name = name
+	for key, value in pairs(props) do
+		(effect :: any)[key] = value
 	end
+	effect.Parent = Lighting
+end
+
+local function setupLighting()
+	-- Warm late-afternoon sun, low enough for long shadows down the streets.
+	Lighting.ClockTime = 16.2
+	Lighting.GeographicLatitude = 35
+	Lighting.Brightness = 3
+	Lighting.ExposureCompensation = 0.15
+	Lighting.Ambient = Color3.fromRGB(60, 56, 54)
+	Lighting.OutdoorAmbient = Color3.fromRGB(120, 112, 104)
+	Lighting.ColorShift_Top = Color3.fromRGB(255, 236, 205)
+	Lighting.ColorShift_Bottom = Color3.fromRGB(40, 34, 30)
+	Lighting.EnvironmentDiffuseScale = 0.8
+	Lighting.EnvironmentSpecularScale = 0.6
+	Lighting.GlobalShadows = true
+	Lighting.ShadowSoftness = 0.15
+
+	-- Keep a place's own Atmosphere if it has one.
+	local ownAtmosphere = false
+	for _, child in ipairs(Lighting:GetChildren()) do
+		if child:IsA("Atmosphere") and child.Name ~= "AOT_Atmosphere" then
+			ownAtmosphere = true
+		end
+	end
+	if not ownAtmosphere then
+		lightingEffect("Atmosphere", "AOT_Atmosphere", {
+			Density = 0.3,
+			Offset = 0.12,
+			Haze = 1.8,
+			Glare = 0.35,
+			Color = Color3.fromRGB(222, 206, 180),
+			Decay = Color3.fromRGB(128, 108, 92),
+		})
+	end
+	lightingEffect("BloomEffect", "AOT_Bloom", { Intensity = 0.6, Size = 28, Threshold = 1.6 })
+	lightingEffect("SunRaysEffect", "AOT_SunRays", { Intensity = 0.06, Spread = 0.7 })
+	lightingEffect("ColorCorrectionEffect", "AOT_ColorGrade", {
+		Brightness = 0.02,
+		Contrast = 0.12,
+		Saturation = -0.08, -- slightly muted, like the anime's palette
+		TintColor = Color3.fromRGB(255, 246, 234),
+	})
 end
 
 -- Public -----------------------------------------------------------------------

@@ -59,6 +59,8 @@ they don't run. If that happens, drag them in Explorer to the services above.
 
 Then:
   * Home > Game Settings > Avatar: make sure the avatar type is R15.
+  * Explorer > Lighting > Properties: set Technology to Future (best shadows
+    and lighting; scripts can't set it).
   * Delete the Baseplate if there is one (the game builds its own district).
   * View > Output, then press Play (F5).
 
@@ -83,6 +85,7 @@ INCLUDE = [
     "ReplicatedStorage/AOT_Shared/AOT_SettingsConfig.lua",
     "ReplicatedStorage/AOT_Shared/AOT_Settings.lua",
     "ServerScriptService/AOT_ODMMovementServer.server.lua",
+    "ServerScriptService/AOT_ODMGear.server.lua",
     "ServerScriptService/AOT_CombatServer.server.lua",
     "ServerScriptService/AOT_TrainingDummyService.server.lua",
     "ServerScriptService/AOT_TitanBuilder.lua",
@@ -109,6 +112,7 @@ CONTAINER_CLASSES = {
 }
 
 GAME_AVATAR_TYPE_R15 = "1"  # Enum.GameAvatarType.R15
+LIGHTING_TECHNOLOGY_FUTURE = "4"  # Enum.Technology.Future
 
 _referents = (f"RBX{n:08X}" for n in itertools.count(1))
 
@@ -154,6 +158,13 @@ def build() -> str:
     # Services exist in a fixed order so the file diffs cleanly.
     for service in ("ReplicatedStorage", "ServerScriptService", "StarterPlayer"):
         container((service,))
+
+    # Lighting: Future technology (real-time shadows and lights). Scripts can't
+    # set Technology, so it lives in the place file; the district builder sets
+    # the rest of the lighting at server start.
+    _, lighting = new_item(root, "Lighting", "Lighting")
+    ET.SubElement(lighting, "token", {"name": "Technology"}).text = LIGHTING_TECHNOLOGY_FUTURE
+    ET.SubElement(lighting, "bool", {"name": "GlobalShadows"}).text = "true"
 
     for relative in INCLUDE:
         path = SOURCE / relative

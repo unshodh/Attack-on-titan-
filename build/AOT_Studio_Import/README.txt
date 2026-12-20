@@ -18,6 +18,8 @@ they don't run. If that happens, drag them in Explorer to the services above.
 
 Then:
   * Home > Game Settings > Avatar: make sure the avatar type is R15.
+  * Explorer > Lighting > Properties: set Technology to Future (best shadows
+    and lighting; scripts can't set it).
   * Delete the Baseplate if there is one (the game builds its own district).
   * View > Output, then press Play (F5).
 

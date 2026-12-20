@@ -25,6 +25,16 @@ Keys are set in `AOT_InputConfig.Bindings` (see [Xbox controller support](xbox-c
 
 Hooks aim at the mouse cursor, or at the centre of the screen on touch, gamepad or shift-lock. On a gamepad, aim assist snaps the crosshair to a nearby valid hook point. Holding a hook keeps it attached and reels you in. Letting go detaches it. The crosshair is white when the target is in range and the server would accept it, and red otherwise.
 
+## Gear (placeholder)
+
+Until the real ODM model is made in Blender, `ServerScriptService/AOT_ODMGear` (a Script) welds blockout gear to every R15 character:
+- belt, back motor unit and two gas tanks
+- a hook launcher on each hip; the cables shoot from `AOT_LeftCableOrigin` and `AOT_RightCableOrigin` on LowerTorso
+- a blade box by each thigh
+- a grip and blade in each hand; the blades hide while dull or reloading
+
+The parts are massless, don't collide, and hooks and slashes ignore them. When imported gear exists (`ServerStorage/AOT_ServerAssets/ODM`), the placeholder parts are skipped, but the cable origins stay. Without the gear script, cables fall back to the hands.
+
 ## How it works
 
 - **Client (feel):** every frame, the LocalScript reads the active anchors and calls `AOT_ODMPhysics.Step`, then writes the result to `HumanoidRootPart.AssemblyLinearVelocity`. The player's client already owns its character's physics in Roblox, so movement responds with no network delay.

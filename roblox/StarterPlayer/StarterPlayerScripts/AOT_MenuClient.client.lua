@@ -38,8 +38,8 @@ local SUBTITLE = "DISTRICT 01"
 
 -- Title-screen camera: circles the district (centred on the origin).
 local ORBIT_CENTER = Vector3.new(0, 20, 0)
-local ORBIT_RADIUS = 380
-local ORBIT_HEIGHT = 170
+local ORBIT_RADIUS = 720
+local ORBIT_HEIGHT = 260
 local ORBIT_SPEED = 0.04 -- radians per second
 
 local COLORS = {

@@ -21,34 +21,37 @@ North is −Z, the direction the player spawns face.
 
 ```text
                   OUTER FIELD (titan spawns: 2 Pure W, 2 Pure E, 1 Abnormal N)
-   ┌───────────────────────────┤ BREACH ├───────────────────────────┐  ← Wall, 100 studs high
-   │ ring road                                                       │
-   │   [blocks]  │  [blocks]  ║  [blocks]  │  [blocks]   ← titan inside the breach
-   │ ────────────┼────────────╫────────────┼──────────── side street │
-   │   [blocks]  │  [blocks]  ║  [blocks]  │  [blocks]   titan on the east ring
-   │ ════════════╪═════════ PLAZA ═════════╪════════════ cross street│
-   │   [blocks]  │  [blocks]  ║  [blocks]  │  [blocks]   (supply in the plaza)
-   │ ────────────┼────────────╫────────────┼────────────             │
-   │ TRAINING    │  [blocks]  ║  [blocks]  │  [blocks]               │
-   │ YARD        │            ║ supply     │                         │
-   └───────────────────────── inner gate ───────────────────────────┘
+   ┌──────────────────────────────┤ BREACH ├──────────────────────────────┐  ← Wall, 100 studs high
+   │ ring road                                                             │
+   │ [blocks] │ [blocks] │ [blocks] ║ [blocks] │ [blocks] │ [blocks]        │
+   │ ─────────┼──────────┼──────────╫──────────┼──────────┼─ side street   │
+   │ [blocks] │ [blocks] │ [blocks] ║ [blocks] │ [blocks] │ [blocks]        │
+   │ ─────────┼──────────┼──────────╫──────────┼──────────┼─ side street   │
+   │ [blocks] │ [blocks] │ [blocks] ║ [blocks] │ [blocks] │ [blocks]        │
+   │ supply ══╪══════════╪═════ PLAZA (supply) ═╪══════════╪══ supply       │  cross street
+   │ [blocks] │ [blocks] │ [blocks] ║ [blocks] │ [blocks] │ [blocks]        │
+   │ ─────────┼──────────┼──────────╫──────────┼──────────┼─                │
+   │ [blocks] │ [blocks] │ [blocks] ║ [blocks] │ [blocks] │ [blocks]        │
+   │ ─────────┼──────────┼──────────╫──────────┼──────────┼─                │
+   │ [blocks] │ YARD     │ [blocks] ║ supply   │ [blocks] │ [blocks]        │
+   └────────────────────────── inner gate ────────────────────────────────┘
                  player spawns + supply on top of the south Wall
 ```
 
-- **District:** 640 × 640 studs inside the Wall. Walls are 100 studs high and 24 thick, with a wall-walk, parapet and corner towers.
+- **District:** 1120 × 1120 studs inside the Wall, about three times the area of the first version. Walls are 100 studs high and 24 thick, with a wall-walk, parapet, corner towers and buttress towers along each side.
 - **North gate (breached):** a 48-stud-wide, 64-stud-high gap with rubble to the sides. Titans path through it.
-- **Outer field:** 320 studs deep, with invisible boundaries. Hooks pass through the boundaries.
+- **Outer field:** 480 studs deep, with invisible boundaries. Hooks pass through the boundaries.
 - **Streets:**
   - a 48-stud main avenue (north–south) and a 40-stud cross street (east–west)
-  - 28-stud side streets
+  - two rings of 28-stud side streets, at ±180 and ±360
   - a 24-stud ring road inside the Wall
   - a 120 × 120 central plaza
-  
+
   All are wide enough for titans. The 8-stud alleys between buildings are for players only.
-- **Buildings:** about 120 blockout houses, 24–56 studs tall, around titan nape height on purpose. About 60% have pitched roofs and 40% flat roofs, which make good landing spots. The layout uses a fixed seed, so it's the same every build.
+- **Buildings:** about 430 blockout houses, 24–56 studs tall, around titan nape height on purpose, plus a few 84-stud towers. About 60% have pitched roofs and 40% flat roofs, which make good landing spots. The layout uses a fixed seed, so it's the same every build.
 - **Player spawns:** three spawns on top of the south Wall, facing the district.
-- **Supply stations** (wagon, crates and gas canisters with a "SUPPLY" sign): on the south Wall top, on the south avenue, and in the plaza.
-- **Training yard:** in the south-west block, with 4 dummies and two 50-stud climbing posts for hook-and-cut practice.
+- **Supply stations** (wagon, crates and gas canisters with a "SUPPLY" sign): on the south Wall top, on the south avenue, in the plaza, and at the east and west ends of the cross street.
+- **Training yard:** the block south-west of the centre, with 4 dummies and two 50-stud climbing posts for hook-and-cut practice.
 - **Titan spawns:**
 
   | Spawn | Type | Alive at once |
@@ -58,9 +61,31 @@ North is −Z, the direction the player spawns face.
   | Field north | Abnormal | 1 |
   | Just inside the breach | Pure | 1 |
   | East ring road | Random | 1 |
+  | West ring road | Random | 1 |
+  | North-east crossing | Pure | 1 |
 
   The spawn markers are tagged parts with attributes, so you can change any of them in Studio.
-- **Lighting:** a hazy mid-afternoon with warm Atmosphere.
+
+## Graphics
+
+- **Lighting technology: Future.** This gives real-time shadows from the sun and every light. Scripts can't set it, so it's saved in the playtest place file. If you insert the scripts into your own place, set **Lighting → Technology → Future** yourself.
+- **Time of day:** warm late afternoon (16:20). The sun is low enough to throw long shadows down the streets.
+- **Effects** (created by the district builder in Lighting):
+  - **AOT_Atmosphere:** haze and glare. It's skipped if the place has its own Atmosphere.
+  - **AOT_Bloom:** a soft glow on bright surfaces.
+  - **AOT_SunRays:** light shafts when looking toward the sun.
+  - **AOT_ColorGrade:** a little more contrast and slightly muted colours, closer to the anime's palette.
+- **Materials:** Roblox's built-in material set, with no imported textures:
+  - Limestone for the Wall
+  - Plaster houses
+  - ClayRoofTiles roofs
+  - Cobblestone streets
+  - LeafyGrass in the field
+  - WoodPlanks for the timber
+- **Building details:** timber corner posts, windows (up to three rows on the long faces) and doors. Windows and doors are decoration only: no collision, and hooks hit the wall behind them.
+- **Limits:**
+  - Each player's own **Graphics Quality** slider in the Roblox menu decides how much of this they see. Games can't change it.
+  - The map has about 9,800 parts. That's fine on PC and Xbox; on low-end phones, lower graphics quality helps.
 
 ## Supply stations
 

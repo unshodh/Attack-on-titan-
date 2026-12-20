@@ -1,9 +1,9 @@
 <roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
-	<Item class="Folder" referent="RBX0000003B">
+	<Item class="Folder" referent="RBX0000003E">
 		<Properties>
 			<string name="Name">AOT_Client</string>
 		</Properties>
-		<Item class="LocalScript" referent="RBX0000003C">
+		<Item class="LocalScript" referent="RBX0000003F">
 			<Properties>
 				<string name="Name">AOT_ODMClient</string>
 				<ProtectedString name="Source">-- AOT ODM movement client.
@@ -389,7 +389,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="LocalScript" referent="RBX0000003D">
+		<Item class="LocalScript" referent="RBX00000040">
 			<Properties>
 				<string name="Name">AOT_CombatClient</string>
 				<ProtectedString name="Source">-- AOT blade combat client.
@@ -622,7 +622,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="LocalScript" referent="RBX0000003E">
+		<Item class="LocalScript" referent="RBX00000041">
 			<Properties>
 				<string name="Name">AOT_ProgressionClient</string>
 				<ProtectedString name="Source">-- AOT progression HUD.
@@ -819,7 +819,7 @@ refresh()
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="LocalScript" referent="RBX0000003F">
+		<Item class="LocalScript" referent="RBX00000042">
 			<Properties>
 				<string name="Name">AOT_VFXClient</string>
 				<ProtectedString name="Source">-- AOT visual effects.
@@ -1331,7 +1331,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="LocalScript" referent="RBX00000040">
+		<Item class="LocalScript" referent="RBX00000043">
 			<Properties>
 				<string name="Name">AOT_SoundClient</string>
 				<ProtectedString name="Source">-- AOT sound.
@@ -1687,7 +1687,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="LocalScript" referent="RBX00000041">
+		<Item class="LocalScript" referent="RBX00000044">
 			<Properties>
 				<string name="Name">AOT_GamepadClient</string>
 				<ProtectedString name="Source">-- AOT controller extras: rumble and on-screen button hints.
@@ -2069,7 +2069,7 @@ end, false, table.unpack(InputConfig.Bindings.ToggleRumble))
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="LocalScript" referent="RBX00000042">
+		<Item class="LocalScript" referent="RBX00000045">
 			<Properties>
 				<string name="Name">AOT_MenuClient</string>
 				<ProtectedString name="Source">-- AOT main menu, settings and controls screens.
@@ -2112,8 +2112,8 @@ local SUBTITLE = "DISTRICT 01"
 
 -- Title-screen camera: circles the district (centred on the origin).
 local ORBIT_CENTER = Vector3.new(0, 20, 0)
-local ORBIT_RADIUS = 380
-local ORBIT_HEIGHT = 170
+local ORBIT_RADIUS = 720
+local ORBIT_HEIGHT = 260
 local ORBIT_SPEED = 0.04 -- radians per second
 
 local COLORS = {

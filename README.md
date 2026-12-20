@@ -74,10 +74,10 @@ Keep source files, implementation notes, setup instructions, and decisions in th
 
 **Playtest:** open [`build/AOT_Playtest.rbxlx`](build/AOT_Playtest.rbxlx) in Roblox Studio and follow [the playtest guide](docs/PLAYTEST.md). Rebuild it after script changes with `python3 tools/build_playtest_place.py`.
 
-- [ODM movement system (v1)](docs/odm-movement-system.md): grapple hooks, reeling, swinging, gas and boost. Includes Studio install and test steps.
+- [ODM movement system (v1)](docs/odm-movement-system.md): grapple hooks, reeling, swinging, gas and boost, and placeholder gear on every character. Includes Studio install and test steps.
 - [Blade combat system (v1)](docs/blade-combat-system.md): nape cuts with speed-based damage, limb hits, blade durability and reloads, training dummies, and the Titan model convention.
 - [Titan AI system (v1)](docs/titan-ai-system.md): Pure and Abnormal Titans that wander, chase, grab and eat players, react to limb cuts and die from nape cuts. Includes spawning and placeholder giants until Titan models are imported.
-- [District 01 playable map (v1)](docs/district-01-playable-map.md): walled district with a breached gate, streets, rooftops, supply stations, training yard, Titan spawns and pathfinding.
+- [District 01 playable map (v2)](docs/district-01-playable-map.md): 1120-stud walled district with a breached gate, streets, rooftops, supply stations, training yard, Titan spawns and pathfinding, plus Future lighting, bloom, sun rays, colour grading and detailed materials.
 - [Progression (v1)](docs/progression-system.md): saved stats (DataStore), XP, seven ranks from Trainee to Captain, and stacking rank perks.
 - [Visual effects (v1)](docs/visual-effects.md): gas puffs, hook impacts, blade arcs, blood and steam, titan footstep dust and shake, speed lines, and screen vignettes.
 - [Sound (v1)](docs/sound-system.md): every game sound as a configurable slot (3D and UI), speed-driven wind, phase music with crossfades, and built-in placeholder sounds.

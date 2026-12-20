@@ -58,11 +58,11 @@ local Config = {
 	-- Cable visuals -----------------------------------------------------------
 	CableWidth = 0.12,
 	CableColor = Color3.fromRGB(40, 40, 44),
-	-- R15 hand attachments the cables leave from.
-	LeftCableAttachment = "LeftGripAttachment",
-	LeftCableBodyPart = "LeftHand",
-	RightCableAttachment = "RightGripAttachment",
-	RightCableBodyPart = "RightHand",
+	-- Where the cables leave from: the hip launchers (falls back to the hands).
+	LeftCableAttachment = "AOT_LeftCableOrigin", -- on the hip launcher; added by AOT_ODMGear
+	LeftCableBodyPart = "LowerTorso",
+	RightCableAttachment = "AOT_RightCableOrigin",
+	RightCableBodyPart = "LowerTorso",
 
 	-- Names shared by client and server ---------------------------------------
 	RemotesFolderName = "AOT_Remotes",
