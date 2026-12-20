@@ -61,6 +61,53 @@ From the anime and the reference screenshot:
 - A white diamond marks the nape up close.
 - Nape steam shows while it regenerates.
 
+## Round 2: deeper look at movement, titan types and combat
+
+### Movement feel
+Players and guides keep coming back to **momentum**:
+- Release the hook near the **bottom of the swing**, so the arc throws you forward. This is the "slingshot".
+- **Tap** the reel instead of holding it, to build speed and save gas.
+- A **spin or orbit attack**: hook a titan, circle around the anchor, and cut as you pass the nape.
+- Hits land best "while carrying momentum": faster cuts do more damage.
+
+Roblox developers usually build ODM in one of two ways. Either they use rope constraints and body movers, or, like us, they write their own rope maths on the client with a server script and a remote event. A common beginner bug is forgetting the "exit": what happens when you arrive or let go mid-pull.
+
+### Titan types in Roblox AoT games
+| Type | What it does | In our game? |
+| --- | --- | --- |
+| Pure / standard | slowest, the beginner target | yes |
+| Abnormal / deviant | faster, unpredictable, charges | yes (Abnormal, with charge) |
+| Crawler | moves on hands and feet, less health, more speed, lunges at nearby players; awkward nape angle | **not yet** |
+| Ducker | ducks to protect its nape, then becomes a crawler if left alive | **not yet** |
+
+### Combat
+- **Cut limbs first.** Cutting the arms stops grabs, and cutting the legs drops the titan so the nape is easy.
+- The nape hitbox is generous, just above the shoulders, so approach from behind.
+- "Broken hitboxes" are usually swing timing, so the swing needs to feel instant.
+
+**Already in our game:**
+- damage scales with speed (30 standing, up to 120 at full speed)
+- leg hits cripple a titan and arm hits stop its grabs
+- nape assist
+
+**Ideas we don't have yet, best first:**
+1. **Crawler titan:** a new type that runs on all fours and lunges.
+2. **Slingshot release:** letting go at the bottom of a swing keeps all your speed, plus a small burst.
+3. **Orbit spin attack:** hold boost while hooked to a titan to circle it, with a spin slash.
+4. **Crippled titans kneel:** when both legs are cut, the titan drops to its knees so the nape is low.
+5. **Ducker titan:** shields its nape and crawls later.
+
+### More sources
+- [Components of ODM Gear (Roblox DevForum)](https://devforum.roblox.com/t/components-of-odm-gear/2295043)
+- [Swinging like Spider-Man or AOT (Roblox DevForum)](https://devforum.roblox.com/t/how-would-i-make-a-swinging-mechanic-just-like-in-spiderman-or-aot/842276)
+- [Spider-Man web swing (Roblox DevForum)](https://devforum.roblox.com/t/spider-man-web-swing/2070379)
+- [Making 3DMG problems (Roblox DevForum)](https://devforum.roblox.com/t/making-3dmg-problems/325157)
+- [AoT Revolution titans (Bloxodes wiki)](https://bloxodes.com/wiki/attack-on-titan-revolution/titans)
+- [How to kill titans in AoT Revolution (Prima Games)](https://primagames.com/gaming/how-to-kill-titans-in-attack-on-titan-revolution)
+- [AoT Revolution killing guide (ItemLevel)](https://itemlevel.net/aot-revolution-best-killing-guide/)
+- [AoT Revolution starter guide (The Nerd Stash)](https://thenerdstash.com/roblox-attack-on-titan-revolution-starter-guide)
+- [AoT Grand Rising: Blender titan animations and ODM testing (All Things How)](https://allthings.how/aot-grand-rising-on-roblox-beast-titan-animations-and-odm-gear-testing/)
+
 ## Sources
 
 - [Attack on Titan Revolution ODM gear guide (Gamezebo)](https://www.gamezebo.com/walkthroughs/attack-on-titan-revolution-odm-gear/)
