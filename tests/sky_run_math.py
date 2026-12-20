@@ -47,6 +47,42 @@ assert(not wall)
 stopTricks()
 assert(wall==nil and flipTime==nil)
 
+do
+local mt={}
+local function v(x,y,z) return setmetatable({X=x,Y=y,Z=z,Magnitude=math.sqrt(x*x+y*y+z*z)},mt) end
+mt.__index={Dot=function(a,b) return a.X*b.X+a.Y*b.Y+a.Z*b.Z end}
+mt.__add=function(a,b) return v(a.X+b.X,a.Y+b.Y,a.Z+b.Z) end
+mt.__sub=function(a,b) return v(a.X-b.X,a.Y-b.Y,a.Z-b.Z) end
+mt.__mul=function(a,k) return v(a.X*k,a.Y*k,a.Z*k) end
+math.clamp=function(x,l,h) return math.min(h,math.max(l,x)) end
+local Vector3={new=v}
+local root={Position=v(0,0,4)}
+local nape,center={},v(0,0,0)
+local dummy,blades={[nape]=center},{{},{}}
+local human={FloorMaterial="Air"}
+local gas=100
+''' +s[s.index('local function cutResult'):s.index('local blades =')]+s[s.index('local attack,uses'):s.index('local function register(j)')]+ '''
+assert(cutResult(v(-20,0,2),v(20,0,2),0,1,7)=="NAPE HIT")
+assert(cutResult(v(-20,0,2),v(20,0,2),0,0.1,7)=="OUT OF REACH")
+assert(cutResult(v(0,0,-2),v(0,0,-2),0,1,7)=="WRONG SIDE")
+assert(cutResult(v(8,0,0),v(8,0,0),0,1,7)=="OUT OF REACH")
+assert(cutResult(v(8,0,0),v(8,0,0),0,1,9)=="NAPE HIT")
+for _,fps in ipairs({15,30,60,144}) do
+ resetFight()
+ fightInput(false)
+ for i=1,fps do updateFight(1/fps,v(13*math.sin(i/fps*1.2),0,4)) end
+ assert(hits==1 and uses==5 and attack==nil)
+end
+fightInput(true)
+assert(gas==90 and uses==4)
+updateFight(1,root.Position)
+uses=0
+fightInput(false)
+assert(attack==nil)
+reload=0.85
+updateFight(1,root.Position)
+assert(uses==6 and blades[1].Transparency==0)
+end
 assert(not canSpend(false,nil,0,100,18))
 assert(not canSpend(true,{},0,100,18))
 assert(not canSpend(true,nil,0.2,100,18))
@@ -95,4 +131,4 @@ assert lib.luaL_loadstring(L,test.encode())==0
 if lib.lua_pcallk(L,0,0,0,0,None):
     lib.lua_tolstring.restype=c.c_char_p
     raise AssertionError(lib.lua_tolstring(L,-1,None))
-print("Lua 5.4 syntax, trick math and mocked transitions, banking, FOV, smoothing, 6 crossing cases, single reel and 10000 paired reel cases passed")
+print("Lua 5.4 syntax, combat, trick math and mocked transitions, banking, FOV, smoothing, 6 crossing cases, single reel and 10000 paired reel cases passed")
