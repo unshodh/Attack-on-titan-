@@ -35,6 +35,16 @@ The launchers stay inside the line of the arms, and the blade boxes hang below t
 | `roblox/ServerScriptService/AOT_BlockGearLayout.lua` | Generated layout the game reads. Don't edit by hand. |
 | `roblox/ServerScriptService/AOT_CharacterBuilder.lua` | `buildBlockGear` welds the parts to the character. |
 | `assets/odm/review/block_gear_v3_*.png` | Front, back, side and three-quarter renders. |
+| `build/AOT_ODMGear_Preview.rbxmx` | A model to drop into Studio and look at (see below). |
+
+## Look at it in Studio without playing
+
+`build/AOT_ODMGear_Preview.rbxmx` is a stand-in blocky R15 body wearing the gear. Everything in it is an anchored Part.
+
+1. In Studio, right-click **Workspace**, choose **Insert from File** and pick the file.
+2. It appears at the world origin, feet on the ground, as **AOT_ODMGear_Preview**.
+
+It's only for looking at, and the game doesn't use it. Straps show as SmoothPlastic here; in the game they use the Leather material. The script rewrites this file each time it runs.
 
 ## Changing it
 

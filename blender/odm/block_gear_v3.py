@@ -269,6 +269,112 @@ def write_layout():
 
 write_layout()
 
+
+# ---------------------------------------------------------------------------
+# Studio preview model: build/AOT_ODMGear_Preview.rbxmx
+# A blocky R15 stand-in wearing the gear, all anchored Parts, so it can be
+# dropped into Studio (right-click Workspace > Insert from File) and looked
+# at without pressing Play. Leather is shown as SmoothPlastic here (the game
+# itself uses the Leather material).
+# ---------------------------------------------------------------------------
+PREVIEW_PATH = os.path.join(REPO, "build", "AOT_ODMGear_Preview.rbxmx")
+SHAPE_TOKENS = {"Ball": 0, "Block": 1, "Cylinder": 2}
+MATERIAL_TOKENS = {"SmoothPlastic": 272, "Metal": 1088, "Leather": 272}
+
+
+def angles_matrix(rx, ry, rz):
+    """Rows of CFrame.Angles(rx, ry, rz) = Rx * Ry * Rz."""
+    cx, sx_, cy, sy, cz, sz = math.cos(rx), math.sin(rx), math.cos(ry), math.sin(ry), math.cos(rz), math.sin(rz)
+    rxm = ((1, 0, 0), (0, cx, -sx_), (0, sx_, cx))
+    rym = ((cy, 0, sy), (0, 1, 0), (-sy, 0, cy))
+    rzm = ((cz, -sz, 0), (sz, cz, 0), (0, 0, 1))
+
+    def mul(a, b):
+        return tuple(tuple(sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)) for i in range(3))
+
+    return mul(mul(rxm, rym), rzm)
+
+
+def write_preview():
+    from xml.sax.saxutils import escape
+    ref = [0]
+
+    def next_ref():
+        ref[0] += 1
+        return "RBXPREVIEW%06d" % ref[0]
+
+    def part_xml(name, shape, size, pos, rot, rgb, material, refl, indent):
+        m = angles_matrix(*rot)
+        cf = "".join("<%s>%.6f</%s>" % (k, v, k) for k, v in (
+            ("X", pos[0]), ("Y", pos[1]), ("Z", pos[2]),
+            ("R00", m[0][0]), ("R01", m[0][1]), ("R02", m[0][2]),
+            ("R10", m[1][0]), ("R11", m[1][1]), ("R12", m[1][2]),
+            ("R20", m[2][0]), ("R21", m[2][1]), ("R22", m[2][2])))
+        color = (255 << 24) | (rgb[0] << 16) | (rgb[1] << 8) | rgb[2]
+        t = "\t" * indent
+        return "\n".join([
+            t + '<Item class="Part" referent="%s">' % next_ref(),
+            t + "\t<Properties>",
+            t + '\t\t<string name="Name">%s</string>' % escape(name),
+            t + '\t\t<bool name="Anchored">true</bool>',
+            t + '\t\t<bool name="CanCollide">false</bool>',
+            t + '\t\t<bool name="CanQuery">false</bool>',
+            t + '\t\t<bool name="CanTouch">false</bool>',
+            t + '\t\t<CoordinateFrame name="CFrame">%s</CoordinateFrame>' % cf,
+            t + '\t\t<Vector3 name="size"><X>%.4f</X><Y>%.4f</Y><Z>%.4f</Z></Vector3>' % tuple(size),
+            t + '\t\t<Color3uint8 name="Color3uint8">%d</Color3uint8>' % color,
+            t + '\t\t<token name="Material">%d</token>' % MATERIAL_TOKENS.get(material, 272),
+            t + '\t\t<token name="shape">%d</token>' % SHAPE_TOKENS[shape],
+            t + '\t\t<float name="Reflectance">%.2f</float>' % refl,
+            t + '\t\t<token name="TopSurface">0</token>',
+            t + '\t\t<token name="BottomSurface">0</token>',
+            t + "\t</Properties>",
+            t + "</Item>",
+        ])
+
+    def folder_xml(name, children, indent):
+        t = "\t" * indent
+        return "\n".join([
+            t + '<Item class="Folder" referent="%s">' % next_ref(),
+            t + '\t<Properties><string name="Name">%s</string></Properties>' % name,
+            *children,
+            t + "</Item>",
+        ])
+
+    body = [part_xml(name, "Block", size, centre, (0, 0, 0), UNIFORM_RGB[name], "SmoothPlastic", 0, 3)
+            for name, (centre, size) in sorted(R15.items())]
+    gear = []
+    for p in PIECES:
+        rgb, material, refl = MATS[p["mat"]]
+        gear.append(part_xml(p["name"], p["shape"], p["size"], p["pos"], p["rot"], rgb, material, refl, 3))
+    lines = [
+        '<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" version="4">',
+        '\t<Item class="Model" referent="%s">' % next_ref(),
+        '\t\t<Properties><string name="Name">AOT_ODMGear_Preview</string></Properties>',
+        folder_xml("Body", body, 2),
+        folder_xml("Gear", gear, 2),
+        "\t</Item>",
+        "</roblox>",
+        "",
+    ]
+    os.makedirs(os.path.dirname(PREVIEW_PATH), exist_ok=True)
+    with open(PREVIEW_PATH, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines))
+    print("Wrote %s (%d body parts, %d gear parts)." % (PREVIEW_PATH, len(body), len(gear)))
+
+
+# In-game uniform colours (AOT_CharacterBuilder), used by the preview and renders.
+UNIFORM_RGB = {
+    "Head": (234, 184, 146), "UpperTorso": (176, 150, 104), "LowerTorso": (222, 218, 206),
+    "LeftUpperArm": (176, 150, 104), "RightUpperArm": (176, 150, 104),
+    "LeftLowerArm": (176, 150, 104), "RightLowerArm": (176, 150, 104),
+    "LeftHand": (234, 184, 146), "RightHand": (234, 184, 146),
+    "LeftUpperLeg": (222, 218, 206), "RightUpperLeg": (222, 218, 206),
+    "LeftLowerLeg": (58, 40, 30), "RightLowerLeg": (58, 40, 30),
+    "LeftFoot": (58, 40, 30), "RightFoot": (58, 40, 30),
+}
+write_preview()
+
 # ---------------------------------------------------------------------------
 # Review renders (only with Blender's Python)
 # ---------------------------------------------------------------------------
