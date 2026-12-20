@@ -20,7 +20,7 @@ local Config = {
 	-- after the type ("Pure", "Abnormal"). They must be R15 Humanoid models
 	-- with a "Nape" part. When missing, a placeholder R15 giant is generated.
 	TemplateFolderPath = { "AOT_ServerAssets", "Titans" },
-	ShowPlaceholderNape = true, -- tint the placeholder nape so it can be found
+	ShowPlaceholderNape = false, -- tint the placeholder nape box (players see a white diamond marker instead)
 
 	-- AI ---------------------------------------------------------------------
 	TickSeconds = 0.1, -- decision rate for every Titan

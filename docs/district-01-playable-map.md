@@ -51,6 +51,7 @@ North is −Z, the direction the player spawns face.
 - **Buildings:** about 430 blockout houses, 24–56 studs tall, around titan nape height on purpose, plus a few 84-stud towers. About 60% have pitched roofs and 40% flat roofs, which make good landing spots. The layout uses a fixed seed, so it's the same every build.
 - **Player spawns:** three spawns on top of the south Wall, facing the district.
 - **Supply stations** (wagon, crates and gas canisters with a "SUPPLY" sign): on the south Wall top, on the south avenue, in the plaza, and at the east and west ends of the cross street.
+- **Giant forest:** trees 160–230 studs tall fill the outer field, with roots, branches and leaf canopies. They are hookable. Clearings are left round the titan spawns and along the road to the gate. Leaves don't collide.
 - **Training yard:** the block south-west of the centre, with 4 dummies and two 50-stud climbing posts for hook-and-cut practice.
 - **Titan spawns:**
 
@@ -69,12 +70,13 @@ North is −Z, the direction the player spawns face.
 ## Graphics
 
 - **Lighting technology: Future.** This gives real-time shadows from the sun and every light. Scripts can't set it, so it's saved in the playtest place file. If you insert the scripts into your own place, set **Lighting → Technology → Future** yourself.
-- **Time of day:** warm late afternoon (16:20). The sun is low enough to throw long shadows down the streets.
+- **Time of day:** a cool, misty morning (9:12), with blue-grey fog that hides the far side of the map and light shafts through the trees.
 - **Effects** (created by the district builder in Lighting):
-  - **AOT_Atmosphere:** haze and glare. It's skipped if the place has its own Atmosphere.
+  - **AOT_Atmosphere:** thick blue-grey mist (density 0.42, haze 2.4). It's skipped if the place has its own Atmosphere.
   - **AOT_Bloom:** a soft glow on bright surfaces.
   - **AOT_SunRays:** light shafts when looking toward the sun.
-  - **AOT_ColorGrade:** a little more contrast and slightly muted colours, closer to the anime's palette.
+  - **AOT_ColorGrade:** muted, slightly cool colours.
+  - **AOT_DepthBlur:** a light blur on far-away things.
 - **Materials:** Roblox's built-in material set, with no imported textures:
   - Limestone for the Wall
   - Plaster houses

@@ -9,7 +9,7 @@ Everything built so far, in one place file, with one checklist.
 3. Open **View → Output** so you can see errors.
 4. Press **Play** (F5).
 
-The place already has all 30 gameplay scripts in the right services, the avatar type is set to R15, and lighting is set to Future. The district builds itself when the game starts. There is no Baseplate, on purpose.
+The place already has all 31 gameplay scripts in the right services, the avatar type is set to R15, and lighting is set to Future. The district builds itself when the game starts. There is no Baseplate, on purpose.
 
 If the scripts change later, rebuild the file with `python3 tools/build_playtest_place.py`, or ask Claude to.
 
@@ -45,7 +45,10 @@ Mark each one ✅ or ❌ and add a few words.
 - [ ] Settings stay changed after you respawn. (Saving between visits only works once the game is published.)
 
 **Gear and map**
-- [ ] Your character has gear: belt, gas tanks on the back, a launcher on each hip, blade boxes by the thighs, and a blade in each hand.
+- [ ] Your character wears the uniform (tan jacket arms, white shirt and trousers, brown boots) and has gear: harness straps, belt, gas tanks on the back, a launcher on each hip, long blade boxes on the hips, and a blade in each hand.
+- [ ] CUSTOMIZE on the title screen shows your character, and each option (outfit, skin tone, regiment, cloak, hair) changes it straight away.
+- [ ] The district is misty and blue-grey, with giant trees in the field outside the Wall.
+- [ ] Titans have skin, hair and a big toothy grin, and a white diamond marks the nape when you're close.
 - [ ] Cables shoot from the hip launchers. Blades vanish when dull or reloading and come back after.
 - [ ] The map is much bigger (about 3x) and the buildings have windows, doors and tiled roofs. Shadows look sharp and the light is warm.
 

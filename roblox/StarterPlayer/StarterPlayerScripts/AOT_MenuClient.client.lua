@@ -4,7 +4,7 @@
 --           AOT_InputConfig, AOT_InputMode
 --
 -- * Title screen on join: a slow camera flight over the district behind a
---   blurred backdrop, with PLAY, SETTINGS and CONTROLS.
+--   blurred backdrop, with PLAY, CUSTOMIZE, SETTINGS and CONTROLS.
 -- * Reopen at any time with M, D-pad up or the MENU button (PLAY becomes
 --   RESUME). The game keeps running behind it: it's multiplayer.
 -- * While open, the player's movement, hooks and blades are disabled and the
@@ -12,6 +12,9 @@
 --   gamepad clients).
 -- * Settings step through fixed choices with < and > (works with mouse,
 --   touch and controller) and save automatically (AOT_Settings).
+-- * CUSTOMIZE: outfit, skin tone, regiment cloak and hair, with the camera
+--   on your own character so you see each change as you make it (applied by
+--   the server's AOT_CharacterService).
 -- * Applies the HUD size setting to every AOT HUD.
 -- Controller: the stick or D-pad moves between buttons, A selects, B goes back.
 
@@ -41,6 +44,12 @@ local ORBIT_CENTER = Vector3.new(0, 20, 0)
 local ORBIT_RADIUS = 720
 local ORBIT_HEIGHT = 260
 local ORBIT_SPEED = 0.04 -- radians per second
+
+-- CUSTOMIZE camera: in front of the character, framed so it stands on the
+-- left of the screen with the options panel on the right.
+local PREVIEW_DISTANCE = 10
+local PREVIEW_HEIGHT = 1.5
+local PREVIEW_SIDE = 3
 
 local COLORS = {
 	backdrop = Color3.fromRGB(10, 11, 14),
@@ -205,13 +214,13 @@ local blur = make("BlurEffect", { Name = "AOT_MenuBlur", Size = 0 }, camera)
 local pages: { [string]: Frame } = {}
 local defaultButtons: { [string]: GuiObject } = {}
 
-local function page(name: string): Frame
+local function page(name: string, parent: Instance?): Frame
 	local frame = make("Frame", {
 		Name = name,
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		Visible = false,
-	}, root)
+	}, parent or root)
 	pages[name] = frame
 	return frame
 end
@@ -246,8 +255,8 @@ label(titlePage, "Fan game", 16, COLORS.dim, Enum.Font.Gotham, {
 })
 
 local titleButtons = make("Frame", {
-	Position = UDim2.fromOffset(0, 250),
-	Size = UDim2.new(1, 0, 0, 260),
+	Position = UDim2.fromOffset(0, 226),
+	Size = UDim2.new(1, 0, 0, 300),
 	BackgroundTransparency = 1,
 }, titlePage)
 make("UIListLayout", {
@@ -259,40 +268,20 @@ make("UIListLayout", {
 local BIG = UDim2.fromOffset(340, 60)
 local playButton = button(titleButtons, "PLAY", BIG, 1)
 playButton.TextSize = 28
-local settingsButton = button(titleButtons, "SETTINGS", BIG, 2)
-local controlsButton = button(titleButtons, "CONTROLS", BIG, 3)
+local customizeButton = button(titleButtons, "CUSTOMIZE", BIG, 2)
+local settingsButton = button(titleButtons, "SETTINGS", BIG, 3)
+local controlsButton = button(titleButtons, "CONTROLS", BIG, 4)
 defaultButtons.Title = playButton
 
 local titleHint = label(titlePage, "", 16, COLORS.dim, Enum.Font.Gotham, {
 	Position = UDim2.new(0, 0, 1, -30),
 })
 
--- Settings page ------------------------------------------------------------------------
-
-local settingsPage = page("Settings")
-pageHeader(settingsPage, "SETTINGS")
-
-local list = make("ScrollingFrame", {
-	Position = UDim2.fromOffset(20, 80),
-	Size = UDim2.new(1, -40, 1, -170),
-	BackgroundTransparency = 1,
-	BorderSizePixel = 0,
-	ScrollBarThickness = 6,
-	ScrollBarImageColor3 = COLORS.accent,
-	CanvasSize = UDim2.fromOffset(0, 0),
-	AutomaticCanvasSize = Enum.AutomaticSize.Y,
-	ScrollingDirection = Enum.ScrollingDirection.Y,
-	Selectable = false,
-}, settingsPage)
-make("UIListLayout", {
-	Padding = UDim.new(0, 8),
-	SortOrder = Enum.SortOrder.LayoutOrder,
-	HorizontalAlignment = Enum.HorizontalAlignment.Center,
-}, list)
-make("UIPadding", { PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }, list)
+-- Settings and Customize pages ------------------------------------------------------------
+-- Both are lists of < value > rows built from AOT_SettingsConfig.List:
+-- SETTINGS shows SettingsConfig.Sections, CUSTOMIZE shows CharacterSections.
 
 local rowRefreshers: { [string]: () -> () } = {}
-local firstSettingButton: GuiObject? = nil
 local order = 0
 
 local function nextOrder(): number
@@ -305,101 +294,172 @@ local function stepSetting(setting, direction: number)
 	local index = table.find(options, Settings.Get(setting.Key)) or 1
 	if setting.Format == "onoff" then
 		index = index % #options + 1 -- either arrow flips it
+	elseif setting.Format == "choice" then
+		index = (index - 1 + direction) % #options + 1 -- wraps around
 	else
 		index = math.clamp(index + direction, 1, #options)
 	end
 	Settings.Set(setting.Key, options[index])
 end
 
-for _, section in ipairs(SettingsConfig.Sections) do
-	label(list, string.upper(section), 18, COLORS.accent, Enum.Font.GothamBold, {
-		Size = UDim2.new(1, 0, 0, 30),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		LayoutOrder = nextOrder(),
-	})
-	for _, setting in ipairs(SettingsConfig.List) do
-		if setting.Section ~= section then
-			continue
-		end
-		local row = make("Frame", {
-			Name = setting.Key,
-			Size = UDim2.new(1, 0, 0, 56),
-			BackgroundColor3 = COLORS.panel,
-			BackgroundTransparency = 0.25,
-			LayoutOrder = nextOrder(),
-		}, list)
-		corner(row, 8)
-		label(row, setting.Label, 22, COLORS.text, Enum.Font.GothamMedium, {
-			Position = UDim2.fromOffset(18, 0),
-			Size = UDim2.new(1, -300, 1, 0),
-			TextXAlignment = Enum.TextXAlignment.Left,
-		})
-		local less = button(row, "<", UDim2.fromOffset(52, 44))
-		less.AnchorPoint = Vector2.new(1, 0.5)
-		less.Position = UDim2.new(1, -206, 0.5, 0)
-		local value = label(row, "", 22, COLORS.text, Enum.Font.GothamBold, {
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -66, 0.5, 0),
-			Size = UDim2.fromOffset(136, 44),
-		})
-		local more = button(row, ">", UDim2.fromOffset(52, 44))
-		more.AnchorPoint = Vector2.new(1, 0.5)
-		more.Position = UDim2.new(1, -8, 0.5, 0)
-		-- Left/right on the stick moves between < and >; up/down between rows.
-		less.NextSelectionRight = more
-		more.NextSelectionLeft = less
-
-		less.Activated:Connect(function()
-			stepSetting(setting, -1)
-		end)
-		more.Activated:Connect(function()
-			stepSetting(setting, 1)
-		end)
-		rowRefreshers[setting.Key] = function()
-			local current = Settings.Get(setting.Key)
-			value.Text = SettingsConfig.FormatValue(setting, current)
-			if setting.Format ~= "onoff" then
-				local index = table.find(setting.Options, current) or 1
-				less.TextTransparency = index == 1 and 0.7 or 0
-				more.TextTransparency = index == #setting.Options and 0.7 or 0
-			end
-		end
-		rowRefreshers[setting.Key]()
-		firstSettingButton = firstSettingButton or more
-	end
+local function inSections(setting, sections: { string }): boolean
+	return table.find(sections, setting.Section) ~= nil
 end
 
-local settingsFooter = make("Frame", {
-	Position = UDim2.new(0, 0, 1, -76),
-	Size = UDim2.new(1, 0, 0, 60),
-	BackgroundTransparency = 1,
-}, settingsPage)
-make("UIListLayout", {
-	FillDirection = Enum.FillDirection.Horizontal,
-	HorizontalAlignment = Enum.HorizontalAlignment.Center,
-	Padding = UDim.new(0, 16),
-	SortOrder = Enum.SortOrder.LayoutOrder,
-}, settingsFooter)
-local resetButton = button(settingsFooter, "RESET ALL", UDim2.fromOffset(220, 54), 1)
-resetButton.TextSize = 20
-local settingsBack = button(settingsFooter, "BACK", UDim2.fromOffset(220, 54), 2)
-defaultButtons.Settings = firstSettingButton or settingsBack
+-- Builds a list page. Returns the page, its first row button (controller
+-- default) and its BACK button.
+local function listPage(name: string, header: string, sections: { string }, parent: Instance?): (Frame, GuiObject?, TextButton)
+	local listPageFrame = page(name, parent)
+	pageHeader(listPageFrame, header)
+
+	local list = make("ScrollingFrame", {
+		Position = UDim2.fromOffset(20, 80),
+		Size = UDim2.new(1, -40, 1, -170),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 6,
+		ScrollBarImageColor3 = COLORS.accent,
+		CanvasSize = UDim2.fromOffset(0, 0),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		Selectable = false,
+	}, listPageFrame)
+	make("UIListLayout", {
+		Padding = UDim.new(0, 8),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+	}, list)
+	make("UIPadding", { PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }, list)
+
+	local firstButton: GuiObject? = nil
+	for _, section in ipairs(sections) do
+		label(list, string.upper(section), 18, COLORS.accent, Enum.Font.GothamBold, {
+			Size = UDim2.new(1, 0, 0, 30),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			LayoutOrder = nextOrder(),
+		})
+		for _, setting in ipairs(SettingsConfig.List) do
+			if setting.Section ~= section then
+				continue
+			end
+			local row = make("Frame", {
+				Name = setting.Key,
+				Size = UDim2.new(1, 0, 0, 56),
+				BackgroundColor3 = COLORS.panel,
+				BackgroundTransparency = 0.25,
+				LayoutOrder = nextOrder(),
+			}, list)
+			corner(row, 8)
+			label(row, setting.Label, 22, COLORS.text, Enum.Font.GothamMedium, {
+				Position = UDim2.fromOffset(18, 0),
+				Size = UDim2.new(1, -300, 1, 0),
+				TextXAlignment = Enum.TextXAlignment.Left,
+			})
+			local less = button(row, "<", UDim2.fromOffset(52, 44))
+			less.AnchorPoint = Vector2.new(1, 0.5)
+			less.Position = UDim2.new(1, -206, 0.5, 0)
+			local value = label(row, "", 22, COLORS.text, Enum.Font.GothamBold, {
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -66, 0.5, 0),
+				Size = UDim2.fromOffset(136, 44),
+				TextScaled = true,
+			})
+			make("UITextSizeConstraint", { MaxTextSize = 22 }, value)
+			local more = button(row, ">", UDim2.fromOffset(52, 44))
+			more.AnchorPoint = Vector2.new(1, 0.5)
+			more.Position = UDim2.new(1, -8, 0.5, 0)
+			-- Left/right on the stick moves between < and >; up/down between rows.
+			less.NextSelectionRight = more
+			more.NextSelectionLeft = less
+
+			less.Activated:Connect(function()
+				stepSetting(setting, -1)
+			end)
+			more.Activated:Connect(function()
+				stepSetting(setting, 1)
+			end)
+			rowRefreshers[setting.Key] = function()
+				local current = Settings.Get(setting.Key)
+				value.Text = SettingsConfig.FormatValue(setting, current)
+				if setting.Format ~= "onoff" and setting.Format ~= "choice" then
+					local index = table.find(setting.Options, current) or 1
+					less.TextTransparency = index == 1 and 0.7 or 0
+					more.TextTransparency = index == #setting.Options and 0.7 or 0
+				end
+			end
+			rowRefreshers[setting.Key]()
+			firstButton = firstButton or more
+		end
+	end
+
+	local footer = make("Frame", {
+		Position = UDim2.new(0, 0, 1, -76),
+		Size = UDim2.new(1, 0, 0, 60),
+		BackgroundTransparency = 1,
+	}, listPageFrame)
+	make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		Padding = UDim.new(0, 16),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}, footer)
+	local resetButton = button(footer, "RESET", UDim2.fromOffset(200, 54), 1)
+	resetButton.TextSize = 20
+	local backButton = button(footer, "BACK", UDim2.fromOffset(200, 54), 2)
+
+	-- RESET puts back the defaults of this page's settings only.
+	resetButton.Activated:Connect(function()
+		local tenFoot = GuiService:IsTenFootInterface()
+		for _, setting in ipairs(SettingsConfig.List) do
+			if inSections(setting, sections) then
+				local default = setting.Default
+				if tenFoot and setting.ConsoleDefault ~= nil then
+					default = setting.ConsoleDefault
+				end
+				Settings.Set(setting.Key, default)
+			end
+		end
+	end)
+
+	defaultButtons[name] = firstButton or backButton
+	return listPageFrame, firstButton, backButton
+end
+
+local _, _, settingsBack = listPage("Settings", "SETTINGS", SettingsConfig.Sections)
+
+-- The CUSTOMIZE panel sits on the right of the screen (not in the centred
+-- menu) so the character can be seen on the left.
+local CUSTOMIZE_WIDTH, CUSTOMIZE_HEIGHT = 540, 600
+local customizeHolder = make("Frame", {
+	Name = "CustomizePanel",
+	AnchorPoint = Vector2.new(1, 0.5),
+	Position = UDim2.new(1, -24, 0.5, 0),
+	Size = UDim2.fromOffset(CUSTOMIZE_WIDTH, CUSTOMIZE_HEIGHT),
+	BackgroundColor3 = COLORS.backdrop,
+	BackgroundTransparency = 0.25,
+	Visible = false,
+}, gui)
+corner(customizeHolder, 12)
+local customizeScale = make("UIScale", {}, customizeHolder)
+local function fitCustomize()
+	local viewport = camera.ViewportSize
+	customizeScale.Scale = math.clamp(math.min(viewport.X * 0.5 / CUSTOMIZE_WIDTH, viewport.Y * 0.9 / CUSTOMIZE_HEIGHT), 0.45, 1.4)
+end
+camera:GetPropertyChangedSignal("ViewportSize"):Connect(fitCustomize)
+fitCustomize()
+
+local customizePage, _, customizeBack = listPage("Customize", "CUSTOMIZE", SettingsConfig.CharacterSections, customizeHolder)
+customizePage.Position = UDim2.fromOffset(0, 12)
+customizePage.Size = UDim2.new(1, 0, 1, -12)
+label(customizePage, "Changes show on your character straight away.", 15, COLORS.dim, Enum.Font.Gotham, {
+	Position = UDim2.new(0, 0, 1, -100),
+	Size = UDim2.new(1, 0, 0, 20),
+})
 
 Settings.Changed:Connect(function(key)
 	local refresh = rowRefreshers[key]
 	if refresh then
 		refresh()
-	end
-end)
-
-resetButton.Activated:Connect(function()
-	local tenFoot = GuiService:IsTenFootInterface()
-	for _, setting in ipairs(SettingsConfig.List) do
-		local default = setting.Default
-		if tenFoot and setting.ConsoleDefault ~= nil then
-			default = setting.ConsoleDefault
-		end
-		Settings.Set(setting.Key, default)
 	end
 end)
 
@@ -547,6 +607,52 @@ local function stopOrbit()
 	end
 end
 
+-- CUSTOMIZE camera: looks at the player's own character.
+
+local previewing = false
+
+local function startPreview(): boolean
+	if previewing then
+		return true
+	end
+	local character = player.Character
+	local rootPart = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not rootPart then
+		return false
+	end
+	previewing = true
+	RunService:BindToRenderStep("AOT_PreviewCamera", Enum.RenderPriority.Camera.Value + 3, function()
+		local current = player.Character
+		local part = current and current:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not part then
+			return
+		end
+		local frame = part.CFrame
+		local position = frame.Position + frame.LookVector * PREVIEW_DISTANCE + frame.UpVector * PREVIEW_HEIGHT
+		local target = frame.Position + frame.UpVector * 1 - frame.RightVector * PREVIEW_SIDE
+		camera.CameraType = Enum.CameraType.Scriptable
+		camera.CFrame = CFrame.lookAt(position, target)
+	end)
+	return true
+end
+
+local function stopPreview()
+	if not previewing then
+		return
+	end
+	previewing = false
+	RunService:UnbindFromRenderStep("AOT_PreviewCamera")
+	if firstTime then
+		return -- the title flight takes the camera back
+	end
+	camera.CameraType = Enum.CameraType.Custom
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		camera.CameraSubject = humanoid
+	end
+end
+
 -- Open / close and navigation ----------------------------------------------------------------
 
 local function selectDefault()
@@ -566,9 +672,32 @@ end
 
 local function showPage(name: string)
 	ignoreDeselectUntil = os.clock() + 0.3
+	local customizing = name == "Customize"
+	if customizing and not startPreview() then
+		return -- no character yet: stay where we are
+	end
 	currentPage = name
 	for pageName, frame in pairs(pages) do
 		frame.Visible = pageName == name
+	end
+	customizeHolder.Visible = customizing
+	root.Visible = not customizing
+	if customizing then
+		if orbiting then
+			RunService:UnbindFromRenderStep("AOT_MenuCamera")
+			orbiting = false
+		end
+		backdrop.BackgroundTransparency = 1
+		TweenService:Create(blur, TweenInfo.new(0.2), { Size = 0 }):Play()
+	else
+		stopPreview()
+		if firstTime then
+			startOrbit()
+		end
+		if isOpen then
+			backdrop.BackgroundTransparency = firstTime and 0.55 or 0.4
+			TweenService:Create(blur, TweenInfo.new(0.2), { Size = firstTime and 8 or 14 }):Play()
+		end
 	end
 	selectDefault()
 end
@@ -579,6 +708,9 @@ local function closeMenu()
 	end
 	isOpen = false
 	ignoreDeselectUntil = os.clock() + 0.3
+	if currentPage == "Customize" then
+		showPage("Title")
+	end
 	if firstTime then
 		firstTime = false
 		stopOrbit()
@@ -625,6 +757,9 @@ local function back()
 end
 
 playButton.Activated:Connect(closeMenu)
+customizeButton.Activated:Connect(function()
+	showPage("Customize")
+end)
 settingsButton.Activated:Connect(function()
 	showPage("Settings")
 end)
@@ -632,6 +767,7 @@ controlsButton.Activated:Connect(function()
 	showPage("Controls")
 end)
 settingsBack.Activated:Connect(back)
+customizeBack.Activated:Connect(back)
 controlsBack.Activated:Connect(back)
 menuButton.Activated:Connect(openMenu)
 

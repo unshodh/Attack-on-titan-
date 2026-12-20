@@ -47,6 +47,8 @@ local Config = {
 	LowGasFraction = 0.15,
 
 	-- Names from other systems ---------------------------------------------------
+	NapeMarkers = true, -- white diamond over each living Titan's nape
+	NapeMarkerDistance = 180, -- studs; hidden beyond this
 	TitanTag = "AOT_Titan",
 	DummyAttribute = "AOT_TrainingDummy",
 	DeadAttribute = "AOT_Dead",

@@ -389,13 +389,13 @@ end)
 
 -- Titans --------------------------------------------------------------------------
 
-type TitanFx = { height: number, nextStep: number, leftFoot: boolean, napeSteam: ParticleEmitter? }
+type TitanFx = { height: number, nextStep: number, leftFoot: boolean, napeSteam: ParticleEmitter?, napeMarker: BillboardGui? }
 local titanFx: { [Model]: TitanFx } = setmetatable({}, { __mode = "k" }) :: any
 
 local function getTitanFx(titan: Model): TitanFx
 	local fx = titanFx[titan]
 	if not fx then
-		fx = { height = titan:GetExtentsSize().Y, nextStep = 0, leftFoot = false, napeSteam = nil }
+		fx = { height = titan:GetExtentsSize().Y, nextStep = 0, leftFoot = false, napeSteam = nil, napeMarker = nil }
 		titanFx[titan] = fx
 	end
 	return fx
@@ -441,6 +441,35 @@ local function updateTitans(now: number, localRoot: BasePart?)
 					footstep(titan, fx, localRoot)
 				end
 			end
+		end
+
+		-- White diamond over the nape: shows where to cut, through the body.
+		local napePart = titan:FindFirstChild(Config.NapePartName)
+		if napePart and napePart:IsA("BasePart") then
+			if not fx.napeMarker then
+				local marker = Instance.new("BillboardGui")
+				marker.Name = "AOT_NapeMarker"
+				marker.Size = UDim2.fromOffset(18, 18)
+				marker.AlwaysOnTop = true
+				marker.MaxDistance = Config.NapeMarkerDistance
+				marker.LightInfluence = 0
+				marker.Adornee = napePart
+				local diamond = Instance.new("Frame")
+				diamond.AnchorPoint = Vector2.new(0.5, 0.5)
+				diamond.Position = UDim2.fromScale(0.5, 0.5)
+				diamond.Size = UDim2.fromOffset(11, 11)
+				diamond.Rotation = 45
+				diamond.BackgroundColor3 = Color3.new(1, 1, 1)
+				diamond.BorderSizePixel = 0
+				diamond.Parent = marker
+				local stroke = Instance.new("UIStroke")
+				stroke.Color = Color3.new(0, 0, 0)
+				stroke.Thickness = 1.5
+				stroke.Parent = diamond
+				marker.Parent = napePart
+				fx.napeMarker = marker
+			end
+			fx.napeMarker.Enabled = Config.NapeMarkers and alive
 		end
 
 		if Config.NapeSteam then

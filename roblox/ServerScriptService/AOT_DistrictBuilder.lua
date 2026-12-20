@@ -17,8 +17,11 @@
 --     narrow alleys
 --   * supply stations: south Wall top, south avenue, plaza, east and west
 --   * a training yard with dummies in a block south-west of the centre
---   * graphics: Plaster/ClayRoofTiles/Limestone materials, windows, doors,
---     timber corner posts, and bloom, sun rays and colour grading
+--   * a forest of giant trees in the outer field (trunks and branches are
+--     hookable; the leaf canopies are visual only)
+--   * graphics: misty, cool morning light; Plaster/ClayRoofTiles/Limestone
+--     materials, windows, doors, timber corner posts; bloom, sun rays,
+--     depth blur and colour grading
 -- This is blockout geometry. Swap in modular meshes per
 -- docs/modular-wall-building-asset-specification.md as they are imported.
 
@@ -63,15 +66,17 @@ local DUMMY_SPAWN_TAG = "AOT_DummySpawn"
 
 -- Palette, after the Blender district blockout materials.
 local COLORS = {
-	wall = Color3.fromRGB(165, 156, 134), -- pale limestone
-	wallCap = Color3.fromRGB(170, 160, 138),
+	wall = Color3.fromRGB(178, 178, 172), -- pale grey stone
+	wallCap = Color3.fromRGB(190, 190, 184),
 	building = { Color3.fromRGB(196, 186, 162), Color3.fromRGB(181, 168, 140), Color3.fromRGB(205, 197, 178) },
 	timber = Color3.fromRGB(72, 46, 28),
 	roof = { Color3.fromRGB(128, 52, 34), Color3.fromRGB(110, 44, 30), Color3.fromRGB(96, 58, 44) },
-	road = Color3.fromRGB(92, 88, 80), -- worn cobblestone
+	road = Color3.fromRGB(100, 102, 106), -- worn grey cobblestone
 	plaza = Color3.fromRGB(120, 114, 100),
-	ground = Color3.fromRGB(108, 100, 78),
-	field = Color3.fromRGB(96, 120, 70),
+	ground = Color3.fromRGB(110, 106, 94),
+	field = Color3.fromRGB(84, 110, 70),
+	trunk = Color3.fromRGB(78, 70, 62),
+	leaves = Color3.fromRGB(50, 72, 56),
 	gateIron = Color3.fromRGB(38, 42, 44),
 	rubble = Color3.fromRGB(132, 124, 106),
 	crate = Color3.fromRGB(120, 86, 52),
@@ -431,6 +436,86 @@ local function buildBlocks(root: Instance, rng: Random)
 	end
 end
 
+-- Giant forest ----------------------------------------------------------------------
+-- Giant trees fill the outer field, with clearings around the Titan spawns
+-- and an open lane from the breach northward so Titans can walk in.
+
+local FOREST_SPACING = 90
+local FOREST_CLEARING_RADIUS = 75
+local FOREST_LANE_HALF_WIDTH = 60
+
+local function cylinderBetween(parent: Instance, name: string, a: Vector3, b: Vector3, diameter: number, color: Color3, material: Enum.Material): BasePart
+	local mid = (a + b) / 2
+	local length = (b - a).Magnitude
+	-- A cylinder's axis is its X axis; turn it to point from a to b.
+	local cframe = CFrame.lookAt(mid, b) * CFrame.Angles(0, math.pi / 2, 0)
+	local p = part(parent, name, Vector3.new(length, diameter, diameter), cframe, color, material)
+	p.Shape = Enum.PartType.Cylinder
+	return p
+end
+
+local function buildTree(parent: Instance, rng: Random, base: Vector3)
+	local model = Instance.new("Model")
+	model.Name = "AOT_GiantTree"
+	model.Parent = parent
+
+	local height = rng:NextNumber(160, 230)
+	local diameter = rng:NextNumber(14, 22)
+	local top = base + Vector3.new(0, height, 0)
+	local trunk = cylinderBetween(model, "Trunk", base - Vector3.new(0, 4, 0), top, diameter, COLORS.trunk, Enum.Material.Wood)
+	model.PrimaryPart = trunk
+
+	-- Roots flaring out at the base.
+	local turn = rng:NextNumber(0, math.pi * 2)
+	for i = 1, 4 do
+		local angle = turn + i * math.pi / 2 + rng:NextNumber(-0.3, 0.3)
+		local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		cylinderBetween(model, "Root", base + Vector3.new(0, diameter * 0.6, 0), base + out * diameter * 1.4 - Vector3.new(0, 1, 0), diameter * 0.35, COLORS.trunk, Enum.Material.Wood)
+	end
+
+	-- Thick branches: perches and hook points.
+	for i = 1, rng:NextInteger(3, 4) do
+		local angle = turn + i * 2.1 + rng:NextNumber(-0.4, 0.4)
+		local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		local start = base + Vector3.new(0, height * rng:NextNumber(0.5, 0.8), 0)
+		local finish = start + out * rng:NextNumber(30, 50) + Vector3.new(0, rng:NextNumber(10, 24), 0)
+		cylinderBetween(model, "Branch", start, finish, rng:NextNumber(3.5, 6), COLORS.trunk, Enum.Material.Wood)
+	end
+
+	-- Leaf canopy: big balls around the crown. Visual only, so players fly
+	-- through it and hooks pass it to reach the branches.
+	for i = 1, 4 do
+		local offset = i == 1 and Vector3.zero
+			or Vector3.new(rng:NextNumber(-30, 30), rng:NextNumber(-28, -6), rng:NextNumber(-30, 30))
+		local size = rng:NextNumber(55, 85)
+		local leaves = part(model, "Leaves", Vector3.new(size, size * 0.75, size), CFrame.new(top + offset), COLORS.leaves, Enum.Material.LeafyGrass)
+		leaves.Shape = Enum.PartType.Ball
+		leaves.CanCollide = false
+		leaves.CanQuery = false
+		leaves.CanTouch = false
+	end
+end
+
+local function buildForest(root: Instance, rng: Random, clearings: { Vector3 })
+	local forest = folder(root, "Forest")
+	local fieldSouth = -WALL_OUTER - 40 -- keep the foot of the Wall open
+	local fieldNorth = -WALL_OUTER - FIELD_DEPTH + 20
+	for x = -WALL_OUTER + 40, WALL_OUTER - 40, FOREST_SPACING do
+		for z = fieldSouth, fieldNorth, -FOREST_SPACING do
+			local spot = Vector3.new(x + rng:NextNumber(-25, 25), 0, z + rng:NextNumber(-25, 25))
+			local open = math.abs(spot.X) < FOREST_LANE_HALF_WIDTH
+			for _, clearing in ipairs(clearings) do
+				if (Vector3.new(spot.X, 0, spot.Z) - clearing).Magnitude < FOREST_CLEARING_RADIUS then
+					open = true
+				end
+			end
+			if not open then
+				buildTree(forest, rng, spot)
+			end
+		end
+	end
+end
+
 -- Gameplay markers and props ---------------------------------------------------------
 
 local function supplyStation(parent: Instance, name: string, position: Vector3)
@@ -528,19 +613,20 @@ local function lightingEffect(className: string, name: string, props: { [string]
 end
 
 local function setupLighting()
-	-- Warm late-afternoon sun, low enough for long shadows down the streets.
-	Lighting.ClockTime = 16.2
+	-- Misty, cool morning: soft light, thick blue-grey haze, long views that
+	-- fade into fog.
+	Lighting.ClockTime = 9.2
 	Lighting.GeographicLatitude = 35
-	Lighting.Brightness = 3
-	Lighting.ExposureCompensation = 0.15
-	Lighting.Ambient = Color3.fromRGB(60, 56, 54)
-	Lighting.OutdoorAmbient = Color3.fromRGB(120, 112, 104)
-	Lighting.ColorShift_Top = Color3.fromRGB(255, 236, 205)
-	Lighting.ColorShift_Bottom = Color3.fromRGB(40, 34, 30)
-	Lighting.EnvironmentDiffuseScale = 0.8
-	Lighting.EnvironmentSpecularScale = 0.6
+	Lighting.Brightness = 2.2
+	Lighting.ExposureCompensation = 0.1
+	Lighting.Ambient = Color3.fromRGB(70, 76, 86)
+	Lighting.OutdoorAmbient = Color3.fromRGB(128, 136, 150)
+	Lighting.ColorShift_Top = Color3.fromRGB(225, 232, 245)
+	Lighting.ColorShift_Bottom = Color3.fromRGB(30, 34, 40)
+	Lighting.EnvironmentDiffuseScale = 1
+	Lighting.EnvironmentSpecularScale = 0.5
 	Lighting.GlobalShadows = true
-	Lighting.ShadowSoftness = 0.15
+	Lighting.ShadowSoftness = 0.35
 
 	-- Keep a place's own Atmosphere if it has one.
 	local ownAtmosphere = false
@@ -551,21 +637,28 @@ local function setupLighting()
 	end
 	if not ownAtmosphere then
 		lightingEffect("Atmosphere", "AOT_Atmosphere", {
-			Density = 0.3,
-			Offset = 0.12,
-			Haze = 1.8,
-			Glare = 0.35,
-			Color = Color3.fromRGB(222, 206, 180),
-			Decay = Color3.fromRGB(128, 108, 92),
+			Density = 0.42,
+			Offset = 0.3,
+			Haze = 2.4,
+			Glare = 0.2,
+			Color = Color3.fromRGB(196, 206, 218),
+			Decay = Color3.fromRGB(108, 118, 132),
 		})
 	end
-	lightingEffect("BloomEffect", "AOT_Bloom", { Intensity = 0.6, Size = 28, Threshold = 1.6 })
-	lightingEffect("SunRaysEffect", "AOT_SunRays", { Intensity = 0.06, Spread = 0.7 })
+	lightingEffect("BloomEffect", "AOT_Bloom", { Intensity = 0.9, Size = 40, Threshold = 1.1 })
+	lightingEffect("SunRaysEffect", "AOT_SunRays", { Intensity = 0.12, Spread = 0.8 })
 	lightingEffect("ColorCorrectionEffect", "AOT_ColorGrade", {
-		Brightness = 0.02,
-		Contrast = 0.12,
-		Saturation = -0.08, -- slightly muted, like the anime's palette
-		TintColor = Color3.fromRGB(255, 246, 234),
+		Brightness = 0.03,
+		Contrast = 0.08,
+		Saturation = -0.18, -- muted, cool colours
+		TintColor = Color3.fromRGB(232, 240, 255),
+	})
+	-- Gentle blur on things far away, so distance melts into the mist.
+	lightingEffect("DepthOfFieldEffect", "AOT_DepthBlur", {
+		FarIntensity = 0.12,
+		FocusDistance = 80,
+		InFocusRadius = 150,
+		NearIntensity = 0,
 	})
 end
 
@@ -592,6 +685,13 @@ function Builder.Build(): Instance
 	buildWall(district, rng)
 	buildBlocks(district, rng)
 	buildGameplay(district)
+	local clearings = {}
+	for _, spawnMarker in ipairs(district.Gameplay:GetChildren()) do
+		if CollectionService:HasTag(spawnMarker, TITAN_SPAWN_TAG) and spawnMarker.Position.Z < -WALL_OUTER then
+			table.insert(clearings, Vector3.new(spawnMarker.Position.X, 0, spawnMarker.Position.Z))
+		end
+	end
+	buildForest(district, rng, clearings)
 	setupLighting()
 
 	local world = workspace:FindFirstChild("AOT_World") or Instance.new("Folder")

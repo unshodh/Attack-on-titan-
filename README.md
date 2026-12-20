@@ -74,7 +74,8 @@ Keep source files, implementation notes, setup instructions, and decisions in th
 
 **Playtest:** open [`build/AOT_Playtest.rbxlx`](build/AOT_Playtest.rbxlx) in Roblox Studio and follow [the playtest guide](docs/PLAYTEST.md). Rebuild it after script changes with `python3 tools/build_playtest_place.py`.
 
-- [ODM movement system (v1)](docs/odm-movement-system.md): grapple hooks, reeling, swinging, gas and boost, and placeholder gear on every character. Includes Studio install and test steps.
+- [ODM movement system (v1)](docs/odm-movement-system.md): grapple hooks, reeling, swinging, gas and boost. Includes Studio install and test steps.
+- [Character look, ODM gear and customization (v1)](docs/character-and-customization.md): uniform, part-built gear and harness, and the CUSTOMIZE menu page.
 - [Blade combat system (v1)](docs/blade-combat-system.md): nape cuts with speed-based damage, limb hits, blade durability and reloads, training dummies, and the Titan model convention.
 - [Titan AI system (v1)](docs/titan-ai-system.md): Pure and Abnormal Titans that wander, chase, grab and eat players, react to limb cuts and die from nape cuts. Includes spawning and placeholder giants until Titan models are imported.
 - [District 01 playable map (v2)](docs/district-01-playable-map.md): 1120-stud walled district with a breached gate, streets, rooftops, supply stations, training yard, Titan spawns and pathfinding, plus Future lighting, bloom, sun rays, colour grading and detailed materials.

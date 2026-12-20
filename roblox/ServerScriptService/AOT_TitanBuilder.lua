@@ -8,6 +8,9 @@
 -- Players:CreateHumanoidModelFromDescription, scaled up with Model:ScaleTo,
 -- with a Nape hit box welded behind the head. Placeholders are cached per
 -- type, so the slow rig creation happens once.
+-- Every placeholder Titan then gets its own look: a random flesh tone, messy
+-- hair in a random colour and style, and a huge grinning face with teeth,
+-- all built from parts welded to the head (no imported assets).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -111,6 +114,139 @@ local function buildPlaceholder(typeName: string, typeConfig): Model?
 	return model
 end
 
+-- Placeholder look ---------------------------------------------------------------
+
+local SKIN_TONES = {
+	Color3.fromRGB(226, 176, 146),
+	Color3.fromRGB(214, 162, 132),
+	Color3.fromRGB(200, 148, 118),
+	Color3.fromRGB(232, 190, 160),
+	Color3.fromRGB(186, 134, 106),
+}
+local HAIR_COLORS = {
+	Color3.fromRGB(46, 36, 30), -- dark brown
+	Color3.fromRGB(28, 26, 26), -- black
+	Color3.fromRGB(84, 64, 48), -- brown
+	Color3.fromRGB(70, 70, 72), -- grey
+	Color3.fromRGB(150, 96, 52), -- ginger
+}
+local MOUTH_COLOR = Color3.fromRGB(70, 22, 24)
+local TEETH_COLOR = Color3.fromRGB(240, 236, 222)
+local EYE_COLOR = Color3.fromRGB(245, 242, 236)
+local PUPIL_COLOR = Color3.fromRGB(24, 20, 20)
+
+local BODY_COLOR_PROPERTIES = { "HeadColor3", "TorsoColor3", "LeftArmColor3", "RightArmColor3", "LeftLegColor3", "RightLegColor3" }
+
+-- A decoration part welded to the head at `offset` (head space). Ignored by
+-- physics, hooks and blades.
+local function headPart(head: BasePart, name: string, size: Vector3, offset: CFrame, color: Color3, material: Enum.Material?, className: string?): BasePart
+	local p = Instance.new(className or "Part") :: BasePart
+	p.Name = name
+	p.Size = size
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Massless = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CFrame = head.CFrame * offset
+	local weld = Instance.new("Weld")
+	weld.Part0 = head
+	weld.Part1 = p
+	weld.C0 = offset
+	weld.Parent = p
+	p.Parent = head
+	return p
+end
+
+local function addFace(head: BasePart, rng: Random)
+	local s = head.Size
+	local front = -s.Z / 2 -- -Z is the face side
+	local skin = head.Color
+
+	-- Huge grin: a dark mouth, two rows of teeth and upturned corners.
+	local mouthWidth = s.X * rng:NextNumber(0.62, 0.78)
+	local mouthHeight = s.Y * rng:NextNumber(0.16, 0.24)
+	local mouthY = -s.Y * 0.2
+	headPart(head, "Mouth", Vector3.new(mouthWidth, mouthHeight, s.Z * 0.04), CFrame.new(0, mouthY, front), MOUTH_COLOR)
+	local teeth = 8
+	local toothWidth = mouthWidth / teeth
+	for row = -1, 1, 2 do
+		for i = 1, teeth do
+			local x = -mouthWidth / 2 + toothWidth * (i - 0.5)
+			local y = mouthY + row * (mouthHeight / 2 - mouthHeight * 0.17)
+			headPart(head, "Tooth", Vector3.new(toothWidth * 0.82, mouthHeight * 0.32, s.Z * 0.05), CFrame.new(x, y, front - s.Z * 0.005), TEETH_COLOR)
+		end
+	end
+	for side = -1, 1, 2 do
+		headPart(head, "GrinCorner", Vector3.new(s.X * 0.12, mouthHeight * 0.35, s.Z * 0.045),
+			CFrame.new(side * (mouthWidth / 2 + s.X * 0.04), mouthY + mouthHeight * 0.3, front) * CFrame.Angles(0, 0, side * math.rad(35)),
+			MOUTH_COLOR)
+	end
+
+	-- Small, staring eyes set wide, with heavy brows.
+	local eyeY = s.Y * 0.14
+	local eyeSize = s.X * rng:NextNumber(0.1, 0.15)
+	for side = -1, 1, 2 do
+		local x = side * s.X * 0.21
+		headPart(head, "Eye", Vector3.new(eyeSize, eyeSize * 0.8, s.Z * 0.04), CFrame.new(x, eyeY, front), EYE_COLOR)
+		headPart(head, "Pupil", Vector3.new(eyeSize * 0.38, eyeSize * 0.38, s.Z * 0.05), CFrame.new(x, eyeY, front - s.Z * 0.005), PUPIL_COLOR)
+		headPart(head, "Brow", Vector3.new(eyeSize * 1.5, s.Y * 0.04, s.Z * 0.05),
+			CFrame.new(x, eyeY + eyeSize * 0.8, front) * CFrame.Angles(0, 0, side * math.rad(rng:NextNumber(-12, 18))),
+			PUPIL_COLOR)
+	end
+
+	-- Nose: a small block in the skin colour.
+	headPart(head, "Nose", Vector3.new(s.X * 0.13, s.Y * 0.16, s.Z * 0.12), CFrame.new(0, s.Y * 0.0, front - s.Z * 0.04), skin)
+end
+
+local function addHair(head: BasePart, rng: Random)
+	local s = head.Size
+	if rng:NextNumber() < 0.15 then
+		return -- some Titans are bald
+	end
+	local color = HAIR_COLORS[rng:NextInteger(1, #HAIR_COLORS)]
+	-- Cap over the top and back of the head.
+	headPart(head, "HairCap", Vector3.new(s.X * 1.06, s.Y * 0.3, s.Z * 1.06), CFrame.new(0, s.Y * 0.4, s.Z * 0.03), color, Enum.Material.Sand)
+	headPart(head, "HairBack", Vector3.new(s.X * 1.04, s.Y * 0.55, s.Z * 0.2), CFrame.new(0, s.Y * 0.12, s.Z * 0.48), color, Enum.Material.Sand)
+	-- Messy tufts sticking out at random angles.
+	for _ = 1, rng:NextInteger(6, 10) do
+		local angle = rng:NextNumber(0, math.pi * 2)
+		local position = Vector3.new(math.cos(angle) * s.X * 0.42, s.Y * rng:NextNumber(0.38, 0.6), math.sin(angle) * s.Z * 0.42)
+		if position.Z < -s.Z * 0.3 then
+			position = Vector3.new(position.X, s.Y * 0.55, -s.Z * 0.3) -- keep the face clear
+		end
+		local tuft = rng:NextNumber(0.18, 0.3)
+		headPart(head, "HairTuft", Vector3.new(s.X * tuft, s.Y * tuft, s.Z * tuft * 1.4),
+			CFrame.new(position) * CFrame.Angles(rng:NextNumber(-0.7, 0.7), angle, rng:NextNumber(-0.7, 0.7)),
+			color, Enum.Material.Sand)
+	end
+end
+
+-- Gives a placeholder Titan its own skin tone, face and hair.
+local function decoratePlaceholder(model: Model)
+	local rng = Random.new()
+	local skin = SKIN_TONES[rng:NextInteger(1, #SKIN_TONES)]
+	local bodyColors = model:FindFirstChildOfClass("BodyColors")
+	if bodyColors then
+		for _, property in ipairs(BODY_COLOR_PROPERTIES) do
+			(bodyColors :: any)[property] = skin
+		end
+	end
+	for _, descendant in ipairs(model:GetDescendants()) do
+		if descendant:IsA("BasePart") and descendant.Name ~= "HumanoidRootPart" and descendant.Name ~= Config.NapePartName then
+			descendant.Color = skin
+		end
+	end
+	local head = model:FindFirstChild("Head")
+	if head and head:IsA("BasePart") then
+		addFace(head, rng)
+		addHair(head, rng)
+	end
+end
+
 -- Settings every Titan gets, imported or placeholder.
 local function prepare(model: Model, typeName: string, typeConfig)
 	model.Name = "Titan_" .. typeName
@@ -143,6 +279,7 @@ function Builder.Create(typeName: string): Model?
 	end
 
 	local source = findImportedTemplate(typeName)
+	local isPlaceholder = source == nil
 	if not source then
 		source = placeholderCache[typeName]
 		if not source then
@@ -155,6 +292,9 @@ function Builder.Create(typeName: string): Model?
 	end
 
 	local model = source:Clone()
+	if isPlaceholder then
+		decoratePlaceholder(model)
+	end
 	prepare(model, typeName, typeConfig)
 	return model
 end

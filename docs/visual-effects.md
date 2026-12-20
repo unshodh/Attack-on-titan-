@@ -29,6 +29,7 @@ This step also updated these earlier files. Re-copy them, or just use the rebuil
 | **Hook shake** (light) | you | your own hooks biting |
 | **Grab vignette**: pulsing red screen edges | you | being held by a titan |
 | **Low-gas vignette**: orange screen edges | you | gas below 15% |
+| **Nape marker**: a small white diamond on the titan's nape | you | living titans within 180 studs (`NapeMarkers`, `NapeMarkerDistance`) |
 
 The earlier systems already had cables, cut steam, titan death steam and the field-of-view widening with speed. All of that is unchanged.
 

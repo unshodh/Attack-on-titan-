@@ -59,7 +59,7 @@ local Config = {
 	CableWidth = 0.12,
 	CableColor = Color3.fromRGB(40, 40, 44),
 	-- Where the cables leave from: the hip launchers (falls back to the hands).
-	LeftCableAttachment = "AOT_LeftCableOrigin", -- on the hip launcher; added by AOT_ODMGear
+	LeftCableAttachment = "AOT_LeftCableOrigin", -- on the hip launcher; added by AOT_CharacterBuilder
 	LeftCableBodyPart = "LowerTorso",
 	RightCableAttachment = "AOT_RightCableOrigin",
 	RightCableBodyPart = "LowerTorso",

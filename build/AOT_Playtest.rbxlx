@@ -71,7 +71,7 @@ local Config = {
 	CableWidth = 0.12,
 	CableColor = Color3.fromRGB(40, 40, 44),
 	-- Where the cables leave from: the hip launchers (falls back to the hands).
-	LeftCableAttachment = "AOT_LeftCableOrigin", -- on the hip launcher; added by AOT_ODMGear
+	LeftCableAttachment = "AOT_LeftCableOrigin", -- on the hip launcher; added by AOT_CharacterBuilder
 	LeftCableBodyPart = "LowerTorso",
 	RightCableAttachment = "AOT_RightCableOrigin",
 	RightCableBodyPart = "LowerTorso",
@@ -366,7 +366,7 @@ local Config = {
 	-- after the type ("Pure", "Abnormal"). They must be R15 Humanoid models
 	-- with a "Nape" part. When missing, a placeholder R15 giant is generated.
 	TemplateFolderPath = { "AOT_ServerAssets", "Titans" },
-	ShowPlaceholderNape = true, -- tint the placeholder nape so it can be found
+	ShowPlaceholderNape = false, -- tint the placeholder nape box (players see a white diamond marker instead)
 
 	-- AI ---------------------------------------------------------------------
 	TickSeconds = 0.1, -- decision rate for every Titan
@@ -649,6 +649,8 @@ local Config = {
 	LowGasFraction = 0.15,
 
 	-- Names from other systems ---------------------------------------------------
+	NapeMarkers = true, -- white diamond over each living Titan's nape
+	NapeMarkerDistance = 180, -- studs; hidden beyond this
 	TitanTag = "AOT_Titan",
 	DummyAttribute = "AOT_TrainingDummy",
 	DeadAttribute = "AOT_Dead",
@@ -921,10 +923,31 @@ export type Setting = {
 	Options: { any },
 	Default: any,
 	ConsoleDefault: any?, -- used instead of Default on Xbox / 10-foot screens
-	Format: string, -- "percent" or "onoff"
+	Format: string, -- "percent", "onoff" or "choice" (labels in OptionLabels)
+	OptionLabels: { string }?,
 }
 
+-- Sections shown on the SETTINGS page; CharacterSections on CUSTOMIZE.
 SettingsConfig.Sections = { "Audio", "Visuals", "Controller" }
+SettingsConfig.CharacterSections = { "Character" }
+
+-- Character appearance (applied by AOT_CharacterService on the server).
+SettingsConfig.SkinTones = {
+	Color3.fromRGB(255, 224, 196),
+	Color3.fromRGB(241, 200, 168),
+	Color3.fromRGB(226, 180, 142),
+	Color3.fromRGB(204, 152, 112),
+	Color3.fromRGB(176, 122, 86),
+	Color3.fromRGB(140, 94, 64),
+	Color3.fromRGB(106, 70, 48),
+	Color3.fromRGB(78, 52, 38),
+}
+SettingsConfig.Regiments = {
+	Survey = { Label = "Survey Corps", Cloak = Color3.fromRGB(46, 76, 54) },
+	Garrison = { Label = "Garrison", Cloak = Color3.fromRGB(116, 40, 40) },
+	Police = { Label = "Military Police", Cloak = Color3.fromRGB(40, 60, 64) },
+	Cadet = { Label = "Cadet Corps", Cloak = nil }, -- cadets have no cloak
+}
 
 SettingsConfig.List = {
 	{ Key = "MusicVolume", Label = "Music volume", Section = "Audio", Options = PERCENT_10, Default = 100, Format = "percent" },
@@ -938,6 +961,16 @@ SettingsConfig.List = {
 	{ Key = "AimAssist", Label = "Hook aim assist", Section = "Controller", Options = ON_OFF, Default = true, Format = "onoff" },
 	{ Key = "Rumble", Label = "Rumble", Section = "Controller", Options = ON_OFF, Default = true, Format = "onoff" },
 	{ Key = "ControllerHints", Label = "Button hints", Section = "Controller", Options = ON_OFF, Default = true, Format = "onoff" },
+
+	{ Key = "Outfit", Label = "Outfit", Section = "Character", Options = { "Uniform", "Avatar" }, Default = "Uniform", Format = "choice",
+		OptionLabels = { "Uniform", "My avatar" } },
+	{ Key = "SkinTone", Label = "Skin tone", Section = "Character", Options = { 0, 1, 2, 3, 4, 5, 6, 7, 8 }, Default = 0, Format = "choice",
+		OptionLabels = { "My avatar", "Tone 1", "Tone 2", "Tone 3", "Tone 4", "Tone 5", "Tone 6", "Tone 7", "Tone 8" } },
+	{ Key = "Regiment", Label = "Regiment", Section = "Character", Options = { "Survey", "Garrison", "Police", "Cadet" }, Default = "Survey", Format = "choice",
+		OptionLabels = { "Survey Corps", "Garrison", "Military Police", "Cadets" } },
+	{ Key = "Cloak", Label = "Cloak", Section = "Character", Options = ON_OFF, Default = false, Format = "onoff" },
+	{ Key = "Hair", Label = "Hair and hats", Section = "Character", Options = { "Avatar", "None" }, Default = "Avatar", Format = "choice",
+		OptionLabels = { "My avatar's", "None" } },
 } :: { Setting }
 
 local byKey: { [string]: Setting } = {}
@@ -950,6 +983,19 @@ function SettingsConfig.Find(key: any): Setting?
 		return nil
 	end
 	return byKey[key]
+end
+
+-- The value to use for a player: their saved choice, or the default.
+function SettingsConfig.ValueFor(player: Player, key: string): any
+	local setting = SettingsConfig.Find(key)
+	if not setting then
+		return nil
+	end
+	local saved = player:GetAttribute(SettingsConfig.AttributePrefix .. key)
+	if saved ~= nil and table.find(setting.Options, saved) then
+		return saved
+	end
+	return setting.Default
 end
 
 function SettingsConfig.IsValid(key: any, value: any): boolean
@@ -973,6 +1019,9 @@ end
 function SettingsConfig.FormatValue(setting: Setting, value: any): string
 	if setting.Format == "onoff" then
 		return value and "On" or "Off"
+	elseif setting.Format == "choice" then
+		local index = table.find(setting.Options, value)
+		return (index and setting.OptionLabels and setting.OptionLabels[index]) or tostring(value)
 	end
 	return tostring(value) .. "%"
 end
@@ -1270,7 +1319,7 @@ local function createCable(state: PlayerState, side: string, anchor: Attachment)
 	local bodyPart = state.character:FindFirstChild(bodyPartName)
 	local handAttachment = bodyPart and bodyPart:FindFirstChild(attachmentName)
 	if not handAttachment or not handAttachment:IsA("Attachment") then
-		-- No hip launcher (AOT_ODMGear missing): fall back to the hand.
+		-- No hip launcher (no AOT_CharacterService gear): fall back to the hand.
 		local hand = state.character:FindFirstChild(side .. "Hand")
 		handAttachment = hand and hand:FindFirstChild(side .. "GripAttachment")
 	end
@@ -1545,54 +1594,68 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000014">
+		<Item class="ModuleScript" referent="RBX00000014">
 			<Properties>
-				<string name="Name">AOT_ODMGear</string>
-				<ProtectedString name="Source">-- AOT placeholder ODM gear: visible gear on every character, built from Parts.
--- Script: ServerScriptService/AOT_ODMGear
--- Requires: ReplicatedStorage/AOT_Shared/AOT_ODMConfig, AOT_CombatConfig
+				<string name="Name">AOT_CharacterBuilder</string>
+				<ProtectedString name="Source">-- AOT character builder: ODM gear, harness, uniform and cloak from Parts.
+-- ModuleScript: ServerScriptService/AOT_CharacterBuilder
+-- Requires: ReplicatedStorage/AOT_Shared/AOT_ODMConfig, AOT_CombatConfig,
+--           AOT_SettingsConfig
+-- Used by AOT_CharacterService.
 --
--- Until the real ODM model is made in Blender and imported, every R15
--- character gets simple blockout gear welded to its body parts:
---   * belt, back motor unit and two gas tanks
---   * a hook launcher on each hip (the cables shoot from these)
---   * a blade box hanging beside each thigh
---   * a grip and blade in each hand (blades vanish while dull or reloading)
--- All parts are massless and non-colliding, so they never change movement,
--- and CanQuery = false, so hooks and slashes ignore them.
+--   Builder.BuildGear(character)              gear + harness, once per spawn
+--   Builder.ApplyAppearance(character, look)  uniform, skin, cloak, hair;
+--                                             safe to call again on changes
 --
--- It also adds the cable origin Attachments (AOT_LeftCableOrigin and
--- AOT_RightCableOrigin on LowerTorso) that AOT_ODMMovementServer draws the
--- cables from. Those are added even when real gear is imported.
---
--- Real gear: once ServerStorage/AOT_ServerAssets/ODM exists (see
--- AOT_ODMEquipmentService), the placeholder parts are skipped.
+-- Everything is blockout geometry until real models are made in Blender:
+-- massless, non-colliding parts welded to R15 body parts, ignored by hooks
+-- and blades (CanQuery = false).
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local shared = ReplicatedStorage:WaitForChild("AOT_Shared")
 local ODMConfig = require(shared:WaitForChild("AOT_ODMConfig"))
 local CombatConfig = require(shared:WaitForChild("AOT_CombatConfig"))
+local SettingsConfig = require(shared:WaitForChild("AOT_SettingsConfig"))
 
-local GEAR_FOLDER_NAME = "AOT_ODMGear"
+local Builder = {}
+
+local GEAR_FOLDER = "AOT_ODMGear"
+local CLOAK_FOLDER = "AOT_Cloak"
+local UNIFORM_FOLDER = "AOT_UniformParts"
+local STORED_FOLDER = "AOT_StoredClothes" -- avatar clothes kept here while in uniform
+local ORIGINAL_COLOR = "AOT_OriginalColor"
+local ORIGINAL_TRANSPARENCY = "AOT_OriginalTransparency"
 
 local COLORS = {
-	metal = Color3.fromRGB(132, 138, 144),
-	darkMetal = Color3.fromRGB(62, 64, 68),
-	leather = Color3.fromRGB(74, 50, 32),
+	metal = Color3.fromRGB(176, 180, 184),
+	darkMetal = Color3.fromRGB(70, 72, 76),
+	trim = Color3.fromRGB(110, 114, 118),
+	leather = Color3.fromRGB(92, 60, 38),
 	blade = Color3.fromRGB(214, 220, 226),
-	grip = Color3.fromRGB(38, 38, 42),
+	grip = Color3.fromRGB(40, 40, 44),
+	-- Uniform
+	jacket = Color3.fromRGB(176, 150, 104),
+	shirt = Color3.fromRGB(228, 226, 218),
+	trousers = Color3.fromRGB(222, 218, 206),
+	boots = Color3.fromRGB(58, 40, 30),
 }
 
-local function hasImportedGear(): boolean
-	local assets = ServerStorage:FindFirstChild("AOT_ServerAssets")
-	return assets ~= nil and assets:FindFirstChild("ODM") ~= nil
+-- Helpers ------------------------------------------------------------------------
+
+local function folder(character: Model, name: string): Folder
+	local existing = character:FindFirstChild(name)
+	if existing then
+		existing:Destroy()
+	end
+	local f = Instance.new("Folder")
+	f.Name = name
+	return f
 end
 
--- A massless, non-colliding part welded to `base` at `offset` (in base space).
-local function gearPart(folder: Instance, base: BasePart, name: string, size: Vector3, offset: CFrame, color: Color3, material: Enum.Material, shape: Enum.PartType?): Part
+-- A massless, non-colliding part welded to `base` at `offset` (base space).
+local function weldPart(parent: Instance, base: BasePart, name: string, size: Vector3, offset: CFrame, color: Color3, material: Enum.Material, shape: Enum.PartType?): Part
 	local p = Instance.new("Part")
 	p.Name = name
 	p.Size = size
@@ -1609,15 +1672,77 @@ local function gearPart(folder: Instance, base: BasePart, name: string, size: Ve
 	p.CanQuery = false
 	p.CanTouch = false
 	p.CFrame = base.CFrame * offset
-
 	local weld = Instance.new("Weld")
 	weld.Part0 = base
 	weld.Part1 = p
 	weld.C0 = offset
 	weld.Parent = p
-
-	p.Parent = folder
+	p.Parent = parent
 	return p
+end
+
+local function bodyPart(character: Model, name: string): BasePart?
+	local p = character:FindFirstChild(name)
+	return (p and p:IsA("BasePart")) and p or nil
+end
+
+local function hasImportedGear(): boolean
+	local assets = ServerStorage:FindFirstChild("AOT_ServerAssets")
+	return assets ~= nil and assets:FindFirstChild("ODM") ~= nil
+end
+
+-- Gear ------------------------------------------------------------------------------
+
+-- A long blade box on one hip: the case, an end cap, four blade slots on the
+-- outer face, and a gas canister slung underneath.
+local function bladeBox(gear: Folder, lowerTorso: BasePart, side: number, halfWidth: number)
+	local sideName = side &lt; 0 and "Left" or "Right"
+	local base = CFrame.new(side * (halfWidth + 0.45), -0.85, 0.25) * CFrame.Angles(0.12, 0, 0)
+	local length, height, width = 2.6, 1.0, 0.46
+	weldPart(gear, lowerTorso, sideName .. "BladeBox", Vector3.new(width, height, length), base, COLORS.metal, Enum.Material.Metal)
+	weldPart(gear, lowerTorso, sideName .. "BoxCap", Vector3.new(width + 0.06, height + 0.06, 0.25), base * CFrame.new(0, 0, -length / 2 + 0.1), COLORS.trim, Enum.Material.Metal)
+	weldPart(gear, lowerTorso, sideName .. "BoxCapBack", Vector3.new(width + 0.06, height + 0.06, 0.2), base * CFrame.new(0, 0, length / 2 - 0.1), COLORS.trim, Enum.Material.Metal)
+	for slot = 1, 4 do
+		local y = -height / 2 + height * (slot - 0.5) / 4
+		weldPart(gear, lowerTorso, sideName .. "BladeSlot", Vector3.new(0.03, 0.05, length - 0.5), base * CFrame.new(side * (width / 2 + 0.01), y, 0), COLORS.darkMetal, Enum.Material.Metal)
+	end
+	-- Gas canister under the box (cylinder axis = X, turned to run front-back).
+	weldPart(gear, lowerTorso, sideName .. "GasCanister", Vector3.new(length - 0.3, 0.4, 0.4),
+		base * CFrame.new(0, -height / 2 - 0.22, 0.1) * CFrame.Angles(0, math.pi / 2, 0),
+		COLORS.metal, Enum.Material.Metal, Enum.PartType.Cylinder)
+	-- Strap from the belt down to the box.
+	weldPart(gear, lowerTorso, sideName .. "BoxStrap", Vector3.new(0.08, 0.7, 0.16), CFrame.new(side * (halfWidth + 0.2), -0.35, 0.15), COLORS.leather, Enum.Material.Leather)
+end
+
+local function harness(gear: Folder, character: Model)
+	local upperTorso = bodyPart(character, "UpperTorso")
+	if upperTorso then
+		local s = upperTorso.Size
+		local back = s.Z / 2 + 0.03
+		local front = -s.Z / 2 - 0.03
+		-- X across the back.
+		local diagonal = math.sqrt(s.X * s.X + s.Y * s.Y) * 0.9
+		local angle = math.atan2(s.Y, s.X)
+		for side = -1, 1, 2 do
+			weldPart(gear, upperTorso, "BackStrap", Vector3.new(diagonal, 0.18, 0.06), CFrame.new(0, 0, back) * CFrame.Angles(0, 0, side * angle), COLORS.leather, Enum.Material.Leather)
+		end
+		-- Two straps down the chest and one across it.
+		for side = -1, 1, 2 do
+			weldPart(gear, upperTorso, "ChestStrap", Vector3.new(0.16, s.Y, 0.06), CFrame.new(side * s.X * 0.24, 0, front), COLORS.leather, Enum.Material.Leather)
+		end
+		weldPart(gear, upperTorso, "ChestBand", Vector3.new(s.X * 0.6, 0.14, 0.06), CFrame.new(0, s.Y * 0.1, front - 0.01), COLORS.leather, Enum.Material.Leather)
+	end
+	-- Two bands round each thigh and one below each knee.
+	for _, legName in ipairs({ "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" }) do
+		local leg = bodyPart(character, legName)
+		if leg then
+			local s = leg.Size
+			local heights = legName:find("Upper") and { s.Y * 0.25, -s.Y * 0.2 } or { s.Y * 0.3 }
+			for _, y in ipairs(heights) do
+				weldPart(gear, leg, "LegStrap", Vector3.new(s.X + 0.06, 0.12, s.Z + 0.06), CFrame.new(0, y, 0), COLORS.leather, Enum.Material.Leather)
+			end
+		end
+	end
 end
 
 local function cableOrigin(lowerTorso: BasePart, name: string, position: Vector3)
@@ -1627,79 +1752,64 @@ local function cableOrigin(lowerTorso: BasePart, name: string, position: Vector3
 	attachment.Parent = lowerTorso
 end
 
-local function buildGear(character: Model)
-	local humanoid = character:WaitForChild("Humanoid", 10)
-	if not humanoid or humanoid.RigType ~= Enum.HumanoidRigType.R15 then
-		return
-	end
-	local lowerTorso = character:WaitForChild("LowerTorso", 10) :: BasePart?
-	local leftHand = character:WaitForChild("LeftHand", 10) :: BasePart?
-	local rightHand = character:WaitForChild("RightHand", 10) :: BasePart?
+function Builder.BuildGear(character: Model)
+	local lowerTorso = bodyPart(character, "LowerTorso")
+	local leftHand = bodyPart(character, "LeftHand")
+	local rightHand = bodyPart(character, "RightHand")
 	if not (lowerTorso and leftHand and rightHand) then
 		warn(("[AOT Gear] %s is missing R15 parts; no gear."):format(character.Name))
 		return
 	end
-
 	local hip = lowerTorso.Size
 	local halfWidth = hip.X / 2
 	local back = hip.Z / 2 -- +Z is the back of an R15 body part
 
-	-- Cable origins at the front of each hip launcher.
-	cableOrigin(lowerTorso, ODMConfig.LeftCableAttachment, Vector3.new(-(halfWidth + 0.15), 0.05, -0.3))
-	cableOrigin(lowerTorso, ODMConfig.RightCableAttachment, Vector3.new(halfWidth + 0.15, 0.05, -0.3))
-
+	-- Cables leave from the front of the hip launchers.
+	cableOrigin(lowerTorso, ODMConfig.LeftCableAttachment, Vector3.new(-(halfWidth + 0.18), 0.05, -0.35))
+	cableOrigin(lowerTorso, ODMConfig.RightCableAttachment, Vector3.new(halfWidth + 0.18, 0.05, -0.35))
 	if hasImportedGear() then
 		return
 	end
 
-	local old = character:FindFirstChild(GEAR_FOLDER_NAME)
-	if old then
-		old:Destroy()
-	end
-	local folder = Instance.new("Folder")
-	folder.Name = GEAR_FOLDER_NAME
+	local gear = folder(character, GEAR_FOLDER)
 
-	-- Belt and back unit.
-	gearPart(folder, lowerTorso, "Belt", Vector3.new(hip.X + 0.12, 0.28, hip.Z + 0.12), CFrame.new(0, 0, 0), COLORS.leather, Enum.Material.Leather)
-	gearPart(folder, lowerTorso, "MotorUnit", Vector3.new(0.9, 0.55, 0.35), CFrame.new(0, 0.05, back + 0.2), COLORS.darkMetal, Enum.Material.Metal)
-
-	for _, side in ipairs({ -1, 1 }) do
+	-- Belt, back motor unit and two small gas tanks.
+	weldPart(gear, lowerTorso, "Belt", Vector3.new(hip.X + 0.12, 0.3, hip.Z + 0.12), CFrame.new(0, 0.02, 0), COLORS.leather, Enum.Material.Leather)
+	weldPart(gear, lowerTorso, "MotorUnit", Vector3.new(1.0, 0.6, 0.4), CFrame.new(0, 0.05, back + 0.22), COLORS.darkMetal, Enum.Material.Metal)
+	weldPart(gear, lowerTorso, "MotorCover", Vector3.new(0.7, 0.4, 0.1), CFrame.new(0, 0.05, back + 0.45), COLORS.trim, Enum.Material.Metal)
+	for side = -1, 1, 2 do
 		local sideName = side &lt; 0 and "Left" or "Right"
-
-		-- Gas tank: a cylinder (axis = X) behind the hip, angled down and out.
-		gearPart(folder, lowerTorso, sideName .. "GasTank", Vector3.new(1.5, 0.34, 0.34),
-			CFrame.new(side * 0.45, -0.3, back + 0.38) * CFrame.Angles(0, 0, side * 0.35),
+		weldPart(gear, lowerTorso, sideName .. "GasTank", Vector3.new(1.3, 0.32, 0.32),
+			CFrame.new(side * 0.5, -0.3, back + 0.38) * CFrame.Angles(0, 0, side * 0.35),
 			COLORS.metal, Enum.Material.Metal, Enum.PartType.Cylinder)
-
-		-- Hook launcher: a short cylinder pointing forward on the hip.
-		gearPart(folder, lowerTorso, sideName .. "Launcher", Vector3.new(0.6, 0.26, 0.26),
-			CFrame.new(side * (halfWidth + 0.13), 0.05, 0) * CFrame.Angles(0, math.pi / 2, 0),
+		-- Hook launcher pointing forward on the hip.
+		weldPart(gear, lowerTorso, sideName .. "Launcher", Vector3.new(0.7, 0.28, 0.28),
+			CFrame.new(side * (halfWidth + 0.16), 0.05, -0.05) * CFrame.Angles(0, math.pi / 2, 0),
 			COLORS.darkMetal, Enum.Material.Metal, Enum.PartType.Cylinder)
-
-		-- Blade box beside the thigh, tilted slightly back.
-		gearPart(folder, lowerTorso, sideName .. "BladeBox", Vector3.new(0.3, 0.75, 1.7),
-			CFrame.new(side * (halfWidth + 0.32), -0.7, 0.15) * CFrame.Angles(0.15, 0, 0),
-			COLORS.metal, Enum.Material.Metal)
+		bladeBox(gear, lowerTorso, side, halfWidth)
 	end
 
-	-- Grips and blades. With the arm hanging down, a hand's -Z faces forward,
-	-- so the blades point forward from the fists.
+	harness(gear, character)
+
+	-- Grips with triggers, and blades. With the arm hanging down, a hand's -Z
+	-- faces forward, so the blades point forward from the fists.
 	for _, hand in ipairs({ leftHand, rightHand }) do
 		local sideName = hand == leftHand and "Left" or "Right"
-		gearPart(folder, hand, sideName .. "Grip", Vector3.new(0.22, 0.22, 0.7), CFrame.new(0, -0.05, 0), COLORS.grip, Enum.Material.Metal)
-		local blade = gearPart(folder, hand, sideName .. "Blade", Vector3.new(0.05, 0.3, 3.4), CFrame.new(0, -0.05, -0.35 - 1.7), COLORS.blade, Enum.Material.Metal)
+		weldPart(gear, hand, sideName .. "Grip", Vector3.new(0.24, 0.24, 0.75), CFrame.new(0, -0.05, 0), COLORS.grip, Enum.Material.Metal)
+		weldPart(gear, hand, sideName .. "Trigger", Vector3.new(0.08, 0.28, 0.22), CFrame.new(0, -0.2, -0.1), COLORS.darkMetal, Enum.Material.Metal)
+		local blade = weldPart(gear, hand, sideName .. "Blade", Vector3.new(0.05, 0.3, 3.4), CFrame.new(0, -0.05, -0.375 - 1.7), COLORS.blade, Enum.Material.Metal)
 		blade.Reflectance = 0.25
 		blade:SetAttribute("AOT_GearBlade", true)
 	end
 
-	folder.Parent = character
+	gear.Parent = character
 
 	-- Blades disappear while dull (durability 0) or reloading.
 	local function updateBlades()
 		local durability = character:GetAttribute(CombatConfig.DurabilityAttribute)
 		local reloading = character:GetAttribute(CombatConfig.ReloadingAttribute) == true
 		local visible = (typeof(durability) ~= "number" or durability &gt; 0) and not reloading
-		for _, child in ipairs(folder:GetChildren()) do
+		for _, child in ipairs(gear:GetChildren()) do
 			if child:GetAttribute("AOT_GearBlade") then
 				(child :: BasePart).Transparency = visible and 0 or 1
 			end
@@ -1710,12 +1820,281 @@ local function buildGear(character: Model)
 	updateBlades()
 end
 
+-- Appearance ------------------------------------------------------------------------
+
+export type Look = {
+	outfit: string, -- "Uniform" or "Avatar"
+	skinTone: number, -- 0 = keep the avatar's skin, 1..8 = SettingsConfig.SkinTones
+	regiment: string, -- key of SettingsConfig.Regiments
+	cloak: boolean,
+	hair: string, -- "Avatar" or "None"
+}
+
+local SKIN_PARTS = { Head = true, LeftHand = true, RightHand = true }
+local UNIFORM_COLORS = {
+	UpperTorso = COLORS.shirt,
+	LeftUpperArm = COLORS.jacket,
+	RightUpperArm = COLORS.jacket,
+	LeftLowerArm = COLORS.jacket,
+	RightLowerArm = COLORS.jacket,
+	LowerTorso = COLORS.trousers,
+	LeftUpperLeg = COLORS.trousers,
+	RightUpperLeg = COLORS.trousers,
+	LeftLowerLeg = COLORS.boots,
+	RightLowerLeg = COLORS.boots,
+	LeftFoot = COLORS.boots,
+	RightFoot = COLORS.boots,
+}
+local BODY_PARTS = {
+	"Head", "UpperTorso", "LowerTorso",
+	"LeftUpperArm", "LeftLowerArm", "LeftHand", "RightUpperArm", "RightLowerArm", "RightHand",
+	"LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot",
+}
+
+local function isLayeredClothing(accessory: Accessory): boolean
+	local handle = accessory:FindFirstChild("Handle")
+	return handle ~= nil and handle:FindFirstChildOfClass("WrapLayer") ~= nil
+end
+
+-- Clothes (Shirt, Pants, T-shirt, BodyColors, layered clothing) are moved into
+-- a folder while in uniform, where they don't render, and moved back after.
+local function storeClothes(character: Model, stored: Folder)
+	for _, child in ipairs(character:GetChildren()) do
+		if child:IsA("Clothing") or child:IsA("ShirtGraphic") or child:IsA("BodyColors")
+			or (child:IsA("Accessory") and isLayeredClothing(child))
+		then
+			child.Parent = stored
+		end
+	end
+end
+
+local function restoreClothes(character: Model, stored: Folder)
+	for _, child in ipairs(stored:GetChildren()) do
+		if child:IsA("Accessory") then
+			local humanoid = character:FindFirstChildOfClass("Humanoid")
+			if humanoid then
+				humanoid:AddAccessory(child)
+			end
+		else
+			child.Parent = character
+		end
+	end
+end
+
+local function rememberColor(part: BasePart)
+	if part:GetAttribute(ORIGINAL_COLOR) == nil then
+		part:SetAttribute(ORIGINAL_COLOR, part.Color)
+	end
+end
+
+local function buildUniformParts(character: Model)
+	local parts = folder(character, UNIFORM_FOLDER)
+	local upperTorso = bodyPart(character, "UpperTorso")
+	if upperTorso then
+		local s = upperTorso.Size
+		local front = -s.Z / 2 - 0.02
+		-- Open jacket: two front panels leaving the white shirt showing.
+		for side = -1, 1, 2 do
+			weldPart(parts, upperTorso, "JacketPanel", Vector3.new(s.X * 0.3, s.Y, 0.05), CFrame.new(side * s.X * 0.36, 0, front), COLORS.jacket, Enum.Material.Fabric)
+		end
+		-- Short jacket back, ending above the waist, and a collar.
+		weldPart(parts, upperTorso, "JacketBack", Vector3.new(s.X + 0.04, s.Y * 0.35, s.Z + 0.04), CFrame.new(0, s.Y * 0.33, 0), COLORS.jacket, Enum.Material.Fabric)
+		weldPart(parts, upperTorso, "Collar", Vector3.new(s.X * 0.55, 0.18, s.Z + 0.1), CFrame.new(0, s.Y / 2, 0.02), COLORS.jacket, Enum.Material.Fabric)
+	end
+	parts.Parent = character
+end
+
+local function buildCloak(character: Model, color: Color3)
+	local upperTorso = bodyPart(character, "UpperTorso")
+	local lowerTorso = bodyPart(character, "LowerTorso")
+	if not (upperTorso and lowerTorso) then
+		return
+	end
+	local cloak = folder(character, CLOAK_FOLDER)
+	local s = upperTorso.Size
+	local length = s.Y + lowerTorso.Size.Y + 1.4
+	-- Hangs from the shoulders, tilted back a little to clear the gear.
+	local top = CFrame.new(0, s.Y / 2, s.Z / 2 + 0.55)
+	weldPart(cloak, upperTorso, "Cloak", Vector3.new(s.X * 1.2, length, 0.1), top * CFrame.Angles(math.rad(-8), 0, 0) * CFrame.new(0, -length / 2, 0), color, Enum.Material.Fabric)
+	weldPart(cloak, upperTorso, "Hood", Vector3.new(s.X * 0.7, 0.35, 0.6), CFrame.new(0, s.Y / 2 + 0.05, s.Z / 2 + 0.2), color, Enum.Material.Fabric)
+	cloak.Parent = character
+end
+
+local function setHairVisible(character: Model, visible: boolean)
+	for _, accessory in ipairs(character:GetChildren()) do
+		if accessory:IsA("Accessory") and not isLayeredClothing(accessory) then
+			for _, descendant in ipairs(accessory:GetDescendants()) do
+				if descendant:IsA("BasePart") then
+					if descendant:GetAttribute(ORIGINAL_TRANSPARENCY) == nil then
+						descendant:SetAttribute(ORIGINAL_TRANSPARENCY, descendant.Transparency)
+					end
+					descendant.Transparency = visible and descendant:GetAttribute(ORIGINAL_TRANSPARENCY) or 1
+				end
+			end
+		end
+	end
+end
+
+function Builder.ApplyAppearance(character: Model, look: Look)
+	local stored = character:FindFirstChild(STORED_FOLDER)
+	if not stored then
+		stored = Instance.new("Folder")
+		stored.Name = STORED_FOLDER
+		stored.Parent = character
+	end
+
+	-- Remember every body part's own colour once, before changing anything.
+	for _, name in ipairs(BODY_PARTS) do
+		local p = bodyPart(character, name)
+		if p then
+			rememberColor(p)
+		end
+	end
+
+	local uniform = look.outfit == "Uniform"
+	if uniform then
+		storeClothes(character, stored)
+		buildUniformParts(character)
+	else
+		restoreClothes(character, stored)
+		local parts = character:FindFirstChild(UNIFORM_FOLDER)
+		if parts then
+			parts:Destroy()
+		end
+	end
+
+	local skin = SettingsConfig.SkinTones[look.skinTone]
+	local head = bodyPart(character, "Head")
+	local avatarSkin = head and head:GetAttribute(ORIGINAL_COLOR)
+	for _, name in ipairs(BODY_PARTS) do
+		local p = bodyPart(character, name)
+		if p then
+			local original = p:GetAttribute(ORIGINAL_COLOR) or p.Color
+			if SKIN_PARTS[name] then
+				p.Color = skin or original
+			elseif uniform then
+				p.Color = UNIFORM_COLORS[name] or original
+			elseif skin and original == avatarSkin then
+				p.Color = skin -- bare skin on the avatar (no clothing colour)
+			else
+				p.Color = original
+			end
+		end
+	end
+
+	local regiment = SettingsConfig.Regiments[look.regiment]
+	local cloakColor = regiment and regiment.Cloak
+	if look.cloak and cloakColor then
+		buildCloak(character, cloakColor)
+	else
+		local cloak = character:FindFirstChild(CLOAK_FOLDER)
+		if cloak then
+			cloak:Destroy()
+		end
+	end
+
+	setHairVisible(character, look.hair ~= "None")
+end
+
+return Builder
+</ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="Script" referent="RBX00000015">
+			<Properties>
+				<string name="Name">AOT_CharacterService</string>
+				<ProtectedString name="Source">-- AOT character service: gear and appearance on every character.
+-- Script: ServerScriptService/AOT_CharacterService
+-- Requires: ServerScriptService/AOT_CharacterBuilder,
+--           ReplicatedStorage/AOT_Shared/AOT_SettingsConfig
+--
+-- On every R15 spawn:
+--   * builds the ODM gear and harness (AOT_CharacterBuilder.BuildGear), which
+--     also adds the hip cable origins AOT_ODMMovementServer draws cables from
+--   * applies the player's CUSTOMIZE choices (outfit, skin tone, regiment
+--     cloak, hair) once their avatar has loaded
+-- Choices are the player's saved settings (Player attributes
+-- AOT_Setting_&lt;key&gt;, published by AOT_ProgressionService). When one changes,
+-- the look is reapplied straight away, without respawning.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local SettingsConfig = require(ReplicatedStorage:WaitForChild("AOT_Shared"):WaitForChild("AOT_SettingsConfig"))
+local Builder = require(script.Parent:WaitForChild("AOT_CharacterBuilder"))
+
+local LOOK_KEYS = { "Outfit", "SkinTone", "Regiment", "Cloak", "Hair" }
+local APPEARANCE_WAIT = 6 -- seconds to wait for the avatar to finish loading
+
+local function lookFor(player: Player)
+	return {
+		outfit = SettingsConfig.ValueFor(player, "Outfit"),
+		skinTone = SettingsConfig.ValueFor(player, "SkinTone"),
+		regiment = SettingsConfig.ValueFor(player, "Regiment"),
+		cloak = SettingsConfig.ValueFor(player, "Cloak"),
+		hair = SettingsConfig.ValueFor(player, "Hair"),
+	}
+end
+
+local function apply(player: Player, character: Model)
+	if player.Character ~= character or not character.Parent then
+		return
+	end
+	local ok, err = pcall(Builder.ApplyAppearance, character, lookFor(player))
+	if not ok then
+		warn(("[AOT Character] Could not apply %s's look: %s"):format(player.Name, tostring(err)))
+	end
+end
+
+local function setupCharacter(player: Player, character: Model)
+	local humanoid = character:WaitForChild("Humanoid", 10)
+	if not humanoid or humanoid.RigType ~= Enum.HumanoidRigType.R15 then
+		return
+	end
+	for _, name in ipairs({ "UpperTorso", "LowerTorso", "LeftHand", "RightHand" }) do
+		character:WaitForChild(name, 10)
+	end
+	local ok, err = pcall(Builder.BuildGear, character)
+	if not ok then
+		warn(("[AOT Character] Could not build gear for %s: %s"):format(player.Name, tostring(err)))
+	end
+
+	-- Wait for the avatar's clothes and accessories, so the uniform replaces
+	-- them and their colours are remembered correctly.
+	local deadline = os.clock() + APPEARANCE_WAIT
+	while not player:HasAppearanceLoaded() and os.clock() &lt; deadline and player.Character == character do
+		task.wait(0.1)
+	end
+	apply(player, character)
+
+	-- Accessories that arrive later (slow loads) get the same treatment.
+	local pending = false
+	character.ChildAdded:Connect(function(child)
+		if pending or not (child:IsA("Accessory") or child:IsA("Clothing") or child:IsA("ShirtGraphic") or child:IsA("BodyColors")) then
+			return
+		end
+		pending = true
+		task.delay(0.2, function()
+			pending = false
+			apply(player, character)
+		end)
+	end)
+end
+
 local function bindPlayer(player: Player)
 	player.CharacterAdded:Connect(function(character)
-		buildGear(character)
+		setupCharacter(player, character)
 	end)
+	for _, key in ipairs(LOOK_KEYS) do
+		player:GetAttributeChangedSignal(SettingsConfig.AttributePrefix .. key):Connect(function()
+			local character = player.Character
+			if character then
+				apply(player, character)
+			end
+		end)
+	end
 	if player.Character then
-		task.spawn(buildGear, player.Character)
+		task.spawn(setupCharacter, player, player.Character)
 	end
 end
 
@@ -1726,7 +2105,7 @@ end
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000015">
+		<Item class="Script" referent="RBX00000016">
 			<Properties>
 				<string name="Name">AOT_CombatServer</string>
 				<ProtectedString name="Source">-- AOT blade combat server.
@@ -2104,7 +2483,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000016">
+		<Item class="Script" referent="RBX00000017">
 			<Properties>
 				<string name="Name">AOT_TrainingDummyService</string>
 				<ProtectedString name="Source">-- AOT training dummies.
@@ -2246,7 +2625,7 @@ end
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000017">
+		<Item class="ModuleScript" referent="RBX00000018">
 			<Properties>
 				<string name="Name">AOT_TitanBuilder</string>
 				<ProtectedString name="Source">-- AOT Titan builder.
@@ -2259,6 +2638,9 @@ end
 -- Players:CreateHumanoidModelFromDescription, scaled up with Model:ScaleTo,
 -- with a Nape hit box welded behind the head. Placeholders are cached per
 -- type, so the slow rig creation happens once.
+-- Every placeholder Titan then gets its own look: a random flesh tone, messy
+-- hair in a random colour and style, and a huge grinning face with teeth,
+-- all built from parts welded to the head (no imported assets).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -2362,6 +2744,139 @@ local function buildPlaceholder(typeName: string, typeConfig): Model?
 	return model
 end
 
+-- Placeholder look ---------------------------------------------------------------
+
+local SKIN_TONES = {
+	Color3.fromRGB(226, 176, 146),
+	Color3.fromRGB(214, 162, 132),
+	Color3.fromRGB(200, 148, 118),
+	Color3.fromRGB(232, 190, 160),
+	Color3.fromRGB(186, 134, 106),
+}
+local HAIR_COLORS = {
+	Color3.fromRGB(46, 36, 30), -- dark brown
+	Color3.fromRGB(28, 26, 26), -- black
+	Color3.fromRGB(84, 64, 48), -- brown
+	Color3.fromRGB(70, 70, 72), -- grey
+	Color3.fromRGB(150, 96, 52), -- ginger
+}
+local MOUTH_COLOR = Color3.fromRGB(70, 22, 24)
+local TEETH_COLOR = Color3.fromRGB(240, 236, 222)
+local EYE_COLOR = Color3.fromRGB(245, 242, 236)
+local PUPIL_COLOR = Color3.fromRGB(24, 20, 20)
+
+local BODY_COLOR_PROPERTIES = { "HeadColor3", "TorsoColor3", "LeftArmColor3", "RightArmColor3", "LeftLegColor3", "RightLegColor3" }
+
+-- A decoration part welded to the head at `offset` (head space). Ignored by
+-- physics, hooks and blades.
+local function headPart(head: BasePart, name: string, size: Vector3, offset: CFrame, color: Color3, material: Enum.Material?, className: string?): BasePart
+	local p = Instance.new(className or "Part") :: BasePart
+	p.Name = name
+	p.Size = size
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Massless = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CFrame = head.CFrame * offset
+	local weld = Instance.new("Weld")
+	weld.Part0 = head
+	weld.Part1 = p
+	weld.C0 = offset
+	weld.Parent = p
+	p.Parent = head
+	return p
+end
+
+local function addFace(head: BasePart, rng: Random)
+	local s = head.Size
+	local front = -s.Z / 2 -- -Z is the face side
+	local skin = head.Color
+
+	-- Huge grin: a dark mouth, two rows of teeth and upturned corners.
+	local mouthWidth = s.X * rng:NextNumber(0.62, 0.78)
+	local mouthHeight = s.Y * rng:NextNumber(0.16, 0.24)
+	local mouthY = -s.Y * 0.2
+	headPart(head, "Mouth", Vector3.new(mouthWidth, mouthHeight, s.Z * 0.04), CFrame.new(0, mouthY, front), MOUTH_COLOR)
+	local teeth = 8
+	local toothWidth = mouthWidth / teeth
+	for row = -1, 1, 2 do
+		for i = 1, teeth do
+			local x = -mouthWidth / 2 + toothWidth * (i - 0.5)
+			local y = mouthY + row * (mouthHeight / 2 - mouthHeight * 0.17)
+			headPart(head, "Tooth", Vector3.new(toothWidth * 0.82, mouthHeight * 0.32, s.Z * 0.05), CFrame.new(x, y, front - s.Z * 0.005), TEETH_COLOR)
+		end
+	end
+	for side = -1, 1, 2 do
+		headPart(head, "GrinCorner", Vector3.new(s.X * 0.12, mouthHeight * 0.35, s.Z * 0.045),
+			CFrame.new(side * (mouthWidth / 2 + s.X * 0.04), mouthY + mouthHeight * 0.3, front) * CFrame.Angles(0, 0, side * math.rad(35)),
+			MOUTH_COLOR)
+	end
+
+	-- Small, staring eyes set wide, with heavy brows.
+	local eyeY = s.Y * 0.14
+	local eyeSize = s.X * rng:NextNumber(0.1, 0.15)
+	for side = -1, 1, 2 do
+		local x = side * s.X * 0.21
+		headPart(head, "Eye", Vector3.new(eyeSize, eyeSize * 0.8, s.Z * 0.04), CFrame.new(x, eyeY, front), EYE_COLOR)
+		headPart(head, "Pupil", Vector3.new(eyeSize * 0.38, eyeSize * 0.38, s.Z * 0.05), CFrame.new(x, eyeY, front - s.Z * 0.005), PUPIL_COLOR)
+		headPart(head, "Brow", Vector3.new(eyeSize * 1.5, s.Y * 0.04, s.Z * 0.05),
+			CFrame.new(x, eyeY + eyeSize * 0.8, front) * CFrame.Angles(0, 0, side * math.rad(rng:NextNumber(-12, 18))),
+			PUPIL_COLOR)
+	end
+
+	-- Nose: a small block in the skin colour.
+	headPart(head, "Nose", Vector3.new(s.X * 0.13, s.Y * 0.16, s.Z * 0.12), CFrame.new(0, s.Y * 0.0, front - s.Z * 0.04), skin)
+end
+
+local function addHair(head: BasePart, rng: Random)
+	local s = head.Size
+	if rng:NextNumber() &lt; 0.15 then
+		return -- some Titans are bald
+	end
+	local color = HAIR_COLORS[rng:NextInteger(1, #HAIR_COLORS)]
+	-- Cap over the top and back of the head.
+	headPart(head, "HairCap", Vector3.new(s.X * 1.06, s.Y * 0.3, s.Z * 1.06), CFrame.new(0, s.Y * 0.4, s.Z * 0.03), color, Enum.Material.Sand)
+	headPart(head, "HairBack", Vector3.new(s.X * 1.04, s.Y * 0.55, s.Z * 0.2), CFrame.new(0, s.Y * 0.12, s.Z * 0.48), color, Enum.Material.Sand)
+	-- Messy tufts sticking out at random angles.
+	for _ = 1, rng:NextInteger(6, 10) do
+		local angle = rng:NextNumber(0, math.pi * 2)
+		local position = Vector3.new(math.cos(angle) * s.X * 0.42, s.Y * rng:NextNumber(0.38, 0.6), math.sin(angle) * s.Z * 0.42)
+		if position.Z &lt; -s.Z * 0.3 then
+			position = Vector3.new(position.X, s.Y * 0.55, -s.Z * 0.3) -- keep the face clear
+		end
+		local tuft = rng:NextNumber(0.18, 0.3)
+		headPart(head, "HairTuft", Vector3.new(s.X * tuft, s.Y * tuft, s.Z * tuft * 1.4),
+			CFrame.new(position) * CFrame.Angles(rng:NextNumber(-0.7, 0.7), angle, rng:NextNumber(-0.7, 0.7)),
+			color, Enum.Material.Sand)
+	end
+end
+
+-- Gives a placeholder Titan its own skin tone, face and hair.
+local function decoratePlaceholder(model: Model)
+	local rng = Random.new()
+	local skin = SKIN_TONES[rng:NextInteger(1, #SKIN_TONES)]
+	local bodyColors = model:FindFirstChildOfClass("BodyColors")
+	if bodyColors then
+		for _, property in ipairs(BODY_COLOR_PROPERTIES) do
+			(bodyColors :: any)[property] = skin
+		end
+	end
+	for _, descendant in ipairs(model:GetDescendants()) do
+		if descendant:IsA("BasePart") and descendant.Name ~= "HumanoidRootPart" and descendant.Name ~= Config.NapePartName then
+			descendant.Color = skin
+		end
+	end
+	local head = model:FindFirstChild("Head")
+	if head and head:IsA("BasePart") then
+		addFace(head, rng)
+		addHair(head, rng)
+	end
+end
+
 -- Settings every Titan gets, imported or placeholder.
 local function prepare(model: Model, typeName: string, typeConfig)
 	model.Name = "Titan_" .. typeName
@@ -2394,6 +2909,7 @@ function Builder.Create(typeName: string): Model?
 	end
 
 	local source = findImportedTemplate(typeName)
+	local isPlaceholder = source == nil
 	if not source then
 		source = placeholderCache[typeName]
 		if not source then
@@ -2406,6 +2922,9 @@ function Builder.Create(typeName: string): Model?
 	end
 
 	local model = source:Clone()
+	if isPlaceholder then
+		decoratePlaceholder(model)
+	end
 	prepare(model, typeName, typeConfig)
 	return model
 end
@@ -2414,7 +2933,7 @@ return Builder
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000018">
+		<Item class="ModuleScript" referent="RBX00000019">
 			<Properties>
 				<string name="Name">AOT_TitanController</string>
 				<ProtectedString name="Source">-- AOT Titan AI controller.
@@ -2967,7 +3486,7 @@ return Controller
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000019">
+		<Item class="Script" referent="RBX0000001A">
 			<Properties>
 				<string name="Name">AOT_TitanService</string>
 				<ProtectedString name="Source">-- AOT Titan service.
@@ -3144,7 +3663,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX0000001A">
+		<Item class="ModuleScript" referent="RBX0000001B">
 			<Properties>
 				<string name="Name">AOT_DistrictBuilder</string>
 				<ProtectedString name="Source">-- AOT District 01 builder: the first playable map, built from Parts.
@@ -3166,8 +3685,11 @@ end)
 --     narrow alleys
 --   * supply stations: south Wall top, south avenue, plaza, east and west
 --   * a training yard with dummies in a block south-west of the centre
---   * graphics: Plaster/ClayRoofTiles/Limestone materials, windows, doors,
---     timber corner posts, and bloom, sun rays and colour grading
+--   * a forest of giant trees in the outer field (trunks and branches are
+--     hookable; the leaf canopies are visual only)
+--   * graphics: misty, cool morning light; Plaster/ClayRoofTiles/Limestone
+--     materials, windows, doors, timber corner posts; bloom, sun rays,
+--     depth blur and colour grading
 -- This is blockout geometry. Swap in modular meshes per
 -- docs/modular-wall-building-asset-specification.md as they are imported.
 
@@ -3212,15 +3734,17 @@ local DUMMY_SPAWN_TAG = "AOT_DummySpawn"
 
 -- Palette, after the Blender district blockout materials.
 local COLORS = {
-	wall = Color3.fromRGB(165, 156, 134), -- pale limestone
-	wallCap = Color3.fromRGB(170, 160, 138),
+	wall = Color3.fromRGB(178, 178, 172), -- pale grey stone
+	wallCap = Color3.fromRGB(190, 190, 184),
 	building = { Color3.fromRGB(196, 186, 162), Color3.fromRGB(181, 168, 140), Color3.fromRGB(205, 197, 178) },
 	timber = Color3.fromRGB(72, 46, 28),
 	roof = { Color3.fromRGB(128, 52, 34), Color3.fromRGB(110, 44, 30), Color3.fromRGB(96, 58, 44) },
-	road = Color3.fromRGB(92, 88, 80), -- worn cobblestone
+	road = Color3.fromRGB(100, 102, 106), -- worn grey cobblestone
 	plaza = Color3.fromRGB(120, 114, 100),
-	ground = Color3.fromRGB(108, 100, 78),
-	field = Color3.fromRGB(96, 120, 70),
+	ground = Color3.fromRGB(110, 106, 94),
+	field = Color3.fromRGB(84, 110, 70),
+	trunk = Color3.fromRGB(78, 70, 62),
+	leaves = Color3.fromRGB(50, 72, 56),
 	gateIron = Color3.fromRGB(38, 42, 44),
 	rubble = Color3.fromRGB(132, 124, 106),
 	crate = Color3.fromRGB(120, 86, 52),
@@ -3580,6 +4104,86 @@ local function buildBlocks(root: Instance, rng: Random)
 	end
 end
 
+-- Giant forest ----------------------------------------------------------------------
+-- Giant trees fill the outer field, with clearings around the Titan spawns
+-- and an open lane from the breach northward so Titans can walk in.
+
+local FOREST_SPACING = 90
+local FOREST_CLEARING_RADIUS = 75
+local FOREST_LANE_HALF_WIDTH = 60
+
+local function cylinderBetween(parent: Instance, name: string, a: Vector3, b: Vector3, diameter: number, color: Color3, material: Enum.Material): BasePart
+	local mid = (a + b) / 2
+	local length = (b - a).Magnitude
+	-- A cylinder's axis is its X axis; turn it to point from a to b.
+	local cframe = CFrame.lookAt(mid, b) * CFrame.Angles(0, math.pi / 2, 0)
+	local p = part(parent, name, Vector3.new(length, diameter, diameter), cframe, color, material)
+	p.Shape = Enum.PartType.Cylinder
+	return p
+end
+
+local function buildTree(parent: Instance, rng: Random, base: Vector3)
+	local model = Instance.new("Model")
+	model.Name = "AOT_GiantTree"
+	model.Parent = parent
+
+	local height = rng:NextNumber(160, 230)
+	local diameter = rng:NextNumber(14, 22)
+	local top = base + Vector3.new(0, height, 0)
+	local trunk = cylinderBetween(model, "Trunk", base - Vector3.new(0, 4, 0), top, diameter, COLORS.trunk, Enum.Material.Wood)
+	model.PrimaryPart = trunk
+
+	-- Roots flaring out at the base.
+	local turn = rng:NextNumber(0, math.pi * 2)
+	for i = 1, 4 do
+		local angle = turn + i * math.pi / 2 + rng:NextNumber(-0.3, 0.3)
+		local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		cylinderBetween(model, "Root", base + Vector3.new(0, diameter * 0.6, 0), base + out * diameter * 1.4 - Vector3.new(0, 1, 0), diameter * 0.35, COLORS.trunk, Enum.Material.Wood)
+	end
+
+	-- Thick branches: perches and hook points.
+	for i = 1, rng:NextInteger(3, 4) do
+		local angle = turn + i * 2.1 + rng:NextNumber(-0.4, 0.4)
+		local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		local start = base + Vector3.new(0, height * rng:NextNumber(0.5, 0.8), 0)
+		local finish = start + out * rng:NextNumber(30, 50) + Vector3.new(0, rng:NextNumber(10, 24), 0)
+		cylinderBetween(model, "Branch", start, finish, rng:NextNumber(3.5, 6), COLORS.trunk, Enum.Material.Wood)
+	end
+
+	-- Leaf canopy: big balls around the crown. Visual only, so players fly
+	-- through it and hooks pass it to reach the branches.
+	for i = 1, 4 do
+		local offset = i == 1 and Vector3.zero
+			or Vector3.new(rng:NextNumber(-30, 30), rng:NextNumber(-28, -6), rng:NextNumber(-30, 30))
+		local size = rng:NextNumber(55, 85)
+		local leaves = part(model, "Leaves", Vector3.new(size, size * 0.75, size), CFrame.new(top + offset), COLORS.leaves, Enum.Material.LeafyGrass)
+		leaves.Shape = Enum.PartType.Ball
+		leaves.CanCollide = false
+		leaves.CanQuery = false
+		leaves.CanTouch = false
+	end
+end
+
+local function buildForest(root: Instance, rng: Random, clearings: { Vector3 })
+	local forest = folder(root, "Forest")
+	local fieldSouth = -WALL_OUTER - 40 -- keep the foot of the Wall open
+	local fieldNorth = -WALL_OUTER - FIELD_DEPTH + 20
+	for x = -WALL_OUTER + 40, WALL_OUTER - 40, FOREST_SPACING do
+		for z = fieldSouth, fieldNorth, -FOREST_SPACING do
+			local spot = Vector3.new(x + rng:NextNumber(-25, 25), 0, z + rng:NextNumber(-25, 25))
+			local open = math.abs(spot.X) &lt; FOREST_LANE_HALF_WIDTH
+			for _, clearing in ipairs(clearings) do
+				if (Vector3.new(spot.X, 0, spot.Z) - clearing).Magnitude &lt; FOREST_CLEARING_RADIUS then
+					open = true
+				end
+			end
+			if not open then
+				buildTree(forest, rng, spot)
+			end
+		end
+	end
+end
+
 -- Gameplay markers and props ---------------------------------------------------------
 
 local function supplyStation(parent: Instance, name: string, position: Vector3)
@@ -3677,19 +4281,20 @@ local function lightingEffect(className: string, name: string, props: { [string]
 end
 
 local function setupLighting()
-	-- Warm late-afternoon sun, low enough for long shadows down the streets.
-	Lighting.ClockTime = 16.2
+	-- Misty, cool morning: soft light, thick blue-grey haze, long views that
+	-- fade into fog.
+	Lighting.ClockTime = 9.2
 	Lighting.GeographicLatitude = 35
-	Lighting.Brightness = 3
-	Lighting.ExposureCompensation = 0.15
-	Lighting.Ambient = Color3.fromRGB(60, 56, 54)
-	Lighting.OutdoorAmbient = Color3.fromRGB(120, 112, 104)
-	Lighting.ColorShift_Top = Color3.fromRGB(255, 236, 205)
-	Lighting.ColorShift_Bottom = Color3.fromRGB(40, 34, 30)
-	Lighting.EnvironmentDiffuseScale = 0.8
-	Lighting.EnvironmentSpecularScale = 0.6
+	Lighting.Brightness = 2.2
+	Lighting.ExposureCompensation = 0.1
+	Lighting.Ambient = Color3.fromRGB(70, 76, 86)
+	Lighting.OutdoorAmbient = Color3.fromRGB(128, 136, 150)
+	Lighting.ColorShift_Top = Color3.fromRGB(225, 232, 245)
+	Lighting.ColorShift_Bottom = Color3.fromRGB(30, 34, 40)
+	Lighting.EnvironmentDiffuseScale = 1
+	Lighting.EnvironmentSpecularScale = 0.5
 	Lighting.GlobalShadows = true
-	Lighting.ShadowSoftness = 0.15
+	Lighting.ShadowSoftness = 0.35
 
 	-- Keep a place's own Atmosphere if it has one.
 	local ownAtmosphere = false
@@ -3700,21 +4305,28 @@ local function setupLighting()
 	end
 	if not ownAtmosphere then
 		lightingEffect("Atmosphere", "AOT_Atmosphere", {
-			Density = 0.3,
-			Offset = 0.12,
-			Haze = 1.8,
-			Glare = 0.35,
-			Color = Color3.fromRGB(222, 206, 180),
-			Decay = Color3.fromRGB(128, 108, 92),
+			Density = 0.42,
+			Offset = 0.3,
+			Haze = 2.4,
+			Glare = 0.2,
+			Color = Color3.fromRGB(196, 206, 218),
+			Decay = Color3.fromRGB(108, 118, 132),
 		})
 	end
-	lightingEffect("BloomEffect", "AOT_Bloom", { Intensity = 0.6, Size = 28, Threshold = 1.6 })
-	lightingEffect("SunRaysEffect", "AOT_SunRays", { Intensity = 0.06, Spread = 0.7 })
+	lightingEffect("BloomEffect", "AOT_Bloom", { Intensity = 0.9, Size = 40, Threshold = 1.1 })
+	lightingEffect("SunRaysEffect", "AOT_SunRays", { Intensity = 0.12, Spread = 0.8 })
 	lightingEffect("ColorCorrectionEffect", "AOT_ColorGrade", {
-		Brightness = 0.02,
-		Contrast = 0.12,
-		Saturation = -0.08, -- slightly muted, like the anime's palette
-		TintColor = Color3.fromRGB(255, 246, 234),
+		Brightness = 0.03,
+		Contrast = 0.08,
+		Saturation = -0.18, -- muted, cool colours
+		TintColor = Color3.fromRGB(232, 240, 255),
+	})
+	-- Gentle blur on things far away, so distance melts into the mist.
+	lightingEffect("DepthOfFieldEffect", "AOT_DepthBlur", {
+		FarIntensity = 0.12,
+		FocusDistance = 80,
+		InFocusRadius = 150,
+		NearIntensity = 0,
 	})
 end
 
@@ -3741,6 +4353,13 @@ function Builder.Build(): Instance
 	buildWall(district, rng)
 	buildBlocks(district, rng)
 	buildGameplay(district)
+	local clearings = {}
+	for _, spawnMarker in ipairs(district.Gameplay:GetChildren()) do
+		if CollectionService:HasTag(spawnMarker, TITAN_SPAWN_TAG) and spawnMarker.Position.Z &lt; -WALL_OUTER then
+			table.insert(clearings, Vector3.new(spawnMarker.Position.X, 0, spawnMarker.Position.Z))
+		end
+	end
+	buildForest(district, rng, clearings)
 	setupLighting()
 
 	local world = workspace:FindFirstChild("AOT_World") or Instance.new("Folder")
@@ -3765,7 +4384,7 @@ return Builder
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX0000001B">
+		<Item class="Script" referent="RBX0000001C">
 			<Properties>
 				<string name="Name">AOT_DistrictSetup</string>
 				<ProtectedString name="Source">-- AOT district setup.
@@ -3785,7 +4404,7 @@ end
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX0000001C">
+		<Item class="Script" referent="RBX0000001D">
 			<Properties>
 				<string name="Name">AOT_ProgressionService</string>
 				<ProtectedString name="Source">-- AOT progression service: saved stats, XP, ranks and perks.
@@ -4093,11 +4712,11 @@ end)
 			<string name="Name">StarterPlayer</string>
 			<token name="GameSettingsAvatar">1</token>
 		</Properties>
-		<Item class="StarterPlayerScripts" referent="RBX0000001D">
+		<Item class="StarterPlayerScripts" referent="RBX0000001E">
 			<Properties>
 				<string name="Name">StarterPlayerScripts</string>
 			</Properties>
-			<Item class="LocalScript" referent="RBX0000001E">
+			<Item class="LocalScript" referent="RBX0000001F">
 				<Properties>
 					<string name="Name">AOT_ODMClient</string>
 					<ProtectedString name="Source">-- AOT ODM movement client.
@@ -4483,7 +5102,7 @@ end)
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX0000001F">
+			<Item class="LocalScript" referent="RBX00000020">
 				<Properties>
 					<string name="Name">AOT_CombatClient</string>
 					<ProtectedString name="Source">-- AOT blade combat client.
@@ -4716,7 +5335,7 @@ end)
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX00000020">
+			<Item class="LocalScript" referent="RBX00000021">
 				<Properties>
 					<string name="Name">AOT_ProgressionClient</string>
 					<ProtectedString name="Source">-- AOT progression HUD.
@@ -4913,7 +5532,7 @@ refresh()
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX00000021">
+			<Item class="LocalScript" referent="RBX00000022">
 				<Properties>
 					<string name="Name">AOT_VFXClient</string>
 					<ProtectedString name="Source">-- AOT visual effects.
@@ -5307,13 +5926,13 @@ end)
 
 -- Titans --------------------------------------------------------------------------
 
-type TitanFx = { height: number, nextStep: number, leftFoot: boolean, napeSteam: ParticleEmitter? }
+type TitanFx = { height: number, nextStep: number, leftFoot: boolean, napeSteam: ParticleEmitter?, napeMarker: BillboardGui? }
 local titanFx: { [Model]: TitanFx } = setmetatable({}, { __mode = "k" }) :: any
 
 local function getTitanFx(titan: Model): TitanFx
 	local fx = titanFx[titan]
 	if not fx then
-		fx = { height = titan:GetExtentsSize().Y, nextStep = 0, leftFoot = false, napeSteam = nil }
+		fx = { height = titan:GetExtentsSize().Y, nextStep = 0, leftFoot = false, napeSteam = nil, napeMarker = nil }
 		titanFx[titan] = fx
 	end
 	return fx
@@ -5359,6 +5978,35 @@ local function updateTitans(now: number, localRoot: BasePart?)
 					footstep(titan, fx, localRoot)
 				end
 			end
+		end
+
+		-- White diamond over the nape: shows where to cut, through the body.
+		local napePart = titan:FindFirstChild(Config.NapePartName)
+		if napePart and napePart:IsA("BasePart") then
+			if not fx.napeMarker then
+				local marker = Instance.new("BillboardGui")
+				marker.Name = "AOT_NapeMarker"
+				marker.Size = UDim2.fromOffset(18, 18)
+				marker.AlwaysOnTop = true
+				marker.MaxDistance = Config.NapeMarkerDistance
+				marker.LightInfluence = 0
+				marker.Adornee = napePart
+				local diamond = Instance.new("Frame")
+				diamond.AnchorPoint = Vector2.new(0.5, 0.5)
+				diamond.Position = UDim2.fromScale(0.5, 0.5)
+				diamond.Size = UDim2.fromOffset(11, 11)
+				diamond.Rotation = 45
+				diamond.BackgroundColor3 = Color3.new(1, 1, 1)
+				diamond.BorderSizePixel = 0
+				diamond.Parent = marker
+				local stroke = Instance.new("UIStroke")
+				stroke.Color = Color3.new(0, 0, 0)
+				stroke.Thickness = 1.5
+				stroke.Parent = diamond
+				marker.Parent = napePart
+				fx.napeMarker = marker
+			end
+			fx.napeMarker.Enabled = Config.NapeMarkers and alive
 		end
 
 		if Config.NapeSteam then
@@ -5425,7 +6073,7 @@ end)
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX00000022">
+			<Item class="LocalScript" referent="RBX00000023">
 				<Properties>
 					<string name="Name">AOT_SoundClient</string>
 					<ProtectedString name="Source">-- AOT sound.
@@ -5781,7 +6429,7 @@ end)
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX00000023">
+			<Item class="LocalScript" referent="RBX00000024">
 				<Properties>
 					<string name="Name">AOT_GamepadClient</string>
 					<ProtectedString name="Source">-- AOT controller extras: rumble and on-screen button hints.
@@ -6163,7 +6811,7 @@ end, false, table.unpack(InputConfig.Bindings.ToggleRumble))
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX00000024">
+			<Item class="LocalScript" referent="RBX00000025">
 				<Properties>
 					<string name="Name">AOT_MenuClient</string>
 					<ProtectedString name="Source">-- AOT main menu, settings and controls screens.
@@ -6172,7 +6820,7 @@ end, false, table.unpack(InputConfig.Bindings.ToggleRumble))
 --           AOT_InputConfig, AOT_InputMode
 --
 -- * Title screen on join: a slow camera flight over the district behind a
---   blurred backdrop, with PLAY, SETTINGS and CONTROLS.
+--   blurred backdrop, with PLAY, CUSTOMIZE, SETTINGS and CONTROLS.
 -- * Reopen at any time with M, D-pad up or the MENU button (PLAY becomes
 --   RESUME). The game keeps running behind it: it's multiplayer.
 -- * While open, the player's movement, hooks and blades are disabled and the
@@ -6180,6 +6828,9 @@ end, false, table.unpack(InputConfig.Bindings.ToggleRumble))
 --   gamepad clients).
 -- * Settings step through fixed choices with &lt; and &gt; (works with mouse,
 --   touch and controller) and save automatically (AOT_Settings).
+-- * CUSTOMIZE: outfit, skin tone, regiment cloak and hair, with the camera
+--   on your own character so you see each change as you make it (applied by
+--   the server's AOT_CharacterService).
 -- * Applies the HUD size setting to every AOT HUD.
 -- Controller: the stick or D-pad moves between buttons, A selects, B goes back.
 
@@ -6209,6 +6860,12 @@ local ORBIT_CENTER = Vector3.new(0, 20, 0)
 local ORBIT_RADIUS = 720
 local ORBIT_HEIGHT = 260
 local ORBIT_SPEED = 0.04 -- radians per second
+
+-- CUSTOMIZE camera: in front of the character, framed so it stands on the
+-- left of the screen with the options panel on the right.
+local PREVIEW_DISTANCE = 10
+local PREVIEW_HEIGHT = 1.5
+local PREVIEW_SIDE = 3
 
 local COLORS = {
 	backdrop = Color3.fromRGB(10, 11, 14),
@@ -6373,13 +7030,13 @@ local blur = make("BlurEffect", { Name = "AOT_MenuBlur", Size = 0 }, camera)
 local pages: { [string]: Frame } = {}
 local defaultButtons: { [string]: GuiObject } = {}
 
-local function page(name: string): Frame
+local function page(name: string, parent: Instance?): Frame
 	local frame = make("Frame", {
 		Name = name,
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		Visible = false,
-	}, root)
+	}, parent or root)
 	pages[name] = frame
 	return frame
 end
@@ -6414,8 +7071,8 @@ label(titlePage, "Fan game", 16, COLORS.dim, Enum.Font.Gotham, {
 })
 
 local titleButtons = make("Frame", {
-	Position = UDim2.fromOffset(0, 250),
-	Size = UDim2.new(1, 0, 0, 260),
+	Position = UDim2.fromOffset(0, 226),
+	Size = UDim2.new(1, 0, 0, 300),
 	BackgroundTransparency = 1,
 }, titlePage)
 make("UIListLayout", {
@@ -6427,40 +7084,20 @@ make("UIListLayout", {
 local BIG = UDim2.fromOffset(340, 60)
 local playButton = button(titleButtons, "PLAY", BIG, 1)
 playButton.TextSize = 28
-local settingsButton = button(titleButtons, "SETTINGS", BIG, 2)
-local controlsButton = button(titleButtons, "CONTROLS", BIG, 3)
+local customizeButton = button(titleButtons, "CUSTOMIZE", BIG, 2)
+local settingsButton = button(titleButtons, "SETTINGS", BIG, 3)
+local controlsButton = button(titleButtons, "CONTROLS", BIG, 4)
 defaultButtons.Title = playButton
 
 local titleHint = label(titlePage, "", 16, COLORS.dim, Enum.Font.Gotham, {
 	Position = UDim2.new(0, 0, 1, -30),
 })
 
--- Settings page ------------------------------------------------------------------------
-
-local settingsPage = page("Settings")
-pageHeader(settingsPage, "SETTINGS")
-
-local list = make("ScrollingFrame", {
-	Position = UDim2.fromOffset(20, 80),
-	Size = UDim2.new(1, -40, 1, -170),
-	BackgroundTransparency = 1,
-	BorderSizePixel = 0,
-	ScrollBarThickness = 6,
-	ScrollBarImageColor3 = COLORS.accent,
-	CanvasSize = UDim2.fromOffset(0, 0),
-	AutomaticCanvasSize = Enum.AutomaticSize.Y,
-	ScrollingDirection = Enum.ScrollingDirection.Y,
-	Selectable = false,
-}, settingsPage)
-make("UIListLayout", {
-	Padding = UDim.new(0, 8),
-	SortOrder = Enum.SortOrder.LayoutOrder,
-	HorizontalAlignment = Enum.HorizontalAlignment.Center,
-}, list)
-make("UIPadding", { PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }, list)
+-- Settings and Customize pages ------------------------------------------------------------
+-- Both are lists of &lt; value &gt; rows built from AOT_SettingsConfig.List:
+-- SETTINGS shows SettingsConfig.Sections, CUSTOMIZE shows CharacterSections.
 
 local rowRefreshers: { [string]: () -&gt; () } = {}
-local firstSettingButton: GuiObject? = nil
 local order = 0
 
 local function nextOrder(): number
@@ -6473,101 +7110,172 @@ local function stepSetting(setting, direction: number)
 	local index = table.find(options, Settings.Get(setting.Key)) or 1
 	if setting.Format == "onoff" then
 		index = index % #options + 1 -- either arrow flips it
+	elseif setting.Format == "choice" then
+		index = (index - 1 + direction) % #options + 1 -- wraps around
 	else
 		index = math.clamp(index + direction, 1, #options)
 	end
 	Settings.Set(setting.Key, options[index])
 end
 
-for _, section in ipairs(SettingsConfig.Sections) do
-	label(list, string.upper(section), 18, COLORS.accent, Enum.Font.GothamBold, {
-		Size = UDim2.new(1, 0, 0, 30),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		LayoutOrder = nextOrder(),
-	})
-	for _, setting in ipairs(SettingsConfig.List) do
-		if setting.Section ~= section then
-			continue
-		end
-		local row = make("Frame", {
-			Name = setting.Key,
-			Size = UDim2.new(1, 0, 0, 56),
-			BackgroundColor3 = COLORS.panel,
-			BackgroundTransparency = 0.25,
-			LayoutOrder = nextOrder(),
-		}, list)
-		corner(row, 8)
-		label(row, setting.Label, 22, COLORS.text, Enum.Font.GothamMedium, {
-			Position = UDim2.fromOffset(18, 0),
-			Size = UDim2.new(1, -300, 1, 0),
-			TextXAlignment = Enum.TextXAlignment.Left,
-		})
-		local less = button(row, "&lt;", UDim2.fromOffset(52, 44))
-		less.AnchorPoint = Vector2.new(1, 0.5)
-		less.Position = UDim2.new(1, -206, 0.5, 0)
-		local value = label(row, "", 22, COLORS.text, Enum.Font.GothamBold, {
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -66, 0.5, 0),
-			Size = UDim2.fromOffset(136, 44),
-		})
-		local more = button(row, "&gt;", UDim2.fromOffset(52, 44))
-		more.AnchorPoint = Vector2.new(1, 0.5)
-		more.Position = UDim2.new(1, -8, 0.5, 0)
-		-- Left/right on the stick moves between &lt; and &gt;; up/down between rows.
-		less.NextSelectionRight = more
-		more.NextSelectionLeft = less
-
-		less.Activated:Connect(function()
-			stepSetting(setting, -1)
-		end)
-		more.Activated:Connect(function()
-			stepSetting(setting, 1)
-		end)
-		rowRefreshers[setting.Key] = function()
-			local current = Settings.Get(setting.Key)
-			value.Text = SettingsConfig.FormatValue(setting, current)
-			if setting.Format ~= "onoff" then
-				local index = table.find(setting.Options, current) or 1
-				less.TextTransparency = index == 1 and 0.7 or 0
-				more.TextTransparency = index == #setting.Options and 0.7 or 0
-			end
-		end
-		rowRefreshers[setting.Key]()
-		firstSettingButton = firstSettingButton or more
-	end
+local function inSections(setting, sections: { string }): boolean
+	return table.find(sections, setting.Section) ~= nil
 end
 
-local settingsFooter = make("Frame", {
-	Position = UDim2.new(0, 0, 1, -76),
-	Size = UDim2.new(1, 0, 0, 60),
-	BackgroundTransparency = 1,
-}, settingsPage)
-make("UIListLayout", {
-	FillDirection = Enum.FillDirection.Horizontal,
-	HorizontalAlignment = Enum.HorizontalAlignment.Center,
-	Padding = UDim.new(0, 16),
-	SortOrder = Enum.SortOrder.LayoutOrder,
-}, settingsFooter)
-local resetButton = button(settingsFooter, "RESET ALL", UDim2.fromOffset(220, 54), 1)
-resetButton.TextSize = 20
-local settingsBack = button(settingsFooter, "BACK", UDim2.fromOffset(220, 54), 2)
-defaultButtons.Settings = firstSettingButton or settingsBack
+-- Builds a list page. Returns the page, its first row button (controller
+-- default) and its BACK button.
+local function listPage(name: string, header: string, sections: { string }, parent: Instance?): (Frame, GuiObject?, TextButton)
+	local listPageFrame = page(name, parent)
+	pageHeader(listPageFrame, header)
+
+	local list = make("ScrollingFrame", {
+		Position = UDim2.fromOffset(20, 80),
+		Size = UDim2.new(1, -40, 1, -170),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 6,
+		ScrollBarImageColor3 = COLORS.accent,
+		CanvasSize = UDim2.fromOffset(0, 0),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		Selectable = false,
+	}, listPageFrame)
+	make("UIListLayout", {
+		Padding = UDim.new(0, 8),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+	}, list)
+	make("UIPadding", { PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }, list)
+
+	local firstButton: GuiObject? = nil
+	for _, section in ipairs(sections) do
+		label(list, string.upper(section), 18, COLORS.accent, Enum.Font.GothamBold, {
+			Size = UDim2.new(1, 0, 0, 30),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			LayoutOrder = nextOrder(),
+		})
+		for _, setting in ipairs(SettingsConfig.List) do
+			if setting.Section ~= section then
+				continue
+			end
+			local row = make("Frame", {
+				Name = setting.Key,
+				Size = UDim2.new(1, 0, 0, 56),
+				BackgroundColor3 = COLORS.panel,
+				BackgroundTransparency = 0.25,
+				LayoutOrder = nextOrder(),
+			}, list)
+			corner(row, 8)
+			label(row, setting.Label, 22, COLORS.text, Enum.Font.GothamMedium, {
+				Position = UDim2.fromOffset(18, 0),
+				Size = UDim2.new(1, -300, 1, 0),
+				TextXAlignment = Enum.TextXAlignment.Left,
+			})
+			local less = button(row, "&lt;", UDim2.fromOffset(52, 44))
+			less.AnchorPoint = Vector2.new(1, 0.5)
+			less.Position = UDim2.new(1, -206, 0.5, 0)
+			local value = label(row, "", 22, COLORS.text, Enum.Font.GothamBold, {
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -66, 0.5, 0),
+				Size = UDim2.fromOffset(136, 44),
+				TextScaled = true,
+			})
+			make("UITextSizeConstraint", { MaxTextSize = 22 }, value)
+			local more = button(row, "&gt;", UDim2.fromOffset(52, 44))
+			more.AnchorPoint = Vector2.new(1, 0.5)
+			more.Position = UDim2.new(1, -8, 0.5, 0)
+			-- Left/right on the stick moves between &lt; and &gt;; up/down between rows.
+			less.NextSelectionRight = more
+			more.NextSelectionLeft = less
+
+			less.Activated:Connect(function()
+				stepSetting(setting, -1)
+			end)
+			more.Activated:Connect(function()
+				stepSetting(setting, 1)
+			end)
+			rowRefreshers[setting.Key] = function()
+				local current = Settings.Get(setting.Key)
+				value.Text = SettingsConfig.FormatValue(setting, current)
+				if setting.Format ~= "onoff" and setting.Format ~= "choice" then
+					local index = table.find(setting.Options, current) or 1
+					less.TextTransparency = index == 1 and 0.7 or 0
+					more.TextTransparency = index == #setting.Options and 0.7 or 0
+				end
+			end
+			rowRefreshers[setting.Key]()
+			firstButton = firstButton or more
+		end
+	end
+
+	local footer = make("Frame", {
+		Position = UDim2.new(0, 0, 1, -76),
+		Size = UDim2.new(1, 0, 0, 60),
+		BackgroundTransparency = 1,
+	}, listPageFrame)
+	make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		Padding = UDim.new(0, 16),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}, footer)
+	local resetButton = button(footer, "RESET", UDim2.fromOffset(200, 54), 1)
+	resetButton.TextSize = 20
+	local backButton = button(footer, "BACK", UDim2.fromOffset(200, 54), 2)
+
+	-- RESET puts back the defaults of this page's settings only.
+	resetButton.Activated:Connect(function()
+		local tenFoot = GuiService:IsTenFootInterface()
+		for _, setting in ipairs(SettingsConfig.List) do
+			if inSections(setting, sections) then
+				local default = setting.Default
+				if tenFoot and setting.ConsoleDefault ~= nil then
+					default = setting.ConsoleDefault
+				end
+				Settings.Set(setting.Key, default)
+			end
+		end
+	end)
+
+	defaultButtons[name] = firstButton or backButton
+	return listPageFrame, firstButton, backButton
+end
+
+local _, _, settingsBack = listPage("Settings", "SETTINGS", SettingsConfig.Sections)
+
+-- The CUSTOMIZE panel sits on the right of the screen (not in the centred
+-- menu) so the character can be seen on the left.
+local CUSTOMIZE_WIDTH, CUSTOMIZE_HEIGHT = 540, 600
+local customizeHolder = make("Frame", {
+	Name = "CustomizePanel",
+	AnchorPoint = Vector2.new(1, 0.5),
+	Position = UDim2.new(1, -24, 0.5, 0),
+	Size = UDim2.fromOffset(CUSTOMIZE_WIDTH, CUSTOMIZE_HEIGHT),
+	BackgroundColor3 = COLORS.backdrop,
+	BackgroundTransparency = 0.25,
+	Visible = false,
+}, gui)
+corner(customizeHolder, 12)
+local customizeScale = make("UIScale", {}, customizeHolder)
+local function fitCustomize()
+	local viewport = camera.ViewportSize
+	customizeScale.Scale = math.clamp(math.min(viewport.X * 0.5 / CUSTOMIZE_WIDTH, viewport.Y * 0.9 / CUSTOMIZE_HEIGHT), 0.45, 1.4)
+end
+camera:GetPropertyChangedSignal("ViewportSize"):Connect(fitCustomize)
+fitCustomize()
+
+local customizePage, _, customizeBack = listPage("Customize", "CUSTOMIZE", SettingsConfig.CharacterSections, customizeHolder)
+customizePage.Position = UDim2.fromOffset(0, 12)
+customizePage.Size = UDim2.new(1, 0, 1, -12)
+label(customizePage, "Changes show on your character straight away.", 15, COLORS.dim, Enum.Font.Gotham, {
+	Position = UDim2.new(0, 0, 1, -100),
+	Size = UDim2.new(1, 0, 0, 20),
+})
 
 Settings.Changed:Connect(function(key)
 	local refresh = rowRefreshers[key]
 	if refresh then
 		refresh()
-	end
-end)
-
-resetButton.Activated:Connect(function()
-	local tenFoot = GuiService:IsTenFootInterface()
-	for _, setting in ipairs(SettingsConfig.List) do
-		local default = setting.Default
-		if tenFoot and setting.ConsoleDefault ~= nil then
-			default = setting.ConsoleDefault
-		end
-		Settings.Set(setting.Key, default)
 	end
 end)
 
@@ -6715,6 +7423,52 @@ local function stopOrbit()
 	end
 end
 
+-- CUSTOMIZE camera: looks at the player's own character.
+
+local previewing = false
+
+local function startPreview(): boolean
+	if previewing then
+		return true
+	end
+	local character = player.Character
+	local rootPart = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not rootPart then
+		return false
+	end
+	previewing = true
+	RunService:BindToRenderStep("AOT_PreviewCamera", Enum.RenderPriority.Camera.Value + 3, function()
+		local current = player.Character
+		local part = current and current:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not part then
+			return
+		end
+		local frame = part.CFrame
+		local position = frame.Position + frame.LookVector * PREVIEW_DISTANCE + frame.UpVector * PREVIEW_HEIGHT
+		local target = frame.Position + frame.UpVector * 1 - frame.RightVector * PREVIEW_SIDE
+		camera.CameraType = Enum.CameraType.Scriptable
+		camera.CFrame = CFrame.lookAt(position, target)
+	end)
+	return true
+end
+
+local function stopPreview()
+	if not previewing then
+		return
+	end
+	previewing = false
+	RunService:UnbindFromRenderStep("AOT_PreviewCamera")
+	if firstTime then
+		return -- the title flight takes the camera back
+	end
+	camera.CameraType = Enum.CameraType.Custom
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		camera.CameraSubject = humanoid
+	end
+end
+
 -- Open / close and navigation ----------------------------------------------------------------
 
 local function selectDefault()
@@ -6734,9 +7488,32 @@ end
 
 local function showPage(name: string)
 	ignoreDeselectUntil = os.clock() + 0.3
+	local customizing = name == "Customize"
+	if customizing and not startPreview() then
+		return -- no character yet: stay where we are
+	end
 	currentPage = name
 	for pageName, frame in pairs(pages) do
 		frame.Visible = pageName == name
+	end
+	customizeHolder.Visible = customizing
+	root.Visible = not customizing
+	if customizing then
+		if orbiting then
+			RunService:UnbindFromRenderStep("AOT_MenuCamera")
+			orbiting = false
+		end
+		backdrop.BackgroundTransparency = 1
+		TweenService:Create(blur, TweenInfo.new(0.2), { Size = 0 }):Play()
+	else
+		stopPreview()
+		if firstTime then
+			startOrbit()
+		end
+		if isOpen then
+			backdrop.BackgroundTransparency = firstTime and 0.55 or 0.4
+			TweenService:Create(blur, TweenInfo.new(0.2), { Size = firstTime and 8 or 14 }):Play()
+		end
 	end
 	selectDefault()
 end
@@ -6747,6 +7524,9 @@ local function closeMenu()
 	end
 	isOpen = false
 	ignoreDeselectUntil = os.clock() + 0.3
+	if currentPage == "Customize" then
+		showPage("Title")
+	end
 	if firstTime then
 		firstTime = false
 		stopOrbit()
@@ -6793,6 +7573,9 @@ local function back()
 end
 
 playButton.Activated:Connect(closeMenu)
+customizeButton.Activated:Connect(function()
+	showPage("Customize")
+end)
 settingsButton.Activated:Connect(function()
 	showPage("Settings")
 end)
@@ -6800,6 +7583,7 @@ controlsButton.Activated:Connect(function()
 	showPage("Controls")
 end)
 settingsBack.Activated:Connect(back)
+customizeBack.Activated:Connect(back)
 controlsBack.Activated:Connect(back)
 menuButton.Activated:Connect(openMenu)
 
