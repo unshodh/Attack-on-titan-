@@ -1,6 +1,6 @@
 # Sky Run • R15 swing trial
 
-In a fresh Roblox Studio Baseplate set the avatar to R15. Create a LocalScript named SkyRun under StarterPlayer > StarterCharacterScripts and paste the contents of [SkyRun.client.lua](SkyRun.client.lua). Press Play on desktop. Use a clear 160 by 550 stud area in the negative Z direction from spawn. The script creates its own local towers and gates. It exits in published experiences.
+In a fresh Roblox Studio Baseplate set the avatar to R15. Create a LocalScript named SkyRun under StarterPlayer > StarterCharacterScripts and paste the contents of [SkyRun.client.lua](SkyRun.client.lua). Press Play on desktop. Use a clear 210 by 550 stud area in the negative Z direction from spawn. The script creates its own local towers and gates. It exits in published experiences.
 
 Aim high on the first tower with the mouse. Hold Q or E to attach, then hold F to lift off. Steer across the gold frame with WASD and tap Left Shift while hooked to boost. Release F to stop shortening the cable. Release the hook key to coast. Hold the other hook before release for a two-cable turn. Land with both hooks released to recover gas. R resets the run.
 
@@ -27,3 +27,19 @@ Speed adds up to 5 degrees of field of view and a powered boost can add 3 more. 
 In Studio, swap Q and E during one arc and look for smooth shoulder transitions. Turn both ways and check the torso leans inward. Verify idle and walking poses recover after landing. Toggle V while boosting and check the original field of view returns. Reset and respawn while airborne and check for lingering joint offsets.
 
 The math test also covers turn direction, near-zero speed, lens limits and smoothing at 30, 60 and 144 simulated frames per second. It does not render the rig.
+
+## Air maneuvers
+
+Start the timer with a hook. Release both cables while airborne to use these moves.
+
+| Input | Move | Gas | Cooldown |
+| --- | --- | --- | --- |
+| Hold T | Run along a tower for up to 1.1 seconds. Release while running to kick away and upward. | 14 per second | 0.45 s |
+| X with WASD | Dodge in the movement direction. With no steering, dodge forward. | 18 | 0.65 s |
+| C | Front flip with a short upward impulse. | 12 | 0.95 s |
+
+For a wall run, swing into the outside lane beyond the right towers. Travel parallel to the long gold-striped wall within 4.5 studs at 22 studs/s or faster. Hold T until WALL RUN appears, then release T and catch a tower. Test both directions. A head-on approach should not trigger the run.
+
+Try a sideways dodge after dropping a hook, then flip high above the ground. Check that reattaching cancels the rotation and that R restores gas, cooldowns and the pose. The HUD shows the active move. Grounded attempts and attempts while hooked should spend no maneuver gas.
+
+The Lua harness checks maneuver math and simulates input, fuel, cooldowns and interruptions with mock objects. It cannot validate Studio collisions, visual alignment, or impulse feel.
