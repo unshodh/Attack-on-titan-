@@ -9,7 +9,7 @@ Everything built so far, in one place file, with one checklist.
 3. Open **View → Output** so you can see errors.
 4. Press **Play** (F5).
 
-The place already has all 31 gameplay scripts in the right services, the avatar type is set to R15, and lighting is set to Future. The district builds itself when the game starts. There is no Baseplate, on purpose.
+The place already has all 33 gameplay scripts in the right services, the avatar type is set to R15, and lighting is set to Future. The district builds itself when the game starts. There is no Baseplate, on purpose.
 
 If the scripts change later, rebuild the file with `python3 tools/build_playtest_place.py`, or ask Claude to.
 
@@ -43,6 +43,9 @@ Mark each one ✅ or ❌ and add a few words.
 - [ ] Controls page lists the right keys.
 - [ ] With a controller: D-pad up opens it, the stick moves between buttons, A selects, B goes back.
 - [ ] Settings stay changed after you respawn. (Saving between visits only works once the game is published.)
+
+**On-screen check panel (Studio only)**
+- A black panel at the top-right lists checks in green (OK) or red (NO), the last hook key you pressed, and any script errors. If something doesn't work, screenshot this panel and send it. Press F8 to hide it. It never shows in a published game.
 
 **Gear and map**
 - [ ] Your character wears the uniform (tan jacket arms, white shirt and trousers, brown boots) and has gear: harness straps, belt, gas tanks on the back, a launcher on each hip, long blade boxes on the hips, and a blade in each hand.

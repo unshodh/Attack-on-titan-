@@ -95,6 +95,7 @@ INCLUDE = [
     "ServerScriptService/AOT_DistrictBuilder.lua",
     "ServerScriptService/AOT_DistrictSetup.server.lua",
     "ServerScriptService/AOT_ProgressionService.server.lua",
+    "ServerScriptService/AOT_DiagnosticsServer.server.lua",
     "StarterPlayer/StarterPlayerScripts/AOT_ODMClient.client.lua",
     "StarterPlayer/StarterPlayerScripts/AOT_CombatClient.client.lua",
     "StarterPlayer/StarterPlayerScripts/AOT_ProgressionClient.client.lua",
@@ -102,6 +103,7 @@ INCLUDE = [
     "StarterPlayer/StarterPlayerScripts/AOT_SoundClient.client.lua",
     "StarterPlayer/StarterPlayerScripts/AOT_GamepadClient.client.lua",
     "StarterPlayer/StarterPlayerScripts/AOT_MenuClient.client.lua",
+    "StarterPlayer/StarterPlayerScripts/AOT_DiagnosticsClient.client.lua",
 ]
 
 # Container classes for path segments that are services or special folders.

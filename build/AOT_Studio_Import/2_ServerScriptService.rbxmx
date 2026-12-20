@@ -1,9 +1,9 @@
 <roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
-	<Item class="Folder" referent="RBX00000034">
+	<Item class="Folder" referent="RBX00000036">
 		<Properties>
 			<string name="Name">AOT_Server</string>
 		</Properties>
-		<Item class="Script" referent="RBX00000035">
+		<Item class="Script" referent="RBX00000037">
 			<Properties>
 				<string name="Name">AOT_ODMMovementServer</string>
 				<ProtectedString name="Source">-- AOT ODM movement server.
@@ -531,7 +531,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000036">
+		<Item class="ModuleScript" referent="RBX00000038">
 			<Properties>
 				<string name="Name">AOT_CharacterBuilder</string>
 				<ProtectedString name="Source">-- AOT character builder: ODM gear, harness, uniform and cloak from Parts.
@@ -937,7 +937,7 @@ return Builder
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000037">
+		<Item class="Script" referent="RBX00000039">
 			<Properties>
 				<string name="Name">AOT_CharacterService</string>
 				<ProtectedString name="Source">-- AOT character service: gear and appearance on every character.
@@ -1042,7 +1042,7 @@ end
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000038">
+		<Item class="Script" referent="RBX0000003A">
 			<Properties>
 				<string name="Name">AOT_CombatServer</string>
 				<ProtectedString name="Source">-- AOT blade combat server.
@@ -1420,7 +1420,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000039">
+		<Item class="Script" referent="RBX0000003B">
 			<Properties>
 				<string name="Name">AOT_TrainingDummyService</string>
 				<ProtectedString name="Source">-- AOT training dummies.
@@ -1562,7 +1562,7 @@ end
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX0000003A">
+		<Item class="ModuleScript" referent="RBX0000003C">
 			<Properties>
 				<string name="Name">AOT_TitanBuilder</string>
 				<ProtectedString name="Source">-- AOT Titan builder.
@@ -1879,7 +1879,7 @@ return Builder
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX0000003B">
+		<Item class="ModuleScript" referent="RBX0000003D">
 			<Properties>
 				<string name="Name">AOT_TitanController</string>
 				<ProtectedString name="Source">-- AOT Titan AI controller.
@@ -2432,7 +2432,7 @@ return Controller
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX0000003C">
+		<Item class="Script" referent="RBX0000003E">
 			<Properties>
 				<string name="Name">AOT_TitanService</string>
 				<ProtectedString name="Source">-- AOT Titan service.
@@ -2609,7 +2609,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX0000003D">
+		<Item class="ModuleScript" referent="RBX0000003F">
 			<Properties>
 				<string name="Name">AOT_DistrictBuilder</string>
 				<ProtectedString name="Source">-- AOT District 01 builder: the first playable map, built from Parts.
@@ -3330,7 +3330,7 @@ return Builder
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX0000003E">
+		<Item class="Script" referent="RBX00000040">
 			<Properties>
 				<string name="Name">AOT_DistrictSetup</string>
 				<ProtectedString name="Source">-- AOT district setup.
@@ -3350,7 +3350,7 @@ end
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX0000003F">
+		<Item class="Script" referent="RBX00000041">
 			<Properties>
 				<string name="Name">AOT_ProgressionService</string>
 				<ProtectedString name="Source">-- AOT progression service: saved stats, XP, ranks and perks.
@@ -3649,6 +3649,70 @@ titanKilledEvent.Event:Connect(function(killer: Player, titan: Model)
 	end)
 end)
 
+</ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="Script" referent="RBX00000042">
+			<Properties>
+				<string name="Name">AOT_DiagnosticsServer</string>
+				<ProtectedString name="Source">-- AOT diagnostics relay (Studio only).
+-- Script: ServerScriptService/AOT_DiagnosticsServer
+-- Sends server errors and warnings to the players' screens, so the on-screen
+-- check panel (AOT_DiagnosticsClient) can show them without the Output window.
+-- Does nothing in a published game. Has no dependencies, so it keeps working
+-- even when other scripts fail.
+
+local LogService = game:GetService("LogService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+if not RunService:IsStudio() then
+	return
+end
+
+local remote = Instance.new("RemoteEvent")
+remote.Name = "AOT_DiagnosticsLog"
+remote.Parent = ReplicatedStorage
+
+local recent: { { text: string, kind: string } } = {}
+local MAX_RECENT = 30
+
+local function interesting(text: string, messageType: Enum.MessageType): string?
+	if messageType == Enum.MessageType.MessageError then
+		return "error"
+	elseif messageType == Enum.MessageType.MessageWarning then
+		return "warning"
+	elseif text:find("^%[AOT") then
+		return "info" -- our own prints, e.g. why a hook was refused
+	end
+	return nil
+end
+
+local function record(text: string, messageType: Enum.MessageType)
+	local kind = interesting(text, messageType)
+	if not kind then
+		return
+	end
+	table.insert(recent, { text = text, kind = kind })
+	if #recent &gt; MAX_RECENT then
+		table.remove(recent, 1)
+	end
+	remote:FireAllClients(text, kind)
+end
+
+for _, entry in ipairs(LogService:GetLogHistory()) do
+	record(entry.message, entry.messageType)
+end
+LogService.MessageOut:Connect(record)
+
+-- Players who join late get what happened before.
+Players.PlayerAdded:Connect(function(player)
+	task.wait(3)
+	for _, entry in ipairs(recent) do
+		remote:FireClient(player, entry.text, entry.kind)
+	end
+end)
 </ProtectedString>
 			</Properties>
 		</Item>

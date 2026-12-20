@@ -17,8 +17,8 @@ Inside are the place file plus three drop-in files, and a `README.txt`:
 | Right-click | Insert this file | It adds |
 | --- | --- | --- |
 | ReplicatedStorage | `1_ReplicatedStorage.rbxmx` | AOT_Shared (13 modules) |
-| ServerScriptService | `2_ServerScriptService.rbxmx` | AOT_Server (11 scripts) |
-| StarterPlayer → StarterPlayerScripts | `3_StarterPlayerScripts.rbxmx` | AOT_Client (7 scripts) |
+| ServerScriptService | `2_ServerScriptService.rbxmx` | AOT_Server (12 scripts) |
+| StarterPlayer → StarterPlayerScripts | `3_StarterPlayerScripts.rbxmx` | AOT_Client (8 scripts) |
 
 Don't drag the files into the 3D view: that puts them in Workspace, where they don't run. After inserting them, set the avatar type to **R15** (Home → Game Settings → Avatar) set **Lighting → Technology** to **Future**, and delete the Baseplate. Then go to step 3 below.
 
@@ -48,8 +48,8 @@ In the **Explorer** panel (View → Explorer), you should see:
 | Where | What | How many |
 | --- | --- | --- |
 | ReplicatedStorage → **AOT_Shared** | Modules like AOT_ODMConfig, AOT_Settings | 13 |
-| **ServerScriptService** (or its AOT_Server folder) | Scripts like AOT_DistrictSetup, AOT_TitanService | 11 |
-| StarterPlayer → **StarterPlayerScripts** (or its AOT_Client folder) | Scripts like AOT_ODMClient, AOT_MenuClient | 7 |
+| **ServerScriptService** (or its AOT_Server folder) | Scripts like AOT_DistrictSetup, AOT_TitanService | 12 |
+| StarterPlayer → **StarterPlayerScripts** (or its AOT_Client folder) | Scripts like AOT_ODMClient, AOT_MenuClient | 8 |
 
 If they're missing, you opened a different place. Go back to step 2.
 
