@@ -17,3 +17,13 @@ Tune RANGE, REEL, BOOST and SPEED near the top of the script. SPEED fades assist
 Run `python3 tests/sky_run_math.py` from the repository root on Linux with liblua5.4.so.0 installed. This checks syntax and isolated math with mock points. Studio physics, camera behavior and input need a separate playtest.
 
 This trial uses local timing and temporary geometry. Keep scores out of shared leaderboards. Production integration needs server validation, real gear attachments, R15 motion tracks, combat and device-specific controls.
+
+## R15 motion and camera
+
+This LocalScript applies procedural poses over the default character animation. It needs no animation uploads. Turn into a swing to bank, reel to draw the arms in, then boost to lean forward. Release above the ground to coast for up to 0.55 seconds. A fast landing during that window should bend the knees. These poses are visible locally only.
+
+Speed adds up to 5 degrees of field of view and a powered boost can add 3 more. Press V to toggle the lens effect. The camera stays level during turns. R resets the pose and lens while keeping the toggle setting.
+
+In Studio, swap Q and E during one arc and look for smooth shoulder transitions. Turn both ways and check the torso leans inward. Verify idle and walking poses recover after landing. Toggle V while boosting and check the original field of view returns. Reset and respawn while airborne and check for lingering joint offsets.
+
+The math test also covers turn direction, near-zero speed, lens limits and smoothing at 30, 60 and 144 simulated frames per second. It does not render the rig.
