@@ -100,74 +100,75 @@ add("Belt", LT, "Block", (2.1, 0.26, 1.1), (0, 2.92, 0), mat="leather", fit=True
 add("BeltBuckle", LT, "Block", (0.36, 0.3, 0.05), (0, 2.92, -0.57), mat="steel")
 add("BeltBuckleBar", LT, "Block", (0.24, 0.06, 0.06), (0, 2.92, -0.6), mat="darkSteel")
 
-# Central unit on the lower back -------------------------------------------------
-add("CentralUnit", LT, "Block", (1.0, 0.72, 0.4), (0, 3.02, 0.74), mat="darkSteel")
-add("CentralUnitFace", LT, "Block", (0.86, 0.58, 0.05), (0, 3.02, 0.96), mat="steel")
-add("CentralUnitFanRim", LT, "Cylinder", (0.06, 0.5, 0.5), (0, 3.02, 0.99), CYL_Z, mat="darkSteel")
-add("CentralUnitFan", LT, "Cylinder", (0.07, 0.38, 0.38), (0, 3.02, 1.0), CYL_Z, mat="steel")
-add("CentralUnitHub", LT, "Cylinder", (0.09, 0.12, 0.12), (0, 3.02, 1.02), CYL_Z, mat="darkSteel")
-for sx in (-1, 1):
-    add("CentralUnitPipe", LT, "Cylinder", (0.26, 0.12, 0.12), (sx * 0.22, 3.48, 0.74), CYL_Y, mat="darkSteel")
-    add("CentralUnitPipeTip", LT, "Cylinder", (0.05, 0.16, 0.16), (sx * 0.22, 3.62, 0.74), CYL_Y, mat="black")
-    # Wire reels either side of the unit.
-    add("WireReel", LT, "Cylinder", (0.22, 0.44, 0.44), (sx * 0.62, 3.0, 0.72), mat="darkSteel")
-    add("WireReelCap", LT, "Cylinder", (0.04, 0.3, 0.3), (sx * 0.75, 3.0, 0.72), mat="steel")
-    # Mount strap from the belt up to the unit.
-    add("UnitMount", LT, "Block", (0.12, 0.5, 0.05), (sx * 0.38, 2.86, 0.57), mat="leather")
+# Layout follows the anime gear and the usual Roblox AoT game gear: a compact
+# central unit on the lower back with a wire reel and an anchor launcher at
+# each hip, and on each side a long blade box (scabbard) that hangs from the
+# hip and runs BACKWARD, with its gas tank riding on top of it.
 
-# Gas tanks below the unit, tipped down toward the hips ---------------------------
+# Central unit on the lower back --------------------------------------------------
+add("CentralUnit", LT, "Block", (0.9, 0.66, 0.42), (0, 2.98, 0.72), mat="darkSteel")
+add("CentralUnitFace", LT, "Block", (0.76, 0.52, 0.05), (0, 2.98, 0.95), mat="steel")
+add("CentralUnitFanRim", LT, "Cylinder", (0.06, 0.46, 0.46), (0, 2.98, 0.98), CYL_Z, mat="darkSteel")
+add("CentralUnitFan", LT, "Cylinder", (0.07, 0.34, 0.34), (0, 2.98, 0.99), CYL_Z, mat="steel")
+add("CentralUnitHub", LT, "Cylinder", (0.09, 0.1, 0.1), (0, 2.98, 1.01), CYL_Z, mat="darkSteel")
+add("CentralUnitTop", LT, "Block", (0.6, 0.08, 0.36), (0, 3.33, 0.72), mat="steel")
 for sx, side in ((-1, "Left"), (1, "Right")):
-    tilt = -sx * 0.32  # outer end lower
-    centre = (sx * 0.74, 2.62, 0.84)
-    length, radius = 1.0, 0.19
-    add(side + "GasTank", LT, "Cylinder", (length, radius * 2, radius * 2), centre, (0, 0, tilt), mat="steel")
-    for along in (-0.5, 0.5):
-        add(side + "GasTankEnd", LT, "Ball", (radius * 2,) * 3, offset(centre, (along * length, 0, 0), rz=tilt), mat="steel")
-    for along in (-0.18, 0.22):
-        add(side + "GasTankBand", LT, "Cylinder", (0.06, radius * 2 + 0.04, radius * 2 + 0.04),
-            offset(centre, (along, 0, 0), rz=tilt), (0, 0, tilt), mat="darkSteel")
-    valve = offset(centre, (-sx * (length / 2 + radius + 0.06), 0, 0), rz=tilt)
-    add(side + "GasTankValve", LT, "Cylinder", (0.16, 0.1, 0.1), valve, (0, 0, tilt), mat="brass")
+    # Wire reel between the unit and the launcher.
+    add(side + "WireReel", LT, "Cylinder", (0.26, 0.5, 0.5), (sx * 0.6, 2.92, 0.62), mat="black")
+    add(side + "WireReelCap", LT, "Cylinder", (0.04, 0.34, 0.34), (sx * 0.74, 2.92, 0.62), mat="steel")
+    # Anchor launcher at the hip, pointing forward, muzzle just past the hip.
+    add(side + "Launcher", LT, "Cylinder", (1.0, 0.3, 0.3), (sx * 0.93, 2.86, 0.02), CYL_Z, mat="darkSteel")
+    add(side + "LauncherBand", LT, "Cylinder", (0.08, 0.36, 0.36), (sx * 0.93, 2.86, 0.3), CYL_Z, mat="steel")
+    add(side + "LauncherMuzzle", LT, "Cylinder", (0.1, 0.36, 0.36), (sx * 0.93, 2.86, -0.5), CYL_Z, mat="steel")
+    add(side + "AnchorTip", LT, "Ball", (0.2, 0.2, 0.2), (sx * 0.93, 2.86, -0.58), mat="darkSteel")
+    add(side + "LauncherArm", LT, "Block", (0.3, 0.12, 0.5), (sx * 0.8, 2.86, 0.42), mat="darkSteel")
 
-# Anchor launchers on the front of the hips, pointing forward (kept inside the
-# arms' reach, x < 1, so hanging arms don't pass through them) -----------------
+CABLE_ORIGINS = {"Left": (-0.93, 2.86, -0.62), "Right": (0.93, 2.86, -0.62)}
+
+# Blade boxes (scabbards) with gas tanks on top -----------------------------------
 for sx, side in ((-1, "Left"), (1, "Right")):
-    x = sx * 0.7
-    add(side + "LauncherMount", LT, "Block", (0.36, 0.3, 0.14), (x, 2.92, -0.6), mat="darkSteel")
-    add(side + "LauncherHousing", LT, "Block", (0.3, 0.38, 0.36), (x, 2.95, -0.8), mat="darkSteel")
-    add(side + "LauncherDrum", LT, "Cylinder", (0.22, 0.44, 0.44), (x + sx * 0.2, 2.95, -0.78), mat="black")
-    add(side + "LauncherDrumCap", LT, "Cylinder", (0.04, 0.26, 0.26), (x + sx * 0.32, 2.95, -0.78), mat="steel")
-    add(side + "LauncherBarrel", LT, "Cylinder", (0.4, 0.17, 0.17), (x, 2.98, -1.15), CYL_Z, mat="darkSteel")
-    add(side + "LauncherMuzzle", LT, "Cylinder", (0.06, 0.23, 0.23), (x, 2.98, -1.34), CYL_Z, mat="steel")
-    add(side + "AnchorTip", LT, "Ball", (0.15, 0.15, 0.15), (x, 2.98, -1.42), mat="steel")
-
-CABLE_ORIGINS = {"Left": (-0.7, 2.98, -1.42), "Right": (0.7, 2.98, -1.42)}
-
-# Blade boxes beside the thighs, back end tipped down ----------------------------
-for sx, side in ((-1, "Left"), (1, "Right")):
-    tilt = 0.22  # positive Angles X lowers the back (+Z) end
-    centre = (sx * 1.3, 1.74, 0.3)  # below the hanging hands, beside the thigh
-    w, h, L = 0.42, 0.8, 2.5
+    tilt = 0.28  # positive Angles X lowers the back (+Z) end
+    centre = (sx * 1.27, 2.18, 0.78)
+    w, h, L = 0.44, 0.74, 2.7
     add(side + "BladeBox", LT, "Block", (w, h, L), centre, (tilt, 0, 0), mat="steel")
-    for along, depth in ((-L / 2 + 0.12, 0.24), (L / 2 - 0.14, 0.28)):
-        add(side + "BladeBoxCap", LT, "Block", (w + 0.08, h + 0.08, depth), offset(centre, (0, 0, along), rx=tilt),
-            (tilt, 0, 0), mat="black")
+    add(side + "BladeBoxFront", LT, "Block", (w + 0.06, h + 0.06, 0.2), offset(centre, (0, 0, -L / 2 + 0.06), rx=tilt),
+        (tilt, 0, 0), mat="black")
+    add(side + "BladeBoxBack", LT, "Block", (w + 0.06, h + 0.06, 0.26), offset(centre, (0, 0, L / 2 - 0.1), rx=tilt),
+        (tilt, 0, 0), mat="black")
     for slot in range(4):
         y = -h / 2 + h * (slot + 0.5) / 4
-        add(side + "BladeBoxSlot", LT, "Block", (0.03, 0.06, L - 0.7), offset(centre, (sx * (w / 2 + 0.01), y, 0), rx=tilt),
+        add(side + "BladeBoxSlot", LT, "Block", (0.03, 0.05, L - 0.8), offset(centre, (sx * (w / 2 + 0.01), y, 0.05), rx=tilt),
             (tilt, 0, 0), mat="darkSteel")
-    for along in (-0.45, 0.35):
-        add(side + "BladeBoxBand", LT, "Block", (w + 0.05, h + 0.05, 0.08), offset(centre, (0, 0, along), rx=tilt),
+    # Blade grips' docking sockets on the front face.
+    for dy in (-0.16, 0.16):
+        add(side + "BladeBoxSocket", LT, "Block", (0.26, 0.16, 0.08), offset(centre, (0, dy, -L / 2 - 0.06), rx=tilt),
             (tilt, 0, 0), mat="darkSteel")
-    # Spare blade edges showing at the back end.
-    add(side + "BladeBoxBlades", LT, "Block", (w - 0.12, h - 0.2, 0.06), offset(centre, (0, 0, L / 2 + 0.02), rx=tilt),
-        (tilt, 0, 0), mat="blade")
-    # Small gas canister under each box.
-    add(side + "BoxCanister", LT, "Cylinder", (1.3, 0.3, 0.3), offset(centre, (0, -h / 2 - 0.16, 0.25), rx=tilt),
-        (tilt, PI / 2, 0), mat="steel")
-    # Hanger: bracket at the belt and a strap down to the box.
-    add(side + "BoxHanger", LT, "Block", (0.06, 0.62, 0.16), (sx * 1.03, 2.42, 0.32), mat="darkLeather")
-    add(side + "BoxBracket", LT, "Block", (0.2, 0.12, 0.4), (sx * 1.12, 2.12, 0.3), mat="darkSteel")
+    # Gas tank riding on top of the box, toward the back.
+    r = 0.22
+    tank = offset(centre, (0, h / 2 + r - 0.02, 0.25), rx=tilt)
+    tank_len = 1.9
+    add(side + "GasTank", LT, "Cylinder", (tank_len, r * 2, r * 2), tank, (tilt, PI / 2, 0), mat="steel")
+    add(side + "GasTankEnd", LT, "Ball", (r * 2,) * 3, offset(tank, (0, 0, tank_len / 2), rx=tilt), mat="steel")
+    add(side + "GasTankNeck", LT, "Cylinder", (0.22, 0.2, 0.2), offset(tank, (0, 0, -tank_len / 2 - 0.08), rx=tilt),
+        (tilt, PI / 2, 0), mat="darkSteel")
+    add(side + "GasTankValve", LT, "Cylinder", (0.08, 0.26, 0.26), offset(tank, (0, 0, -tank_len / 2 - 0.22), rx=tilt),
+        (tilt, PI / 2, 0), mat="brass")
+    for along in (-0.45, 0.5):
+        add(side + "GasTankStrap", LT, "Cylinder", (0.07, r * 2 + 0.05, r * 2 + 0.05), offset(tank, (0, 0, along), rx=tilt),
+            (tilt, PI / 2, 0), mat="darkSteel")
+    # Hose from the tank valve up to the central unit.
+    valve = offset(tank, (0, 0, -tank_len / 2 - 0.22), rx=tilt)
+    unit_side = (sx * 0.5, 3.1, 0.62)
+    hx, hy, hz = (unit_side[i] - valve[i] for i in range(3))
+    hose_len = math.sqrt(hx * hx + hy * hy + hz * hz)
+    mid = tuple((unit_side[i] + valve[i]) / 2 for i in range(3))
+    # Cylinder runs along X: yaw it toward the hose direction, then pitch it.
+    yaw = math.atan2(-hz, hx)
+    pitch = math.atan2(hy, math.hypot(hx, hz))
+    add(side + "GasHose", LT, "Cylinder", (hose_len, 0.09, 0.09), mid, (0, yaw, pitch), mat="black")
+    # Hanger from the belt down to the box.
+    add(side + "BoxHanger", LT, "Block", (0.08, 0.5, 0.18), (sx * 1.06, 2.6, 0.2), mat="darkLeather")
+    add(side + "BoxBracket", LT, "Block", (0.22, 0.12, 0.34), (sx * 1.14, 2.38, 0.2), mat="darkSteel")
 
 # Harness on the upper torso -----------------------------------------------------
 FRONT, BACK = -0.53, 0.53
@@ -213,6 +214,35 @@ for sx, side in ((-1, "Left"), (1, "Right")):
     add(side + "Blade", hand, "Block", (0.04, 0.3, 3.5), (hx, hy - 0.04, -0.66 - 1.75), mat="blade", blade=True)
     add(side + "BladeEdge", hand, "Block", (0.05, 0.06, 3.5), (hx, hy - 0.2, -0.66 - 1.75), mat="steel", blade=True)
 
+
+# ---------------------------------------------------------------------------
+# Hook head (harpoon anchor). Local space: the origin is the eye at the back
+# where the wire ties on, and the point faces -Z (CFrame.lookAt's forward).
+# The game draws it at the end of each cable (AOT_HookVisualsClient).
+# ---------------------------------------------------------------------------
+HOOK_PIECES = []
+
+
+def hook_add(name, shape, size, pos, rot=(0.0, 0.0, 0.0), mat="darkSteel"):
+    HOOK_PIECES.append(dict(name=name, shape=shape, size=tuple(size), pos=tuple(pos), rot=tuple(rot), mat=mat))
+
+
+hook_add("Eye", "Cylinder", (0.14, 0.3, 0.3), (0, 0, -0.05), CYL_Z, mat="steel")
+hook_add("Shaft", "Cylinder", (0.7, 0.16, 0.16), (0, 0, -0.45), CYL_Z)
+hook_add("Collar", "Cylinder", (0.1, 0.26, 0.26), (0, 0, -0.78), CYL_Z, mat="steel")
+# Point: a four-blade broadhead. Each blade is a Roblox wedge lying with its
+# flat bottom on the hook's axis, so its sharp edge runs to the tip at -Z and
+# its tall end faces back toward the eye.
+TIP_LEN, TIP_H, TIP_T = 0.62, 0.24, 0.07
+tip_centre_z = -0.8 - TIP_LEN / 2
+for k in range(4):
+    a = k * PI / 2
+    # Rz(a) applied to (0, TIP_H / 2, z)
+    hook_add("Blade%d" % k, "Wedge", (TIP_T, TIP_H, TIP_LEN),
+             (-math.sin(a) * TIP_H / 2, math.cos(a) * TIP_H / 2, tip_centre_z), (0, 0, a), mat="steel")
+hook_add("TipCore", "Block", (0.09, 0.09, TIP_LEN * 0.7), (0, 0, -0.8 - TIP_LEN * 0.35), mat="steel")
+z = -0.8 - TIP_LEN
+HOOK_TIP_DEPTH = -z  # how far the point reaches in front of the eye
 
 # ---------------------------------------------------------------------------
 # Lua layout
@@ -267,7 +297,41 @@ def write_layout():
     print("Wrote %s with %d pieces." % (LAYOUT_PATH, len(PIECES)))
 
 
+HOOK_LAYOUT_PATH = os.path.join(REPO, "roblox", "ReplicatedStorage", "AOT_Shared", "AOT_HookHeadLayout.lua")
+
+
+def write_hook_layout():
+    lines = [
+        "-- AOT hook head layout: the harpoon drawn at the end of every ODM cable.",
+        "-- ModuleScript: ReplicatedStorage/AOT_Shared/AOT_HookHeadLayout",
+        "-- GENERATED by blender/odm/block_gear_v3.py. Don't edit by hand.",
+        "-- Used by AOT_HookVisualsClient. Review render: assets/odm/review/block_gear_v3_hook_closeup.png",
+        "--",
+        "-- Pieces are in the hook's own space: origin at the eye where the wire",
+        "-- ties on, point toward -Z (CFrame.lookAt's forward). Shapes: Block,",
+        "-- Cylinder (runs along X), Ball, Wedge (a WedgePart).",
+        "",
+        "local Layout = {}",
+        "",
+        "Layout.TipDepth = %.4f -- how far the point reaches in front of the eye" % HOOK_TIP_DEPTH,
+        "",
+        "Layout.Pieces = {",
+    ]
+    for p in HOOK_PIECES:
+        rgb, material, refl = MATS[p["mat"]]
+        lines.append(
+            "\t{ Name = %s, Shape = %s, Size = %s, Offset = %s, Rotation = %s, "
+            "Color = Color3.fromRGB(%d, %d, %d), Material = %s, Reflectance = %.2f },"
+            % ('"%s"' % p["name"], '"%s"' % p["shape"], lua_vec(p["size"]), lua_vec(p["pos"]), lua_vec(p["rot"]),
+               rgb[0], rgb[1], rgb[2], '"%s"' % material, refl))
+    lines += ["}", "", "return Layout", ""]
+    with open(HOOK_LAYOUT_PATH, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines))
+    print("Wrote %s with %d pieces." % (HOOK_LAYOUT_PATH, len(HOOK_PIECES)))
+
+
 write_layout()
+write_hook_layout()
 
 
 # ---------------------------------------------------------------------------
@@ -278,7 +342,7 @@ write_layout()
 # itself uses the Leather material).
 # ---------------------------------------------------------------------------
 PREVIEW_PATH = os.path.join(REPO, "build", "AOT_ODMGear_Preview.rbxmx")
-SHAPE_TOKENS = {"Ball": 0, "Block": 1, "Cylinder": 2}
+SHAPE_TOKENS = {"Ball": 0, "Block": 1, "Cylinder": 2, "Wedge": 3}
 MATERIAL_TOKENS = {"SmoothPlastic": 272, "Metal": 1088, "Leather": 272}
 
 
@@ -440,6 +504,18 @@ def make_shape(name, shape, size, matrix, mat):
         bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=d / 2, depth=sx, rotation=(0, PI / 2, 0))
         ob = bpy.context.active_object
         bpy.ops.object.transform_apply(rotation=True)
+    elif shape == "Wedge":
+        # Roblox WedgePart: slope from the top-back edge down to the bottom-front edge.
+        hx, hy, hz = sx / 2, sy / 2, sz / 2
+        verts = [(-hx, -hy, -hz), (-hx, -hy, hz), (-hx, hy, hz), (hx, -hy, -hz), (hx, -hy, hz), (hx, hy, hz)]
+        faces = [(0, 1, 2), (3, 5, 4), (0, 3, 4, 1), (1, 4, 5, 2), (0, 2, 5, 3)]
+        me = bpy.data.meshes.new(name)
+        me.from_pydata(verts, [], faces)
+        me.update()
+        ob = bpy.data.objects.new(name, me)
+        scene.collection.objects.link(ob)
+        bpy.context.view_layer.objects.active = ob
+        ob.select_set(True)
     else:
         d = min(size)
         bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=d / 2)
@@ -530,3 +606,69 @@ for view, (loc_r, target_r) in VIEWS.items():
     scene.render.filepath = os.path.join(REVIEW_DIR, "block_gear_v3_%s.png" % view)
     bpy.ops.render.render(write_still=True)
     print("Rendered", scene.render.filepath)
+
+# ---------------------------------------------------------------------------
+# Hooks render: two hooks bitten into a wall ahead, wires from the launchers.
+# Uses the same hook head pieces and cable width/colour as the game.
+# ---------------------------------------------------------------------------
+CABLE_WIDTH = 0.1  # keep in step with AOT_ODMConfig.CableWidth
+CABLE_RGB = (52, 54, 58)  # AOT_ODMConfig.CableColor
+
+
+def look_at(eye, target):
+    """Roblox-style CFrame.lookAt as a 4x4 matrix (looks down -Z)."""
+    eye, target = Vector(eye), Vector(target)
+    forward = (target - eye).normalized()
+    up = Vector((0, 1, 0))
+    if abs(forward.dot(up)) > 0.99:
+        up = Vector((0, 0, 1))
+    right = forward.cross(up).normalized()
+    up2 = right.cross(forward).normalized()
+    m = Matrix((right, up2, -forward)).transposed().to_4x4()
+    m.translation = eye
+    return m
+
+
+hook_objects = []
+wall_z = -16.0
+for side, aim in (("Left", (-5.0, 11.0, wall_z)), ("Right", (5.5, 12.5, wall_z))):
+    origin = Vector(CABLE_ORIGINS[side])
+    tip = Vector(aim)
+    direction = (tip - origin).normalized()
+    eye = tip - direction * (HOOK_TIP_DEPTH * 0.55)  # the point is bitten into the wall
+    root = look_at(eye, tip)
+    for p in HOOK_PIECES:
+        part = root @ roblox_matrix(p["pos"], p["rot"])
+        hook_objects.append(make_shape("Hook_%s_%s" % (side, p["name"]), p["shape"], p["size"], part,
+                                       gear_material(p["mat"])))
+    length = (eye - origin).length
+    mid = (eye + origin) / 2
+    cable = look_at(mid, eye) @ roblox_matrix((0, 0, 0), (0, PI / 2, 0))
+    hook_objects.append(make_shape("Cable_" + side, "Cylinder", (length, CABLE_WIDTH, CABLE_WIDTH), cable,
+                                   material("cable", CABLE_RGB, 0.6, 0.4)))
+wall = make_shape("Wall", "Block", (40, 30, 1), roblox_matrix((0, 15, wall_z - 0.5), (0, 0, 0)),
+                  material("wall", (196, 186, 166), 0.0, 0.9))
+hook_objects.append(wall)
+
+cam_data.lens = 40
+loc = R2B @ Vector((6.0, 6.5, 8.0))
+target = R2B @ Vector((-0.5, 6.5, -10.0))
+cam.location = loc
+cam.rotation_euler = (target - loc).to_track_quat("-Z", "Y").to_euler()
+scene.render.filepath = os.path.join(REVIEW_DIR, "block_gear_v3_hooks.png")
+bpy.ops.render.render(write_still=True)
+print("Rendered", scene.render.filepath)
+
+# Close-up of one hook head, flying free (wall hidden).
+wall.hide_render = True
+close_tip = Vector((5.5, 12.5, wall_z))
+close_dir = (close_tip - Vector(CABLE_ORIGINS["Right"])).normalized()
+side_vec = close_dir.cross(Vector((0, 1, 0))).normalized()
+focus = close_tip - close_dir * 1.3
+cam_pos = focus + side_vec * 4.6 + Vector((0, 1.0, 0)) - close_dir * 1.2
+cam_data.lens = 60
+cam.location = R2B @ cam_pos
+cam.rotation_euler = ((R2B @ focus) - (R2B @ cam_pos)).to_track_quat("-Z", "Y").to_euler()
+scene.render.filepath = os.path.join(REVIEW_DIR, "block_gear_v3_hook_closeup.png")
+bpy.ops.render.render(write_still=True)
+print("Rendered", scene.render.filepath)

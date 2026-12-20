@@ -5,8 +5,11 @@
 -- Server responsibilities:
 --   * validates every hook request (range, cooldown, gas, gear) and casts its
 --     own ray from the character: the hook catches the first thing on that line
---   * flies every hook out visibly; a miss flies to full range and winds back
---   * owns the hook anchors and cables, so every player sees them
+--   * times every hook's flight; a miss flies to full range and winds back
+--   * owns the hook anchors, and publishes each hook's phase on the character
+--     (ODM_HookShot_/Phase_/Target_<side> attributes). Every client draws the
+--     hook heads and cables from that (AOT_HookVisualsClient), so they move
+--     smoothly on every screen instead of stepping at network rate.
 --   * owns gas: drains it while hooked/boosting, regenerates it on the ground
 --   * warns (never kicks) about sustained impossible speeds
 -- The client owns its own character physics (standard Roblox network
@@ -51,18 +54,15 @@ local dashRemote = getRemote(Config.DashRemote)
 type SideState = {
 	anchorValue: ObjectValue,
 	anchor: Attachment?,
-	beam: Beam?,
 	anchorConnection: RBXScriptConnection?,
 	lastFire: number,
 	requestId: number, -- bumped on release so in-flight hooks are cancelled
 	flight: Flight?, -- the hook while it flies out (or winds back after a miss)
-	head: BasePart?, -- the visible hook head
 	queueId: number, -- bumped to cancel a fire waiting out the cooldown
+	shot: number, -- counts shots, so clients can tell a new shot from the last
 }
 
 type Flight = {
-	anchor: Attachment,
-	beam: Beam?,
 	connection: RBXScriptConnection?,
 	cancelled: boolean, -- let go mid-flight: wind back in instead of vanishing
 }
@@ -133,37 +133,21 @@ local function setGas(state: PlayerState, gas: number)
 	end
 end
 
--- The hook head: a small dark part at the end of the cable, so the hook can
--- be seen flying. Decoration only: it never collides or blocks rays.
-local hookHeads = Instance.new("Folder")
-hookHeads.Name = "AOT_HookHeads"
-hookHeads.Parent = workspace
-
-local function makeHead(sideState: SideState, position: Vector3): BasePart
-	local head = Instance.new("Part")
-	head.Name = "ODM_HookHead"
-	head.Size = Vector3.new(0.35, 0.35, 0.7)
-	head.Color = Color3.fromRGB(60, 62, 66)
-	head.Material = Enum.Material.Metal
-	head.Anchored = true
-	head.CanCollide = false
-	head.CanQuery = false
-	head.CanTouch = false
-	head.CastShadow = false
-	head.CFrame = CFrame.new(position)
-	head.Parent = hookHeads
-	sideState.head = head
-	return head
-end
-
-local function removeHead(sideState: SideState)
-	if sideState.head then
-		sideState.head:Destroy()
-		sideState.head = nil
+-- Hook phase, published for the clients that draw the hooks:
+--   "out"    flying toward ODM_HookTarget_<side>
+--   "hooked" bitten in; the anchor is in ODM_State/<side>Anchor
+--   "back"   winding back in (a miss, or let go mid-flight)
+--   nil      no hook (clients wind a visible hook back in by themselves)
+local function setPhase(state: PlayerState, side: string, phase: string?, target: Vector3?)
+	local character = state.character
+	if target then
+		character:SetAttribute("ODM_HookTarget_" .. side, target)
 	end
+	character:SetAttribute("ODM_HookPhase_" .. side, phase)
 end
 
-local function stopFlight(sideState: SideState)
+local function stopFlight(state: PlayerState, side: string)
+	local sideState = state.sides[side]
 	local flight = sideState.flight
 	if not flight then
 		return
@@ -172,31 +156,23 @@ local function stopFlight(sideState: SideState)
 	if flight.connection then
 		flight.connection:Disconnect()
 	end
-	if flight.beam then
-		flight.beam:Destroy()
-	end
-	flight.anchor:Destroy()
-	removeHead(sideState)
+	setPhase(state, side, nil)
 end
 
 local function releaseSide(state: PlayerState, side: string)
 	local sideState = state.sides[side]
 	sideState.requestId += 1
-	stopFlight(sideState)
-	removeHead(sideState)
+	stopFlight(state, side)
 	if sideState.anchorConnection then
 		sideState.anchorConnection:Disconnect()
 		sideState.anchorConnection = nil
-	end
-	if sideState.beam then
-		sideState.beam:Destroy()
-		sideState.beam = nil
 	end
 	if sideState.anchor then
 		sideState.anchor:Destroy()
 		sideState.anchor = nil
 	end
 	sideState.anchorValue.Value = nil
+	setPhase(state, side, nil)
 end
 
 local function releaseAll(state: PlayerState)
@@ -226,35 +202,6 @@ local function characterExclusionList(): { Instance }
 	return list
 end
 
-local function createCable(state: PlayerState, side: string, anchor: Attachment): Beam?
-	local bodyPartName = side == "Left" and Config.LeftCableBodyPart or Config.RightCableBodyPart
-	local attachmentName = side == "Left" and Config.LeftCableAttachment or Config.RightCableAttachment
-	local bodyPart = state.character:FindFirstChild(bodyPartName)
-	local handAttachment = bodyPart and bodyPart:FindFirstChild(attachmentName)
-	if not handAttachment or not handAttachment:IsA("Attachment") then
-		-- No hip launcher (no AOT_CharacterService gear): fall back to the hand.
-		local hand = state.character:FindFirstChild(side .. "Hand")
-		handAttachment = hand and hand:FindFirstChild(side .. "GripAttachment")
-	end
-	if not handAttachment or not handAttachment:IsA("Attachment") then
-		warn(("[AOT ODM] %s has no %s.%s; cable not drawn."):format(state.character.Name, bodyPartName, attachmentName))
-		return nil
-	end
-
-	local beam = Instance.new("Beam")
-	beam.Name = "ODM_Cable_" .. side
-	beam.Attachment0 = handAttachment
-	beam.Attachment1 = anchor
-	beam.Width0 = Config.CableWidth
-	beam.Width1 = Config.CableWidth
-	beam.Color = ColorSequence.new(Config.CableColor)
-	beam.FaceCamera = true
-	beam.Segments = 1
-	beam.LightInfluence = 0 -- stays visible in shadow and fog
-	beam.Parent = state.character
-	return beam
-end
-
 local function debugReject(player: Player, reason: string)
 	if Config.DebugHookRejections and RunService:IsStudio() then
 		print(("[AOT ODM] %s's request was refused: %s"):format(player.Name, reason))
@@ -262,9 +209,12 @@ local function debugReject(player: Player, reason: string)
 end
 
 -- Turns a flown-out hook into an attached anchor on the part it hit.
-local function attachHook(state: PlayerState, side: string, anchor: Attachment, beam: Beam?, hitPart: BasePart, hitPosition: Vector3)
+local function attachHook(state: PlayerState, side: string, hitPart: BasePart, hitPosition: Vector3)
 	local sideState = state.sides[side]
+	local anchor = Instance.new("Attachment")
+	anchor.Name = ("ODM_Anchor_%s_%s"):format(state.character.Name, side)
 	if hitPart:IsA("Terrain") then
+		anchor.Parent = workspace.Terrain
 		anchor.WorldPosition = hitPosition
 	else
 		-- Parenting to the hit part makes the hook follow moving targets
@@ -274,22 +224,8 @@ local function attachHook(state: PlayerState, side: string, anchor: Attachment, 
 	end
 
 	sideState.anchor = anchor
-	sideState.beam = beam
 	sideState.anchorValue.Value = anchor
-
-	-- The head stays stuck where the hook bit, following moving targets.
-	local head = sideState.head
-	if head then
-		head.CFrame = CFrame.new(hitPosition)
-		if not hitPart:IsA("Terrain") then
-			head.Anchored = false
-			head.Massless = true
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0 = hitPart
-			weld.Part1 = head
-			weld.Parent = head
-		end
-	end
+	setPhase(state, side, "hooked", hitPosition)
 
 	-- If the hooked part is destroyed (building collapse, dead Titan), let go.
 	sideState.anchorConnection = anchor.AncestryChanged:Connect(function(_, parent)
@@ -369,61 +305,64 @@ local function onFireHook(player: Player, side: any, target: any)
 	releaseSide(state, side)
 	local requestId = sideState.requestId
 
-	local anchor = Instance.new("Attachment")
-	anchor.Name = ("ODM_Anchor_%s_%s"):format(state.character.Name, side)
-	anchor.Parent = workspace.Terrain
-	anchor.WorldPosition = origin
-	local beam = createCable(state, side, anchor)
-	local flight: Flight = { anchor = anchor, beam = beam, connection = nil, cancelled = false }
-	sideState.flight = flight
-	local head = makeHead(sideState, origin)
-
 	local missPoint = origin + direction * Config.MaxHookRange
+	local function destinationNow(): Vector3
+		if hitPart then
+			return if hitPart:IsA("Terrain") then hitLocal else hitPart.CFrame:PointToWorldSpace(hitLocal)
+		end
+		return missPoint
+	end
+
+	sideState.shot += 1
+	state.character:SetAttribute("ODM_HookShot_" .. side, sideState.shot)
+	setPhase(state, side, "out", destinationNow())
+
+	local flight: Flight = { connection = nil, cancelled = false }
+	sideState.flight = flight
+	local current = origin
 	local retracting = false
 	flight.connection = RunService.Heartbeat:Connect(function(dt)
 		if states[player] ~= state or sideState.requestId ~= requestId or sideState.flight ~= flight or not isAlive(state) then
 			if sideState.flight == flight then
-				stopFlight(sideState)
+				stopFlight(state, side)
 			end
 			return
 		end
 		if flight.cancelled and not retracting then
 			retracting = true -- let go mid-flight: wind back in, visibly
 			hitPart = nil
+			setPhase(state, side, "back")
 		end
-		local current = anchor.WorldPosition
-		local outward = current - state.root.Position
-		head.CFrame = if outward.Magnitude > 0.05 then CFrame.lookAt(current, current + outward) else CFrame.new(current)
 		if not retracting then
-			local destination = missPoint
-			if hitPart then
-				if hitPart.Parent == nil then
-					retracting = true -- the target vanished mid-flight
-					return
-				end
-				destination = if hitPart:IsA("Terrain") then hitLocal else hitPart.CFrame:PointToWorldSpace(hitLocal)
+			if hitPart and hitPart.Parent == nil then
+				retracting = true -- the target vanished mid-flight
+				hitPart = nil
+				setPhase(state, side, "back")
+				return
 			end
+			local destination = destinationNow()
 			local toGo = destination - current
 			local step = Config.HookTravelSpeed * dt
 			if toGo.Magnitude > step then
-				anchor.WorldPosition = current + toGo.Unit * step
+				current += toGo.Unit * step
 			elseif hitPart then
 				sideState.flight = nil
 				if flight.connection then
 					flight.connection:Disconnect()
 				end
-				attachHook(state, side, anchor, beam, hitPart, destination)
+				attachHook(state, side, hitPart, destination)
 			else
-				anchor.WorldPosition = destination
+				current = destination
 				retracting = true -- missed: wind back in
+				setPhase(state, side, "back")
 			end
 		else
 			local toGo = state.root.Position - current
 			local step = Config.HookTravelSpeed * Config.HookRetractSpeedMultiplier * dt
 			if toGo.Magnitude <= step + 2 then
-				stopFlight(sideState)
+				stopFlight(state, side)
 			else
-				anchor.WorldPosition = current + toGo.Unit * step
+				current += toGo.Unit * step
 			end
 		end
 	end)
@@ -511,13 +450,12 @@ local function setupCharacter(player: Player, character: Model)
 		sides[side] = {
 			anchorValue = value,
 			anchor = nil,
-			beam = nil,
 			anchorConnection = nil,
 			lastFire = 0,
 			requestId = 0,
 			flight = nil,
-			head = nil,
 			queueId = 0,
+			shot = 0,
 		}
 	end
 

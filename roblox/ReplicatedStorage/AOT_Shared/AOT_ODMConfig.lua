@@ -90,8 +90,9 @@ local Config = {
 	RequiredGearAccessoryName = "ODM_Belt",
 
 	-- Cable visuals -----------------------------------------------------------
-	CableWidth = 0.2,
-	CableColor = Color3.fromRGB(40, 40, 44),
+	-- Drawn on every client by AOT_HookVisualsClient: a thin steel wire.
+	CableWidth = 0.12,
+	CableColor = Color3.fromRGB(66, 68, 74),
 	-- Where the cables leave from: the hip launchers (falls back to the hands).
 	LeftCableAttachment = "AOT_LeftCableOrigin", -- on the hip launcher; added by AOT_CharacterBuilder
 	LeftCableBodyPart = "LowerTorso",

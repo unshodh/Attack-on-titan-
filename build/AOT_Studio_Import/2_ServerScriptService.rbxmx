@@ -1,9 +1,9 @@
 <roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
-	<Item class="Folder" referent="RBX00000039">
+	<Item class="Folder" referent="RBX0000003C">
 		<Properties>
 			<string name="Name">AOT_Server</string>
 		</Properties>
-		<Item class="Script" referent="RBX0000003A">
+		<Item class="Script" referent="RBX0000003D">
 			<Properties>
 				<string name="Name">AOT_ODMMovementServer</string>
 				<ProtectedString name="Source">-- AOT ODM movement server.
@@ -13,8 +13,11 @@
 -- Server responsibilities:
 --   * validates every hook request (range, cooldown, gas, gear) and casts its
 --     own ray from the character: the hook catches the first thing on that line
---   * flies every hook out visibly; a miss flies to full range and winds back
---   * owns the hook anchors and cables, so every player sees them
+--   * times every hook's flight; a miss flies to full range and winds back
+--   * owns the hook anchors, and publishes each hook's phase on the character
+--     (ODM_HookShot_/Phase_/Target_&lt;side&gt; attributes). Every client draws the
+--     hook heads and cables from that (AOT_HookVisualsClient), so they move
+--     smoothly on every screen instead of stepping at network rate.
 --   * owns gas: drains it while hooked/boosting, regenerates it on the ground
 --   * warns (never kicks) about sustained impossible speeds
 -- The client owns its own character physics (standard Roblox network
@@ -59,18 +62,15 @@ local dashRemote = getRemote(Config.DashRemote)
 type SideState = {
 	anchorValue: ObjectValue,
 	anchor: Attachment?,
-	beam: Beam?,
 	anchorConnection: RBXScriptConnection?,
 	lastFire: number,
 	requestId: number, -- bumped on release so in-flight hooks are cancelled
 	flight: Flight?, -- the hook while it flies out (or winds back after a miss)
-	head: BasePart?, -- the visible hook head
 	queueId: number, -- bumped to cancel a fire waiting out the cooldown
+	shot: number, -- counts shots, so clients can tell a new shot from the last
 }
 
 type Flight = {
-	anchor: Attachment,
-	beam: Beam?,
 	connection: RBXScriptConnection?,
 	cancelled: boolean, -- let go mid-flight: wind back in instead of vanishing
 }
@@ -141,37 +141,21 @@ local function setGas(state: PlayerState, gas: number)
 	end
 end
 
--- The hook head: a small dark part at the end of the cable, so the hook can
--- be seen flying. Decoration only: it never collides or blocks rays.
-local hookHeads = Instance.new("Folder")
-hookHeads.Name = "AOT_HookHeads"
-hookHeads.Parent = workspace
-
-local function makeHead(sideState: SideState, position: Vector3): BasePart
-	local head = Instance.new("Part")
-	head.Name = "ODM_HookHead"
-	head.Size = Vector3.new(0.35, 0.35, 0.7)
-	head.Color = Color3.fromRGB(60, 62, 66)
-	head.Material = Enum.Material.Metal
-	head.Anchored = true
-	head.CanCollide = false
-	head.CanQuery = false
-	head.CanTouch = false
-	head.CastShadow = false
-	head.CFrame = CFrame.new(position)
-	head.Parent = hookHeads
-	sideState.head = head
-	return head
-end
-
-local function removeHead(sideState: SideState)
-	if sideState.head then
-		sideState.head:Destroy()
-		sideState.head = nil
+-- Hook phase, published for the clients that draw the hooks:
+--   "out"    flying toward ODM_HookTarget_&lt;side&gt;
+--   "hooked" bitten in; the anchor is in ODM_State/&lt;side&gt;Anchor
+--   "back"   winding back in (a miss, or let go mid-flight)
+--   nil      no hook (clients wind a visible hook back in by themselves)
+local function setPhase(state: PlayerState, side: string, phase: string?, target: Vector3?)
+	local character = state.character
+	if target then
+		character:SetAttribute("ODM_HookTarget_" .. side, target)
 	end
+	character:SetAttribute("ODM_HookPhase_" .. side, phase)
 end
 
-local function stopFlight(sideState: SideState)
+local function stopFlight(state: PlayerState, side: string)
+	local sideState = state.sides[side]
 	local flight = sideState.flight
 	if not flight then
 		return
@@ -180,31 +164,23 @@ local function stopFlight(sideState: SideState)
 	if flight.connection then
 		flight.connection:Disconnect()
 	end
-	if flight.beam then
-		flight.beam:Destroy()
-	end
-	flight.anchor:Destroy()
-	removeHead(sideState)
+	setPhase(state, side, nil)
 end
 
 local function releaseSide(state: PlayerState, side: string)
 	local sideState = state.sides[side]
 	sideState.requestId += 1
-	stopFlight(sideState)
-	removeHead(sideState)
+	stopFlight(state, side)
 	if sideState.anchorConnection then
 		sideState.anchorConnection:Disconnect()
 		sideState.anchorConnection = nil
-	end
-	if sideState.beam then
-		sideState.beam:Destroy()
-		sideState.beam = nil
 	end
 	if sideState.anchor then
 		sideState.anchor:Destroy()
 		sideState.anchor = nil
 	end
 	sideState.anchorValue.Value = nil
+	setPhase(state, side, nil)
 end
 
 local function releaseAll(state: PlayerState)
@@ -234,35 +210,6 @@ local function characterExclusionList(): { Instance }
 	return list
 end
 
-local function createCable(state: PlayerState, side: string, anchor: Attachment): Beam?
-	local bodyPartName = side == "Left" and Config.LeftCableBodyPart or Config.RightCableBodyPart
-	local attachmentName = side == "Left" and Config.LeftCableAttachment or Config.RightCableAttachment
-	local bodyPart = state.character:FindFirstChild(bodyPartName)
-	local handAttachment = bodyPart and bodyPart:FindFirstChild(attachmentName)
-	if not handAttachment or not handAttachment:IsA("Attachment") then
-		-- No hip launcher (no AOT_CharacterService gear): fall back to the hand.
-		local hand = state.character:FindFirstChild(side .. "Hand")
-		handAttachment = hand and hand:FindFirstChild(side .. "GripAttachment")
-	end
-	if not handAttachment or not handAttachment:IsA("Attachment") then
-		warn(("[AOT ODM] %s has no %s.%s; cable not drawn."):format(state.character.Name, bodyPartName, attachmentName))
-		return nil
-	end
-
-	local beam = Instance.new("Beam")
-	beam.Name = "ODM_Cable_" .. side
-	beam.Attachment0 = handAttachment
-	beam.Attachment1 = anchor
-	beam.Width0 = Config.CableWidth
-	beam.Width1 = Config.CableWidth
-	beam.Color = ColorSequence.new(Config.CableColor)
-	beam.FaceCamera = true
-	beam.Segments = 1
-	beam.LightInfluence = 0 -- stays visible in shadow and fog
-	beam.Parent = state.character
-	return beam
-end
-
 local function debugReject(player: Player, reason: string)
 	if Config.DebugHookRejections and RunService:IsStudio() then
 		print(("[AOT ODM] %s's request was refused: %s"):format(player.Name, reason))
@@ -270,9 +217,12 @@ local function debugReject(player: Player, reason: string)
 end
 
 -- Turns a flown-out hook into an attached anchor on the part it hit.
-local function attachHook(state: PlayerState, side: string, anchor: Attachment, beam: Beam?, hitPart: BasePart, hitPosition: Vector3)
+local function attachHook(state: PlayerState, side: string, hitPart: BasePart, hitPosition: Vector3)
 	local sideState = state.sides[side]
+	local anchor = Instance.new("Attachment")
+	anchor.Name = ("ODM_Anchor_%s_%s"):format(state.character.Name, side)
 	if hitPart:IsA("Terrain") then
+		anchor.Parent = workspace.Terrain
 		anchor.WorldPosition = hitPosition
 	else
 		-- Parenting to the hit part makes the hook follow moving targets
@@ -282,22 +232,8 @@ local function attachHook(state: PlayerState, side: string, anchor: Attachment, 
 	end
 
 	sideState.anchor = anchor
-	sideState.beam = beam
 	sideState.anchorValue.Value = anchor
-
-	-- The head stays stuck where the hook bit, following moving targets.
-	local head = sideState.head
-	if head then
-		head.CFrame = CFrame.new(hitPosition)
-		if not hitPart:IsA("Terrain") then
-			head.Anchored = false
-			head.Massless = true
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0 = hitPart
-			weld.Part1 = head
-			weld.Parent = head
-		end
-	end
+	setPhase(state, side, "hooked", hitPosition)
 
 	-- If the hooked part is destroyed (building collapse, dead Titan), let go.
 	sideState.anchorConnection = anchor.AncestryChanged:Connect(function(_, parent)
@@ -377,61 +313,64 @@ local function onFireHook(player: Player, side: any, target: any)
 	releaseSide(state, side)
 	local requestId = sideState.requestId
 
-	local anchor = Instance.new("Attachment")
-	anchor.Name = ("ODM_Anchor_%s_%s"):format(state.character.Name, side)
-	anchor.Parent = workspace.Terrain
-	anchor.WorldPosition = origin
-	local beam = createCable(state, side, anchor)
-	local flight: Flight = { anchor = anchor, beam = beam, connection = nil, cancelled = false }
-	sideState.flight = flight
-	local head = makeHead(sideState, origin)
-
 	local missPoint = origin + direction * Config.MaxHookRange
+	local function destinationNow(): Vector3
+		if hitPart then
+			return if hitPart:IsA("Terrain") then hitLocal else hitPart.CFrame:PointToWorldSpace(hitLocal)
+		end
+		return missPoint
+	end
+
+	sideState.shot += 1
+	state.character:SetAttribute("ODM_HookShot_" .. side, sideState.shot)
+	setPhase(state, side, "out", destinationNow())
+
+	local flight: Flight = { connection = nil, cancelled = false }
+	sideState.flight = flight
+	local current = origin
 	local retracting = false
 	flight.connection = RunService.Heartbeat:Connect(function(dt)
 		if states[player] ~= state or sideState.requestId ~= requestId or sideState.flight ~= flight or not isAlive(state) then
 			if sideState.flight == flight then
-				stopFlight(sideState)
+				stopFlight(state, side)
 			end
 			return
 		end
 		if flight.cancelled and not retracting then
 			retracting = true -- let go mid-flight: wind back in, visibly
 			hitPart = nil
+			setPhase(state, side, "back")
 		end
-		local current = anchor.WorldPosition
-		local outward = current - state.root.Position
-		head.CFrame = if outward.Magnitude &gt; 0.05 then CFrame.lookAt(current, current + outward) else CFrame.new(current)
 		if not retracting then
-			local destination = missPoint
-			if hitPart then
-				if hitPart.Parent == nil then
-					retracting = true -- the target vanished mid-flight
-					return
-				end
-				destination = if hitPart:IsA("Terrain") then hitLocal else hitPart.CFrame:PointToWorldSpace(hitLocal)
+			if hitPart and hitPart.Parent == nil then
+				retracting = true -- the target vanished mid-flight
+				hitPart = nil
+				setPhase(state, side, "back")
+				return
 			end
+			local destination = destinationNow()
 			local toGo = destination - current
 			local step = Config.HookTravelSpeed * dt
 			if toGo.Magnitude &gt; step then
-				anchor.WorldPosition = current + toGo.Unit * step
+				current += toGo.Unit * step
 			elseif hitPart then
 				sideState.flight = nil
 				if flight.connection then
 					flight.connection:Disconnect()
 				end
-				attachHook(state, side, anchor, beam, hitPart, destination)
+				attachHook(state, side, hitPart, destination)
 			else
-				anchor.WorldPosition = destination
+				current = destination
 				retracting = true -- missed: wind back in
+				setPhase(state, side, "back")
 			end
 		else
 			local toGo = state.root.Position - current
 			local step = Config.HookTravelSpeed * Config.HookRetractSpeedMultiplier * dt
 			if toGo.Magnitude &lt;= step + 2 then
-				stopFlight(sideState)
+				stopFlight(state, side)
 			else
-				anchor.WorldPosition = current + toGo.Unit * step
+				current += toGo.Unit * step
 			end
 		end
 	end)
@@ -519,13 +458,12 @@ local function setupCharacter(player: Player, character: Model)
 		sides[side] = {
 			anchorValue = value,
 			anchor = nil,
-			beam = nil,
 			anchorConnection = nil,
 			lastFire = 0,
 			requestId = 0,
 			flight = nil,
-			head = nil,
 			queueId = 0,
+			shot = 0,
 		}
 	end
 
@@ -633,7 +571,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX0000003B">
+		<Item class="ModuleScript" referent="RBX0000003E">
 			<Properties>
 				<string name="Name">AOT_ODMGearV2Layout</string>
 				<ProtectedString name="Source">-- AOT ODM gear v2 layout: where each imported gear mesh goes on an R15 body.
@@ -713,7 +651,7 @@ return Layout
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX0000003C">
+		<Item class="ModuleScript" referent="RBX0000003F">
 			<Properties>
 				<string name="Name">AOT_BlockGearLayout</string>
 				<ProtectedString name="Source">-- AOT ODM block gear v3 layout: the gear built from plain Parts.
@@ -745,8 +683,8 @@ Layout.MannequinSizes = {
 }
 
 -- Cable muzzles on the anchor launchers, in LowerTorso space.
-Layout.LeftCableOrigin = Vector3.new(-0.7000, 0.0700, -1.4200)
-Layout.RightCableOrigin = Vector3.new(0.7000, 0.0700, -1.4200)
+Layout.LeftCableOrigin = Vector3.new(-0.9300, -0.0500, -0.6200)
+Layout.RightCableOrigin = Vector3.new(0.9300, -0.0500, -0.6200)
 
 -- Each piece: name, R15 body part, Part shape, size, offset from the body
 -- part's centre (part space), rotation (CFrame.Angles, radians), colour,
@@ -756,73 +694,62 @@ Layout.Pieces = {
 	{ Name = "Belt", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(2.1000, 0.2600, 1.1000), Offset = Vector3.new(0.0000, 0.0100, 0.0000), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(104, 66, 40), Material = "Leather", Reflectance = 0.00, Blade = false, Fit = true },
 	{ Name = "BeltBuckle", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.3600, 0.3000, 0.0500), Offset = Vector3.new(0.0000, 0.0100, -0.5700), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
 	{ Name = "BeltBuckleBar", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.2400, 0.0600, 0.0600), Offset = Vector3.new(0.0000, 0.0100, -0.6000), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
-	{ Name = "CentralUnit", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(1.0000, 0.7200, 0.4000), Offset = Vector3.new(0.0000, 0.1100, 0.7400), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
-	{ Name = "CentralUnitFace", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.8600, 0.5800, 0.0500), Offset = Vector3.new(0.0000, 0.1100, 0.9600), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
-	{ Name = "CentralUnitFanRim", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0600, 0.5000, 0.5000), Offset = Vector3.new(0.0000, 0.1100, 0.9900), Rotation = Vector3.new(0.0000, 1.5708, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
-	{ Name = "CentralUnitFan", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0700, 0.3800, 0.3800), Offset = Vector3.new(0.0000, 0.1100, 1.0000), Rotation = Vector3.new(0.0000, 1.5708, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
-	{ Name = "CentralUnitHub", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0900, 0.1200, 0.1200), Offset = Vector3.new(0.0000, 0.1100, 1.0200), Rotation = Vector3.new(0.0000, 1.5708, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
-	{ Name = "CentralUnitPipe", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.2600, 0.1200, 0.1200), Offset = Vector3.new(-0.2200, 0.5700, 0.7400), Rotation = Vector3.new(0.0000, 0.0000, 1.5708), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
-	{ Name = "CentralUnitPipeTip", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0500, 0.1600, 0.1600), Offset = Vector3.new(-0.2200, 0.7100, 0.7400), Rotation = Vector3.new(0.0000, 0.0000, 1.5708), Color = Color3.fromRGB(30, 31, 34), Material = "SmoothPlastic", Reflectance = 0.00, Blade = false, Fit = false },
-	{ Name = "WireReel", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.2200, 0.4400, 0.4400), Offset = Vector3.new(-0.6200, 0.0900, 0.7200), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
-	{ Name = "WireReelCap", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0400, 0.3000, 0.3000), Offset = Vector3.new(-0.7500, 0.0900, 0.7200), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
-	{ Name = "UnitMount", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.1200, 0.5000, 0.0500), Offset = Vector3.new(-0.3800, -0.0500, 0.5700), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(104, 66, 40), Material = "Leather", Reflectance = 0.00, Blade = false, Fit = false },
-	{ Name = "CentralUnitPipe", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.2600, 0.1200, 0.1200), Offset = Vector3.new(0.2200, 0.5700, 0.7400), Rotation = Vector3.new(0.0000, 0.0000, 1.5708), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
-	{ Name = "CentralUnitPipeTip", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0500, 0.1600, 0.1600), Offset = Vector3.new(0.2200, 0.7100, 0.7400), Rotation = Vector3.new(0.0000, 0.0000, 1.5708), Color = Color3.fromRGB(30, 31, 34), Material = "SmoothPlastic", Reflectance = 0.00, Blade = false, Fit = false },
-	{ Name = "WireReel", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.2200, 0.4400, 0.4400), Offset = Vector3.new(0.6200, 0.0900, 0.7200), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
-	{ Name = "WireReelCap", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0400, 0.3000, 0.3000), Offset = Vector3.new(0.7500, 0.0900, 0.7200), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
-	{ Name = "UnitMount", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.1200, 0.5000, 0.0500), Offset = Vector3.new(0.3800, -0.0500, 0.5700), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(104, 66, 40), Material = "Leather", Reflectance = 0.00, Blade = false, Fit = false },
-	{ Name = "LeftGasTank", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(1.0000, 0.3800, 0.3800), Offset = Vector3.new(-0.7400, -0.2900, 0.8400), Rotation = Vector3.new(0.0000, 0.0000, 0.3200), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
-	{ Name = "LeftGasTankEnd", BodyPart = "LowerTorso", Shape = "Ball", Size = Vector3.new(0.3800, 0.3800, 0.3800), Offset = Vector3.new(-1.2146, -0.4473, 0.8400), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
-	{ Name = "LeftGasTankEnd", BodyPart = "LowerTorso", Shape = "Ball", Size = Vector3.new(0.3800, 0.3800, 0.3800), Offset = Vector3.new(-0.2654, -0.1327, 0.8400), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
-	{ Name = "LeftGasTankBand", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0600, 0.4200, 0.4200), Offset = Vector3.new(-0.9109, -0.3466, 0.8400), Rotation = Vector3.new(0.0000, 0.0000, 0.3200), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
-	{ Name = "LeftGasTankBand", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0600, 0.4200, 0.4200), Offset = Vector3.new(-0.5312, -0.2208, 0.8400), Rotation = Vector3.new(0.0000, 0.0000, 0.3200), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
-	{ Name = "LeftGasTankValve", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.1600, 0.1000, 0.1000), Offset = Vector3.new(-0.0281, -0.0541, 0.8400), Rotation = Vector3.new(0.0000, 0.0000, 0.3200), Color = Color3.fromRGB(176, 150, 92), Material = "Metal", Reflectance = 0.10, Blade = false, Fit = false },
-	{ Name = "RightGasTank", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(1.0000, 0.3800, 0.3800), Offset = Vector3.new(0.7400, -0.2900, 0.8400), Rotation = Vector3.new(0.0000, 0.0000, -0.3200), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
-	{ Name = "RightGasTankEnd", BodyPart = "LowerTorso", Shape = "Ball", Size = Vector3.new(0.3800, 0.3800, 0.3800), Offset = Vector3.new(0.2654, -0.1327, 0.8400), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
-	{ Name = "RightGasTankEnd", BodyPart = "LowerTorso", Shape = "Ball", Size = Vector3.new(0.3800, 0.3800, 0.3800), Offset = Vector3.new(1.2146, -0.4473, 0.8400), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
-	{ Name = "RightGasTankBand", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0600, 0.4200, 0.4200), Offset = Vector3.new(0.5691, -0.2334, 0.8400), Rotation = Vector3.new(0.0000, 0.0000, -0.3200), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
-	{ Name = "RightGasTankBand", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0600, 0.4200, 0.4200), Offset = Vector3.new(0.9488, -0.3592, 0.8400), Rotation = Vector3.new(0.0000, 0.0000, -0.3200), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
-	{ Name = "RightGasTankValve", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.1600, 0.1000, 0.1000), Offset = Vector3.new(0.0281, -0.0541, 0.8400), Rotation = Vector3.new(0.0000, 0.0000, -0.3200), Color = Color3.fromRGB(176, 150, 92), Material = "Metal", Reflectance = 0.10, Blade = false, Fit = false },
-	{ Name = "LeftLauncherMount", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.3600, 0.3000, 0.1400), Offset = Vector3.new(-0.7000, 0.0100, -0.6000), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
-	{ Name = "LeftLauncherHousing", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.3000, 0.3800, 0.3600), Offset = Vector3.new(-0.7000, 0.0400, -0.8000), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
-	{ Name = "LeftLauncherDrum", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.2200, 0.4400, 0.4400), Offset = Vector3.new(-0.9000, 0.0400, -0.7800), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(30, 31, 34), Material = "SmoothPlastic", Reflectance = 0.00, Blade = false, Fit = false },
-	{ Name = "LeftLauncherDrumCap", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0400, 0.2600, 0.2600), Offset = Vector3.new(-1.0200, 0.0400, -0.7800), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
-	{ Name = "LeftLauncherBarrel", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.4000, 0.1700, 0.1700), Offset = Vector3.new(-0.7000, 0.0700, -1.1500), Rotation = Vector3.new(0.0000, 1.5708, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
-	{ Name = "LeftLauncherMuzzle", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0600, 0.2300, 0.2300), Offset = Vector3.new(-0.7000, 0.0700, -1.3400), Rotation = Vector3.new(0.0000, 1.5708, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
-	{ Name = "LeftAnchorTip", BodyPart = "LowerTorso", Shape = "Ball", Size = Vector3.new(0.1500, 0.1500, 0.1500), Offset = Vector3.new(-0.7000, 0.0700, -1.4200), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
-	{ Name = "RightLauncherMount", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.3600, 0.3000, 0.1400), Offset = Vector3.new(0.7000, 0.0100, -0.6000), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
-	{ Name = "RightLauncherHousing", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.3000, 0.3800, 0.3600), Offset = Vector3.new(0.7000, 0.0400, -0.8000), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
-	{ Name = "RightLauncherDrum", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.2200, 0.4400, 0.4400), Offset = Vector3.new(0.9000, 0.0400, -0.7800), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(30, 31, 34), Material = "SmoothPlastic", Reflectance = 0.00, Blade = false, Fit = false },
-	{ Name = "RightLauncherDrumCap", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0400, 0.2600, 0.2600), Offset = Vector3.new(1.0200, 0.0400, -0.7800), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
-	{ Name = "RightLauncherBarrel", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.4000, 0.1700, 0.1700), Offset = Vector3.new(0.7000, 0.0700, -1.1500), Rotation = Vector3.new(0.0000, 1.5708, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
-	{ Name = "RightLauncherMuzzle", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0600, 0.2300, 0.2300), Offset = Vector3.new(0.7000, 0.0700, -1.3400), Rotation = Vector3.new(0.0000, 1.5708, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
-	{ Name = "RightAnchorTip", BodyPart = "LowerTorso", Shape = "Ball", Size = Vector3.new(0.1500, 0.1500, 0.1500), Offset = Vector3.new(0.7000, 0.0700, -1.4200), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
-	{ Name = "LeftBladeBox", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.4200, 0.8000, 2.5000), Offset = Vector3.new(-1.3000, -1.1700, 0.3000), Rotation = Vector3.new(0.2200, 0.0000, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
-	{ Name = "LeftBladeBoxCap", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.5000, 0.8800, 0.2400), Offset = Vector3.new(-1.3000, -0.9234, -0.8028), Rotation = Vector3.new(0.2200, 0.0000, 0.0000), Color = Color3.fromRGB(30, 31, 34), Material = "SmoothPlastic", Reflectance = 0.00, Blade = false, Fit = false },
-	{ Name = "LeftBladeBoxCap", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.5000, 0.8800, 0.2800), Offset = Vector3.new(-1.3000, -1.4122, 1.3832), Rotation = Vector3.new(0.2200, 0.0000, 0.0000), Color = Color3.fromRGB(30, 31, 34), Material = "SmoothPlastic", Reflectance = 0.00, Blade = false, Fit = false },
-	{ Name = "LeftBladeBoxSlot", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.0300, 0.0600, 1.8000), Offset = Vector3.new(-1.5200, -1.4628, 0.2345), Rotation = Vector3.new(0.2200, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
-	{ Name = "LeftBladeBoxSlot", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.0300, 0.0600, 1.8000), Offset = Vector3.new(-1.5200, -1.2676, 0.2782), Rotation = Vector3.new(0.2200, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
-	{ Name = "LeftBladeBoxSlot", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.0300, 0.0600, 1.8000), Offset = Vector3.new(-1.5200, -1.0724, 0.3218), Rotation = Vector3.new(0.2200, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
-	{ Name = "LeftBladeBoxSlot", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.0300, 0.0600, 1.8000), Offset = Vector3.new(-1.5200, -0.8772, 0.3655), Rotation = Vector3.new(0.2200, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
-	{ Name = "LeftBladeBoxBand", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.4700, 0.8500, 0.0800), Offset = Vector3.new(-1.3000, -1.0718, -0.1392), Rotation = Vector3.new(0.2200, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
-	{ Name = "LeftBladeBoxBand", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.4700, 0.8500, 0.0800), Offset = Vector3.new(-1.3000, -1.2464, 0.6416), Rotation = Vector3.new(0.2200, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
-	{ Name = "LeftBladeBoxBlades", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.3000, 0.6000, 0.0600), Offset = Vector3.new(-1.3000, -1.4472, 1.5394), Rotation = Vector3.new(0.2200, 0.0000, 0.0000), Color = Color3.fromRGB(222, 228, 234), Material = "Metal", Reflectance = 0.35, Blade = false, Fit = false },
-	{ Name = "LeftBoxCanister", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(1.3000, 0.3000, 0.3000), Offset = Vector3.new(-1.3000, -1.7711, 0.4218), Rotation = Vector3.new(0.2200, 1.5708, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
-	{ Name = "LeftBoxHanger", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.0600, 0.6200, 0.1600), Offset = Vector3.new(-1.0300, -0.4900, 0.3200), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(70, 44, 28), Material = "Leather", Reflectance = 0.00, Blade = false, Fit = false },
-	{ Name = "LeftBoxBracket", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.2000, 0.1200, 0.4000), Offset = Vector3.new(-1.1200, -0.7900, 0.3000), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
-	{ Name = "RightBladeBox", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.4200, 0.8000, 2.5000), Offset = Vector3.new(1.3000, -1.1700, 0.3000), Rotation = Vector3.new(0.2200, 0.0000, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
-	{ Name = "RightBladeBoxCap", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.5000, 0.8800, 0.2400), Offset = Vector3.new(1.3000, -0.9234, -0.8028), Rotation = Vector3.new(0.2200, 0.0000, 0.0000), Color = Color3.fromRGB(30, 31, 34), Material = "SmoothPlastic", Reflectance = 0.00, Blade = false, Fit = false },
-	{ Name = "RightBladeBoxCap", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.5000, 0.8800, 0.2800), Offset = Vector3.new(1.3000, -1.4122, 1.3832), Rotation = Vector3.new(0.2200, 0.0000, 0.0000), Color = Color3.fromRGB(30, 31, 34), Material = "SmoothPlastic", Reflectance = 0.00, Blade = false, Fit = false },
-	{ Name = "RightBladeBoxSlot", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.0300, 0.0600, 1.8000), Offset = Vector3.new(1.5200, -1.4628, 0.2345), Rotation = Vector3.new(0.2200, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
-	{ Name = "RightBladeBoxSlot", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.0300, 0.0600, 1.8000), Offset = Vector3.new(1.5200, -1.2676, 0.2782), Rotation = Vector3.new(0.2200, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
-	{ Name = "RightBladeBoxSlot", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.0300, 0.0600, 1.8000), Offset = Vector3.new(1.5200, -1.0724, 0.3218), Rotation = Vector3.new(0.2200, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
-	{ Name = "RightBladeBoxSlot", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.0300, 0.0600, 1.8000), Offset = Vector3.new(1.5200, -0.8772, 0.3655), Rotation = Vector3.new(0.2200, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
-	{ Name = "RightBladeBoxBand", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.4700, 0.8500, 0.0800), Offset = Vector3.new(1.3000, -1.0718, -0.1392), Rotation = Vector3.new(0.2200, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
-	{ Name = "RightBladeBoxBand", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.4700, 0.8500, 0.0800), Offset = Vector3.new(1.3000, -1.2464, 0.6416), Rotation = Vector3.new(0.2200, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
-	{ Name = "RightBladeBoxBlades", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.3000, 0.6000, 0.0600), Offset = Vector3.new(1.3000, -1.4472, 1.5394), Rotation = Vector3.new(0.2200, 0.0000, 0.0000), Color = Color3.fromRGB(222, 228, 234), Material = "Metal", Reflectance = 0.35, Blade = false, Fit = false },
-	{ Name = "RightBoxCanister", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(1.3000, 0.3000, 0.3000), Offset = Vector3.new(1.3000, -1.7711, 0.4218), Rotation = Vector3.new(0.2200, 1.5708, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
-	{ Name = "RightBoxHanger", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.0600, 0.6200, 0.1600), Offset = Vector3.new(1.0300, -0.4900, 0.3200), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(70, 44, 28), Material = "Leather", Reflectance = 0.00, Blade = false, Fit = false },
-	{ Name = "RightBoxBracket", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.2000, 0.1200, 0.4000), Offset = Vector3.new(1.1200, -0.7900, 0.3000), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "CentralUnit", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.9000, 0.6600, 0.4200), Offset = Vector3.new(0.0000, 0.0700, 0.7200), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "CentralUnitFace", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.7600, 0.5200, 0.0500), Offset = Vector3.new(0.0000, 0.0700, 0.9500), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
+	{ Name = "CentralUnitFanRim", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0600, 0.4600, 0.4600), Offset = Vector3.new(0.0000, 0.0700, 0.9800), Rotation = Vector3.new(0.0000, 1.5708, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "CentralUnitFan", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0700, 0.3400, 0.3400), Offset = Vector3.new(0.0000, 0.0700, 0.9900), Rotation = Vector3.new(0.0000, 1.5708, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
+	{ Name = "CentralUnitHub", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0900, 0.1000, 0.1000), Offset = Vector3.new(0.0000, 0.0700, 1.0100), Rotation = Vector3.new(0.0000, 1.5708, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "CentralUnitTop", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.6000, 0.0800, 0.3600), Offset = Vector3.new(0.0000, 0.4200, 0.7200), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
+	{ Name = "LeftWireReel", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.2600, 0.5000, 0.5000), Offset = Vector3.new(-0.6000, 0.0100, 0.6200), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(30, 31, 34), Material = "SmoothPlastic", Reflectance = 0.00, Blade = false, Fit = false },
+	{ Name = "LeftWireReelCap", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0400, 0.3400, 0.3400), Offset = Vector3.new(-0.7400, 0.0100, 0.6200), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
+	{ Name = "LeftLauncher", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(1.0000, 0.3000, 0.3000), Offset = Vector3.new(-0.9300, -0.0500, 0.0200), Rotation = Vector3.new(0.0000, 1.5708, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "LeftLauncherBand", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0800, 0.3600, 0.3600), Offset = Vector3.new(-0.9300, -0.0500, 0.3000), Rotation = Vector3.new(0.0000, 1.5708, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
+	{ Name = "LeftLauncherMuzzle", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.1000, 0.3600, 0.3600), Offset = Vector3.new(-0.9300, -0.0500, -0.5000), Rotation = Vector3.new(0.0000, 1.5708, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
+	{ Name = "LeftAnchorTip", BodyPart = "LowerTorso", Shape = "Ball", Size = Vector3.new(0.2000, 0.2000, 0.2000), Offset = Vector3.new(-0.9300, -0.0500, -0.5800), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "LeftLauncherArm", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.3000, 0.1200, 0.5000), Offset = Vector3.new(-0.8000, -0.0500, 0.4200), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "RightWireReel", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.2600, 0.5000, 0.5000), Offset = Vector3.new(0.6000, 0.0100, 0.6200), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(30, 31, 34), Material = "SmoothPlastic", Reflectance = 0.00, Blade = false, Fit = false },
+	{ Name = "RightWireReelCap", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0400, 0.3400, 0.3400), Offset = Vector3.new(0.7400, 0.0100, 0.6200), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
+	{ Name = "RightLauncher", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(1.0000, 0.3000, 0.3000), Offset = Vector3.new(0.9300, -0.0500, 0.0200), Rotation = Vector3.new(0.0000, 1.5708, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "RightLauncherBand", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0800, 0.3600, 0.3600), Offset = Vector3.new(0.9300, -0.0500, 0.3000), Rotation = Vector3.new(0.0000, 1.5708, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
+	{ Name = "RightLauncherMuzzle", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.1000, 0.3600, 0.3600), Offset = Vector3.new(0.9300, -0.0500, -0.5000), Rotation = Vector3.new(0.0000, 1.5708, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
+	{ Name = "RightAnchorTip", BodyPart = "LowerTorso", Shape = "Ball", Size = Vector3.new(0.2000, 0.2000, 0.2000), Offset = Vector3.new(0.9300, -0.0500, -0.5800), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "RightLauncherArm", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.3000, 0.1200, 0.5000), Offset = Vector3.new(0.8000, -0.0500, 0.4200), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "LeftBladeBox", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.4400, 0.7400, 2.7000), Offset = Vector3.new(-1.2700, -0.7300, 0.7800), Rotation = Vector3.new(0.2800, 0.0000, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
+	{ Name = "LeftBladeBoxFront", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.5000, 0.8000, 0.2000), Offset = Vector3.new(-1.2700, -0.3735, -0.4598), Rotation = Vector3.new(0.2800, 0.0000, 0.0000), Color = Color3.fromRGB(30, 31, 34), Material = "SmoothPlastic", Reflectance = 0.00, Blade = false, Fit = false },
+	{ Name = "LeftBladeBoxBack", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.5000, 0.8000, 0.2600), Offset = Vector3.new(-1.2700, -1.0754, 1.9813), Rotation = Vector3.new(0.2800, 0.0000, 0.0000), Color = Color3.fromRGB(30, 31, 34), Material = "SmoothPlastic", Reflectance = 0.00, Blade = false, Fit = false },
+	{ Name = "LeftBladeBoxSlot", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.0300, 0.0500, 1.9000), Offset = Vector3.new(-1.5000, -1.0105, 0.7514), Rotation = Vector3.new(0.2800, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "LeftBladeBoxSlot", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.0300, 0.0500, 1.9000), Offset = Vector3.new(-1.5000, -0.8327, 0.8025), Rotation = Vector3.new(0.2800, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "LeftBladeBoxSlot", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.0300, 0.0500, 1.9000), Offset = Vector3.new(-1.5000, -0.6549, 0.8536), Rotation = Vector3.new(0.2800, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "LeftBladeBoxSlot", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.0300, 0.0500, 1.9000), Offset = Vector3.new(-1.5000, -0.4771, 0.9047), Rotation = Vector3.new(0.2800, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "LeftBladeBoxSocket", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.2600, 0.1600, 0.0800), Offset = Vector3.new(-1.2700, -0.4941, -0.6193), Rotation = Vector3.new(0.2800, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "LeftBladeBoxSocket", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.2600, 0.1600, 0.0800), Offset = Vector3.new(-1.2700, -0.1866, -0.5309), Rotation = Vector3.new(0.2800, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "LeftGasTank", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(1.9000, 0.4400, 0.4400), Offset = Vector3.new(-1.2700, -0.2513, 1.1778), Rotation = Vector3.new(0.2800, 1.5708, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
+	{ Name = "LeftGasTankEnd", BodyPart = "LowerTorso", Shape = "Ball", Size = Vector3.new(0.4400, 0.4400, 0.4400), Offset = Vector3.new(-1.2700, -0.5138, 2.0908), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
+	{ Name = "LeftGasTankNeck", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.2200, 0.2000, 0.2000), Offset = Vector3.new(-1.2700, 0.0334, 0.1879), Rotation = Vector3.new(0.2800, 1.5708, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "LeftGasTankValve", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0800, 0.2600, 0.2600), Offset = Vector3.new(-1.2700, 0.0720, 0.0534), Rotation = Vector3.new(0.2800, 1.5708, 0.0000), Color = Color3.fromRGB(176, 150, 92), Material = "Metal", Reflectance = 0.10, Blade = false, Fit = false },
+	{ Name = "LeftGasTankStrap", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0700, 0.4900, 0.4900), Offset = Vector3.new(-1.2700, -0.1269, 0.7453), Rotation = Vector3.new(0.2800, 1.5708, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "LeftGasTankStrap", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0700, 0.4900, 0.4900), Offset = Vector3.new(-1.2700, -0.3895, 1.6583), Rotation = Vector3.new(0.2800, 1.5708, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "LeftGasHose", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.9633, 0.0900, 0.0900), Offset = Vector3.new(-0.8850, 0.1310, 0.3367), Rotation = Vector3.new(0.0000, -0.6344, 0.1228), Color = Color3.fromRGB(30, 31, 34), Material = "SmoothPlastic", Reflectance = 0.00, Blade = false, Fit = false },
+	{ Name = "LeftBoxHanger", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.0800, 0.5000, 0.1800), Offset = Vector3.new(-1.0600, -0.3100, 0.2000), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(70, 44, 28), Material = "Leather", Reflectance = 0.00, Blade = false, Fit = false },
+	{ Name = "LeftBoxBracket", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.2200, 0.1200, 0.3400), Offset = Vector3.new(-1.1400, -0.5300, 0.2000), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "RightBladeBox", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.4400, 0.7400, 2.7000), Offset = Vector3.new(1.2700, -0.7300, 0.7800), Rotation = Vector3.new(0.2800, 0.0000, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
+	{ Name = "RightBladeBoxFront", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.5000, 0.8000, 0.2000), Offset = Vector3.new(1.2700, -0.3735, -0.4598), Rotation = Vector3.new(0.2800, 0.0000, 0.0000), Color = Color3.fromRGB(30, 31, 34), Material = "SmoothPlastic", Reflectance = 0.00, Blade = false, Fit = false },
+	{ Name = "RightBladeBoxBack", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.5000, 0.8000, 0.2600), Offset = Vector3.new(1.2700, -1.0754, 1.9813), Rotation = Vector3.new(0.2800, 0.0000, 0.0000), Color = Color3.fromRGB(30, 31, 34), Material = "SmoothPlastic", Reflectance = 0.00, Blade = false, Fit = false },
+	{ Name = "RightBladeBoxSlot", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.0300, 0.0500, 1.9000), Offset = Vector3.new(1.5000, -1.0105, 0.7514), Rotation = Vector3.new(0.2800, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "RightBladeBoxSlot", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.0300, 0.0500, 1.9000), Offset = Vector3.new(1.5000, -0.8327, 0.8025), Rotation = Vector3.new(0.2800, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "RightBladeBoxSlot", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.0300, 0.0500, 1.9000), Offset = Vector3.new(1.5000, -0.6549, 0.8536), Rotation = Vector3.new(0.2800, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "RightBladeBoxSlot", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.0300, 0.0500, 1.9000), Offset = Vector3.new(1.5000, -0.4771, 0.9047), Rotation = Vector3.new(0.2800, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "RightBladeBoxSocket", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.2600, 0.1600, 0.0800), Offset = Vector3.new(1.2700, -0.4941, -0.6193), Rotation = Vector3.new(0.2800, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "RightBladeBoxSocket", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.2600, 0.1600, 0.0800), Offset = Vector3.new(1.2700, -0.1866, -0.5309), Rotation = Vector3.new(0.2800, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "RightGasTank", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(1.9000, 0.4400, 0.4400), Offset = Vector3.new(1.2700, -0.2513, 1.1778), Rotation = Vector3.new(0.2800, 1.5708, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
+	{ Name = "RightGasTankEnd", BodyPart = "LowerTorso", Shape = "Ball", Size = Vector3.new(0.4400, 0.4400, 0.4400), Offset = Vector3.new(1.2700, -0.5138, 2.0908), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
+	{ Name = "RightGasTankNeck", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.2200, 0.2000, 0.2000), Offset = Vector3.new(1.2700, 0.0334, 0.1879), Rotation = Vector3.new(0.2800, 1.5708, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "RightGasTankValve", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0800, 0.2600, 0.2600), Offset = Vector3.new(1.2700, 0.0720, 0.0534), Rotation = Vector3.new(0.2800, 1.5708, 0.0000), Color = Color3.fromRGB(176, 150, 92), Material = "Metal", Reflectance = 0.10, Blade = false, Fit = false },
+	{ Name = "RightGasTankStrap", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0700, 0.4900, 0.4900), Offset = Vector3.new(1.2700, -0.1269, 0.7453), Rotation = Vector3.new(0.2800, 1.5708, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "RightGasTankStrap", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.0700, 0.4900, 0.4900), Offset = Vector3.new(1.2700, -0.3895, 1.6583), Rotation = Vector3.new(0.2800, 1.5708, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
+	{ Name = "RightGasHose", BodyPart = "LowerTorso", Shape = "Cylinder", Size = Vector3.new(0.9633, 0.0900, 0.0900), Offset = Vector3.new(0.8850, 0.1310, 0.3367), Rotation = Vector3.new(0.0000, -2.5072, 0.1228), Color = Color3.fromRGB(30, 31, 34), Material = "SmoothPlastic", Reflectance = 0.00, Blade = false, Fit = false },
+	{ Name = "RightBoxHanger", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.0800, 0.5000, 0.1800), Offset = Vector3.new(1.0600, -0.3100, 0.2000), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(70, 44, 28), Material = "Leather", Reflectance = 0.00, Blade = false, Fit = false },
+	{ Name = "RightBoxBracket", BodyPart = "LowerTorso", Shape = "Block", Size = Vector3.new(0.2200, 0.1200, 0.3400), Offset = Vector3.new(1.1400, -0.5300, 0.2000), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(58, 61, 67), Material = "Metal", Reflectance = 0.05, Blade = false, Fit = false },
 	{ Name = "ChestStrap", BodyPart = "UpperTorso", Shape = "Block", Size = Vector3.new(0.1500, 1.6000, 0.0500), Offset = Vector3.new(-0.4200, 0.0000, -0.5300), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(104, 66, 40), Material = "Leather", Reflectance = 0.00, Blade = false, Fit = true },
 	{ Name = "ShoulderStrap", BodyPart = "UpperTorso", Shape = "Block", Size = Vector3.new(0.1500, 0.0500, 1.0600), Offset = Vector3.new(-0.4200, 0.8250, 0.0000), Rotation = Vector3.new(0.0000, 0.0000, 0.0000), Color = Color3.fromRGB(104, 66, 40), Material = "Leather", Reflectance = 0.00, Blade = false, Fit = true },
 	{ Name = "ChestRing", BodyPart = "UpperTorso", Shape = "Cylinder", Size = Vector3.new(0.0400, 0.1600, 0.1600), Offset = Vector3.new(-0.4200, -0.3600, -0.5600), Rotation = Vector3.new(0.0000, 1.5708, 0.0000), Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.15, Blade = false, Fit = false },
@@ -873,7 +800,7 @@ return Layout
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX0000003D">
+		<Item class="ModuleScript" referent="RBX00000040">
 			<Properties>
 				<string name="Name">AOT_CharacterBuilder</string>
 				<ProtectedString name="Source">-- AOT character builder: ODM gear, harness, uniform and cloak from Parts.
@@ -1345,7 +1272,7 @@ return Builder
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX0000003E">
+		<Item class="Script" referent="RBX00000041">
 			<Properties>
 				<string name="Name">AOT_CharacterService</string>
 				<ProtectedString name="Source">-- AOT character service: gear and appearance on every character.
@@ -1455,7 +1382,7 @@ end
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX0000003F">
+		<Item class="Script" referent="RBX00000042">
 			<Properties>
 				<string name="Name">AOT_CombatServer</string>
 				<ProtectedString name="Source">-- AOT blade combat server.
@@ -1833,7 +1760,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000040">
+		<Item class="Script" referent="RBX00000043">
 			<Properties>
 				<string name="Name">AOT_TrainingDummyService</string>
 				<ProtectedString name="Source">-- AOT training dummies.
@@ -1975,7 +1902,7 @@ end
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000041">
+		<Item class="ModuleScript" referent="RBX00000044">
 			<Properties>
 				<string name="Name">AOT_TitanBuilder</string>
 				<ProtectedString name="Source">-- AOT Titan builder.
@@ -2331,7 +2258,7 @@ return Builder
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000042">
+		<Item class="ModuleScript" referent="RBX00000045">
 			<Properties>
 				<string name="Name">AOT_TitanController</string>
 				<ProtectedString name="Source">-- AOT Titan AI controller.
@@ -2893,7 +2820,7 @@ return Controller
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000043">
+		<Item class="Script" referent="RBX00000046">
 			<Properties>
 				<string name="Name">AOT_TitanService</string>
 				<ProtectedString name="Source">-- AOT Titan service.
@@ -3070,7 +2997,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000044">
+		<Item class="ModuleScript" referent="RBX00000047">
 			<Properties>
 				<string name="Name">AOT_DistrictBuilder</string>
 				<ProtectedString name="Source">-- AOT District 01 builder: the first playable map, built from Parts.
@@ -3987,7 +3914,7 @@ return Builder
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000045">
+		<Item class="Script" referent="RBX00000048">
 			<Properties>
 				<string name="Name">AOT_DistrictSetup</string>
 				<ProtectedString name="Source">-- AOT district setup.
@@ -4007,7 +3934,7 @@ end
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000046">
+		<Item class="Script" referent="RBX00000049">
 			<Properties>
 				<string name="Name">AOT_ProgressionService</string>
 				<ProtectedString name="Source">-- AOT progression service: saved stats, XP, ranks and perks.
@@ -4334,7 +4261,7 @@ end)
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000047">
+		<Item class="Script" referent="RBX0000004A">
 			<Properties>
 				<string name="Name">AOT_DiagnosticsServer</string>
 				<ProtectedString name="Source">-- AOT diagnostics relay (Studio only).

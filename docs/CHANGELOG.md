@@ -112,7 +112,7 @@ This is everything added to the Attack on Titan Roblox game so far, oldest first
 - **Reel In launch:** F (left stick click) while hooked snaps you toward the hook. It's free, with a 2-second cooldown, and strongest at the bottom of a swing.
 
 ### 22. ODM gear v3 (what players wear now)
-- **Rebuilt to match v2:** the in-game gear now copies the Blender v2 design, using 114 plain parts.
+- **Rebuilt to match v2:** the in-game gear now copies the Blender v2 design, using plain parts.
 - **Pieces:**
   - belt and harness;
   - the box with a fan on the lower back, and two gas tanks;
@@ -120,6 +120,15 @@ This is everything added to the Attack on Titan Roblox game so far, oldest first
   - blade boxes beside the thighs, leg straps, and handles with blades.
 - **Nothing to import:** it works without importing anything.
 - **Preview:** a Studio preview model shows it on a standing character.
+
+### 23. Gear and hooks redone to match other games
+- **Anime layout:**
+  - the blade boxes hang from the hips and run backward;
+  - the gas tanks ride on top of them, with hoses to the central unit;
+  - the anchor launchers sit at the hips beside the wire reels.
+- **Harpoon hooks:** a steel harpoon with a four-blade arrowhead flies point-first and sinks into what it hits.
+- **Wire:** thin, it whips while flying and snaps straight when it bites. Letting go winds the hook back, and each shot puffs gas.
+- **Smooth hooks:** every player's screen now draws all hooks itself, so they move smoothly instead of stepping. Your own hook leaves the instant you press the key.
 
 ## Research (in `docs/reference-research.md`)
 - **Round 1:** ODM gear in the anime, Roblox AoT games, titan looks.

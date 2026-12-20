@@ -327,6 +327,13 @@ local function handleHook(side: string, inputState: Enum.UserInputState)
 		local target = findHookTarget() or missPoint()
 		if target then
 			fireHookRemote:FireServer(side, target)
+			-- Start drawing the hook now (AOT_HookVisualsClient); the server's
+			-- answer follows. Local-only attributes: they never replicate.
+			local gas = character and character:GetAttribute(Config.GasAttribute) or 0
+			if character and gas > 0 and not character:GetAttribute(Config.GrabbedAttribute) then
+				character:SetAttribute("ODM_PredictTarget_" .. side, target)
+				character:SetAttribute("ODM_PredictShot_" .. side, (character:GetAttribute("ODM_PredictShot_" .. side) or 0) + 1)
+			end
 		end
 	elseif inputState == Enum.UserInputState.End or inputState == Enum.UserInputState.Cancel then
 		if held[side] then

@@ -74,6 +74,7 @@ built by the game when it starts.
 # would only add warnings to a playtest.
 INCLUDE = [
     "ReplicatedStorage/AOT_Shared/AOT_ODMConfig.lua",
+    "ReplicatedStorage/AOT_Shared/AOT_HookHeadLayout.lua",
     "ReplicatedStorage/AOT_Shared/AOT_ODMPhysics.lua",
     "ReplicatedStorage/AOT_Shared/AOT_CombatConfig.lua",
     "ReplicatedStorage/AOT_Shared/AOT_CombatMath.lua",
@@ -101,6 +102,7 @@ INCLUDE = [
     "ServerScriptService/AOT_ProgressionService.server.lua",
     "ServerScriptService/AOT_DiagnosticsServer.server.lua",
     "StarterPlayer/StarterPlayerScripts/AOT_ODMClient.client.lua",
+    "StarterPlayer/StarterPlayerScripts/AOT_HookVisualsClient.client.lua",
     "StarterPlayer/StarterPlayerScripts/AOT_CombatClient.client.lua",
     "StarterPlayer/StarterPlayerScripts/AOT_ProgressionClient.client.lua",
     "StarterPlayer/StarterPlayerScripts/AOT_VFXClient.client.lua",
