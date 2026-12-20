@@ -138,6 +138,16 @@ This is everything added to the Attack on Titan Roblox game so far, oldest first
 - **Hub:** the box on the lower back is now a round hub with a domed lid.
 - **Reels:** a big open reel drum on each side, with a cage of rings and bars, bolts, a fin on top and a J-hook hanging underneath.
 - **Exhaust:** the gas comes out of two square arms under the hub.
+
+### 26. Smooth mesh gear (v4)
+- **Blender mesh gear:** the ODM gear is now modelled as smooth meshes in Blender (`blender/odm/odm_gear_v4.py`) and imported into Studio once. The game puts each piece on the player. See `docs/odm-gear-v4-mesh.md`.
+
+### 27. Gear matched to in-game footage
+- **Covers set aside:** store images are mostly cover art, so the gear was matched to frames from actual gameplay instead.
+- **Back unit:** one wide silver housing across the belt, with grooves across it, a wire reel capped at each end and the two gas exhausts underneath.
+- **Blade boxes:** bigger and lower. They now hug the outside of each thigh down towards the knee, with a gas tank behind each box, clamps round both and a strap up to the belt.
+
+## Research (in `docs/reference-research.md`)
 - **Round 1:** ODM gear in the anime, Roblox AoT games, titan looks.
 - **Round 2:** movement feel, titan types, combat ideas.
 - **Round 3:** how other games build gear, uniforms, titans, buildings, trees, graphics, map size and titan spawns.

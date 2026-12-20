@@ -953,15 +953,15 @@ Layout.RightCableOrigin = Vector3.new(0.8000, -0.0500, -1.0600)
 
 -- Exhaust arm mouths, in LowerTorso space, and the way the gas blows.
 Layout.GasNozzles = {
-	{ Name = "AOT_GasNozzleLeft", Position = Vector3.new(-0.1500, -0.4001, 1.2212), Direction = Vector3.new(0.0000, -0.4794, 0.8776) },
-	{ Name = "AOT_GasNozzleRight", Position = Vector3.new(0.1500, -0.4001, 1.2212), Direction = Vector3.new(0.0000, -0.4794, 0.8776) },
+	{ Name = "AOT_GasNozzleLeft", Position = Vector3.new(-0.3000, -0.3914, 1.1686), Direction = Vector3.new(0.0000, -0.4794, 0.8776) },
+	{ Name = "AOT_GasNozzleRight", Position = Vector3.new(0.3000, -0.3914, 1.1686), Direction = Vector3.new(0.0000, -0.4794, 0.8776) },
 }
 
 -- Each piece: mesh name in the imported model, the body part it's welded to,
 -- colour, material, reflectance, and HandBlade (hidden while reloading or dull).
 Layout.Pieces = {
-	{ Name = "LowerTorso_CentralUnit", BodyPart = "LowerTorso", Color = Color3.fromRGB(80, 84, 92), Material = "Metal", Reflectance = 0.04, HandBlade = false },
-	{ Name = "LowerTorso_CentralUnitTrim", BodyPart = "LowerTorso", Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.12, HandBlade = false },
+	{ Name = "LowerTorso_CentralUnit", BodyPart = "LowerTorso", Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.12, HandBlade = false },
+	{ Name = "LowerTorso_CentralUnitTrim", BodyPart = "LowerTorso", Color = Color3.fromRGB(80, 84, 92), Material = "Metal", Reflectance = 0.04, HandBlade = false },
 	{ Name = "LowerTorso_CentralUnitWire", BodyPart = "LowerTorso", Color = Color3.fromRGB(28, 29, 32), Material = "SmoothPlastic", Reflectance = 0.00, HandBlade = false },
 	{ Name = "LowerTorso_Launcher_L", BodyPart = "LowerTorso", Color = Color3.fromRGB(80, 84, 92), Material = "Metal", Reflectance = 0.04, HandBlade = false },
 	{ Name = "LowerTorso_LauncherTrim_L", BodyPart = "LowerTorso", Color = Color3.fromRGB(178, 183, 189), Material = "Metal", Reflectance = 0.12, HandBlade = false },

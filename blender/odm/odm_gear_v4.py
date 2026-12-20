@@ -261,49 +261,46 @@ GAS_NOZZLES = []
 CABLE_ORIGINS = {}
 
 # Central unit on the lower back ---------------------------------------------
-unit = Piece("LowerTorso_CentralUnit", LT, "darkSteel")
-trim = Piece("LowerTorso_CentralUnitTrim", LT, "steel")
+# In the in-game footage the back unit reads as one wide silver housing across
+# the belt, with grooves across it, the wire reels capped at both ends and the
+# gas exhausts underneath. (The covers show a fancier hub; the game models
+# don't.)
+unit = Piece("LowerTorso_CentralUnit", LT, "steel")
+trim = Piece("LowerTorso_CentralUnitTrim", LT, "darkSteel")
 dark = Piece("LowerTorso_CentralUnitWire", LT, "black")
 
-HUB = Vector((0.0, 2.98, 0.75))
-unit.box((1.04, 0.5, 0.08), T(0, 2.95, 0.58), bevel=0.035)                 # mounting plate on the belt
-unit.cyl(0.31, 0.26, T(*HUB), bevel=0.03, segments=48)                       # hub drum
-unit.sphere(0.27, T(HUB.x, HUB.y, HUB.z + 0.12), scale=(1, 1, 0.55), segments=48, rings=24)  # domed lid
-unit.box((0.06, 0.16, 0.26), T(0, 3.33, 0.74), bevel=0.025)                  # fin on top
-trim.ring(0.305, 0.022, T(HUB.x, HUB.y, HUB.z + 0.13), segments=48)          # rim round the lid
-trim.cyl(0.1, 0.04, T(HUB.x, HUB.y, HUB.z + 0.27), bevel=0.012)             # cap on the lid
-trim.cyl(0.035, 0.03, T(HUB.x, HUB.y, HUB.z + 0.3), bevel=0.008, segments=16)
-for k in range(8):                                                           # bolts round the rim
-    a = k * PI / 4 + PI / 8
-    trim.sphere(0.028, T(HUB.x + 0.34 * math.cos(a), HUB.y + 0.34 * math.sin(a), HUB.z + 0.1),
-                segments=12, rings=6)
+HUB = Vector((0.0, 2.95, 0.74))
+unit.box((1.1, 0.42, 0.1), T(0, 2.95, 0.56), bevel=0.035)                    # mounting plate on the belt
+unit.box((1.36, 0.54, 0.34), T(*HUB), bevel=0.09, segments=4)                 # the housing
+unit.box((0.5, 0.2, 0.1), T(0, 3.27, 0.72), bevel=0.04)                       # raised top ridge
+for y in (-0.15, -0.05, 0.05, 0.15):                                          # grooves across the back
+    dark.box((1.02, 0.025, 0.02), T(HUB.x, HUB.y + y, HUB.z + 0.17), bevel=0.0, segments=1)
+trim.box((0.3, 0.42, 0.04), T(HUB.x, HUB.y, HUB.z + 0.185), bevel=0.015)      # centre plate
+trim.cyl(0.08, 0.04, T(HUB.x, HUB.y, HUB.z + 0.21), bevel=0.01, segments=24)
 for sx in (-1, 1):
-    trim.sphere(0.03, T(sx * 0.44, 3.13, 0.63), segments=12, rings=6)       # plate bolts
-    trim.sphere(0.03, T(sx * 0.44, 2.77, 0.63), segments=12, rings=6)
+    for y in (0.16, -0.16):
+        trim.sphere(0.025, T(sx * 0.1, HUB.y + y, HUB.z + 0.21), segments=12, rings=6)
 
 for sx, side in ((-1, "L"), (1, "R")):
-    # Wire reel on each side of the hub: a drum between two flanges.
-    cx, cy, cz = sx * 0.52, 2.96, 0.72
-    unit.box((0.2, 0.26, 0.26), T(sx * 0.33, cy, cz), bevel=0.03)          # neck to the hub
-    for fx in (sx * 0.39, sx * 0.65):
-        unit.cyl(0.27, 0.035, T(fx, cy, cz) @ ALONG_X, bevel=0.012, segments=40)
-    dark.cyl(0.2, 0.24, T(cx, cy, cz) @ ALONG_X, bevel=0.0, segments=32)    # the wound wire
-    for k in range(6):
-        dark.ring(0.2, 0.012, T(sx * (0.42 + 0.04 * k), cy, cz) @ ALONG_X, segments=32, sides=6)
-    trim.cyl(0.085, 0.06, T(sx * 0.68, cy, cz) @ ALONG_X, bevel=0.015, segments=24)  # axle cap
+    # Wire reel capped at each end of the housing.
+    cx, cy, cz = sx * 0.74, HUB.y, HUB.z
+    unit.cyl(0.25, 0.14, T(cx, cy, cz) @ ALONG_X, bevel=0.03, segments=40)
+    dark.cyl(0.19, 0.16, T(cx, cy, cz) @ ALONG_X, bevel=0.0, segments=32)     # wound wire showing
+    trim.cyl(0.26, 0.03, T(sx * 0.83, cy, cz) @ ALONG_X, bevel=0.01, segments=40)  # outer flange
+    trim.cyl(0.09, 0.06, T(sx * 0.86, cy, cz) @ ALONG_X, bevel=0.015, segments=24)  # axle cap
     for k in range(6):
         a = k * PI / 3
-        trim.sphere(0.022, T(sx * 0.67, cy + 0.2 * math.sin(a), cz + 0.2 * math.cos(a)), segments=10, rings=5)
-    # Exhaust arm under the hub, angled back and down: the gas comes out here.
+        unit.sphere(0.022, T(sx * 0.85, cy + 0.18 * math.sin(a), cz + 0.18 * math.cos(a)), segments=10, rings=5)
+    # Exhaust under the housing, angled back and down: the gas comes out here.
     tilt = 0.5
-    start = Vector((sx * 0.15, 2.74, 0.8))
+    start = Vector((sx * 0.3, 2.72, 0.8))
     direction = Vector((0.0, -math.sin(tilt), math.cos(tilt)))
-    length = 0.42
+    length = 0.36
     frame = T(*(start + direction * (length / 2))) @ R(tilt, 0, 0)
-    unit.box((0.14, 0.14, length), frame, bevel=0.03)
+    trim.box((0.16, 0.16, length), frame, bevel=0.03)
     mouth = start + direction * length
-    trim.cyl(0.085, 0.07, T(*mouth) @ R(tilt, 0, 0), bevel=0.015, segments=24)
-    dark.cyl(0.06, 0.02, T(*(mouth + direction * 0.03)) @ R(tilt, 0, 0), bevel=0.0, segments=20)
+    unit.cyl(0.095, 0.07, T(*mouth) @ R(tilt, 0, 0), bevel=0.015, segments=24)
+    dark.cyl(0.065, 0.02, T(*(mouth + direction * 0.03)) @ R(tilt, 0, 0), bevel=0.0, segments=20)
     GAS_NOZZLES.append((side, tuple(mouth + direction * 0.06), tuple(direction)))
 
 # Anchor launchers at the front of the hips ------------------------------------
@@ -340,23 +337,23 @@ for sx, side in ((-1, "L"), (1, "R")):
 
     # Box frame: local Y runs down the box (top at +Y), Z is its depth
     # (front -Z), X its thickness. The bottom kicks back and out a little.
-    w, h, d = 0.3, 1.45, 0.52   # thickness, height, depth
-    box = T(sx * 1.17, 1.98, 0.62) @ R(-0.12, 0, sx * 0.05)
+    w, h, d = 0.46, 1.4, 0.8    # thickness, height, depth
+    box = T(sx * 1.27, 1.5, 0.1) @ R(-0.06, 0, sx * 0.03)
     shell.box((w, h, d), box, bevel=0.045)
     btrim.box((w + 0.05, 0.16, d + 0.05), box @ T(0, h / 2 - 0.06, 0), bevel=0.04)   # top cap
     btrim.box((w + 0.05, 0.12, d + 0.05), box @ T(0, -h / 2 + 0.05, 0), bevel=0.035)  # bottom rim
     for y in (0.3, -0.25):                                                             # bands
         btrim.box((w + 0.035, 0.07, d + 0.035), box @ T(0, y, 0), bevel=0.02)
-    for z in (-0.14, 0.0, 0.14):                                                       # ribs on the outer face
+    for z in (-0.24, 0.0, 0.24):                                                       # ribs on the outer face
         btrim.box((0.025, 1.0, 0.035), box @ T(sx * (w / 2 + 0.012), 0.02, z), bevel=0.01)
     # Four blade grip slots on the top, and the blade tips out of the bottom.
     for k in range(4):
-        z = (k - 1.5) * 0.1
-        slots.box((w - 0.1, 0.02, 0.045), box @ T(0, h / 2 + 0.025, z), bevel=0.006, segments=1)
-        tips.blade(0.18, 0.05, 0.03, box @ T(0, -h / 2 - 0.01, z) @ POINT_DOWN, tip=0.1)
+        z = (k - 1.5) * 0.16
+        slots.box((w - 0.14, 0.02, 0.06), box @ T(0, h / 2 + 0.025, z), bevel=0.006, segments=1)
+        tips.blade(0.24, 0.08, 0.04, box @ T(0, -h / 2 - 0.01, z) @ POINT_DOWN, tip=0.1)
 
     # Gas tank standing along the back of the box.
-    r, tl = 0.13, 1.2
+    r, tl = 0.14, 1.15
     tframe = box @ T(0, -0.02, d / 2 + r - 0.01) @ R(-PI / 2, 0, 0)  # tank's Z runs up the box
     tank.capsule(r, tl, tframe, segments=36, rings=18, end=0.6)
     ttrim.cyl(r * 0.5, 0.1, tframe @ T(0, 0, tl / 2 + 0.03), bevel=0.01, segments=20)   # neck at the top
@@ -378,12 +375,13 @@ for sx, side in ((-1, "L"), (1, "R")):
         slots.box((0.012, 0.04, depth * 0.55), frame @ T(sx * (w / 2 + 0.042), 0, mid), bevel=0.004, segments=1)
 
     # Hanger from the belt down to the box's top cap.
-    btrim.box((0.22, 0.12, 0.18), T(sx * 1.06, 2.78, 0.6), bevel=0.03)
+    btrim.box((0.18, 0.12, 0.2), T(sx * 1.04, 2.74, 0.3), bevel=0.03)          # clip on the belt
+    btrim.box((0.12, 0.5, 0.16), T(sx * 1.12, 2.45, 0.22) @ R(0, 0, sx * 0.2), bevel=0.03)  # strap down
 
     # Hose from the valve up to the bottom of the wire reel.
     start = tframe @ Vector((0, 0, tl / 2 + 0.14))
-    dark.tube([start, start + Vector((-sx * 0.03, 0.12, 0.0)), Vector((sx * 0.85, 2.84, 0.92)),
-               Vector((sx * 0.6, 2.76, 0.8)), Vector((sx * 0.55, 2.74, 0.74))], 0.04)
+    dark.tube([start, start + Vector((-sx * 0.03, 0.12, 0.0)), Vector((sx * 1.05, 2.6, 0.95)),
+               Vector((sx * 0.9, 2.78, 0.88)), Vector((sx * 0.76, 2.8, 0.8))], 0.04)
 
 # Grips and blades. With the arm hanging, the hand's -Z faces forward. ----------
 for sx, side in ((-1, "Left"), (1, "Right")):

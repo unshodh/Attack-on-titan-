@@ -8,18 +8,18 @@ Plain Roblox Parts are always boxy, so the block gear can't look like the gear i
 
 ## What it has
 - **Central unit** on the lower back:
-  - a round hub with a domed lid, a steel rim, a cap and bolts, and a fin on top;
-  - a **wire reel on each side**, with the wound wire visible between two flanges and a bolted axle cap;
-  - **two exhaust arms** underneath, pointing back and down. The gas comes out of these.
+  - one wide silver housing across the belt, with grooves across it, a centre plate and a ridge on top (this is how it looks in actual gameplay of other Roblox AoT games, not on their covers);
+  - a **wire reel capped at each end**, with the wound wire showing and a bolted axle cap;
+  - **two exhausts** underneath, pointing back and down. The gas comes out of these.
 - **Anchor launchers** at the front of each hip: a barrel with bands, a flared muzzle and the point of the loaded anchor showing. The cables leave from the muzzles.
-- **Blade boxes** hanging upright down the outer back of each thigh, from the belt to just above the knee, the way Venture and other current Roblox AoT games wear them:
+- **Blade boxes** hugging the outside of each thigh, from just below the belt down towards the knee, the way Venture and other current Roblox AoT games wear them:
   - a steel box with a top cap holding four blade slots, a bottom rim with the stored blades' tips showing, two bands and ribs on the outer side;
-  - a hanger up to the belt.
+  - a clip on the belt and a strap down to the box.
 - **Gas tanks** standing along the back of each box, held by two clamps that wrap round box and tank (each with a slot window), with a brass valve on top and a hose up to the wire reel.
 - **Grips** in the hands: handle, blade head, back cap, thumb lever, guard bow and two triggers, and a long blade with a slanted tip, a thin cutting edge and break-off lines across it.
 - **Harness:** the leather straps and buckles stay as the block pieces from the block gear, which the game adds around the meshes.
 
-There are 31 meshes, about 39,000 triangles in total, with no mesh over 7,000.
+There are 31 meshes, about 30,000 triangles in total, with no mesh over 7,000.
 
 ## Files
 
@@ -66,7 +66,7 @@ After a change, rebuild the place (`python3 tools/build_playtest_place.py`) and 
 
 ## Test
 - [ ] After importing, Play: there are no `[AOT Gear]` warnings in Output.
-- [ ] The gear matches the renders: the hub and reels on the lower back, the launchers at the front of the hips, the upright blade boxes down the thighs with tanks behind them, and the grips and blades in the hands.
+- [ ] The gear matches the renders: the wide silver housing and reels on the lower back, the launchers at the front of the hips, the big blade boxes on the outside of the thighs with tanks behind them, and the grips and blades in the hands.
 - [ ] The belt and straps are there too.
 - [ ] Hooks: the cables leave from the launcher muzzles.
 - [ ] Gas: boosting blows gas out of the two exhaust arms.
