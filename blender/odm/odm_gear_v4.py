@@ -261,8 +261,8 @@ GAS_NOZZLES = []
 CABLE_ORIGINS = {}
 
 # Central unit on the lower back ---------------------------------------------
-# In the in-game footage the back unit reads as one wide silver housing across
-# the belt, with grooves across it, the wire reels capped at both ends and the
+# In Venture gameplay the back unit is a round drum lying across the belt, with
+# bands round it, the wire reels capped at both ends and the
 # gas exhausts underneath. (The covers show a fancier hub; the game models
 # don't.)
 unit = Piece("LowerTorso_CentralUnit", LT, "steel")
@@ -271,15 +271,14 @@ dark = Piece("LowerTorso_CentralUnitWire", LT, "black")
 
 HUB = Vector((0.0, 2.95, 0.74))
 unit.box((1.1, 0.42, 0.1), T(0, 2.95, 0.56), bevel=0.035)                    # mounting plate on the belt
-unit.box((1.36, 0.54, 0.34), T(*HUB), bevel=0.09, segments=4)                 # the housing
-unit.box((0.5, 0.2, 0.1), T(0, 3.27, 0.72), bevel=0.04)                       # raised top ridge
-for y in (-0.15, -0.05, 0.05, 0.15):                                          # grooves across the back
-    dark.box((1.02, 0.025, 0.02), T(HUB.x, HUB.y + y, HUB.z + 0.17), bevel=0.0, segments=1)
-trim.box((0.3, 0.42, 0.04), T(HUB.x, HUB.y, HUB.z + 0.185), bevel=0.015)      # centre plate
-trim.cyl(0.08, 0.04, T(HUB.x, HUB.y, HUB.z + 0.21), bevel=0.01, segments=24)
+unit.cyl(0.28, 1.36, T(*HUB) @ ALONG_X, bevel=0.04, segments=48)           # the drum, lying across the back
+for x in (-0.45, -0.15, 0.15, 0.45):                                          # bands round the drum
+    trim.cyl(0.29, 0.05, T(x, HUB.y, HUB.z) @ ALONG_X, bevel=0.01, segments=48)
+trim.box((0.3, 0.3, 0.06), T(HUB.x, HUB.y, HUB.z + 0.27), bevel=0.015)       # centre plate
+trim.cyl(0.08, 0.04, T(HUB.x, HUB.y, HUB.z + 0.31), bevel=0.01, segments=24)
 for sx in (-1, 1):
-    for y in (0.16, -0.16):
-        trim.sphere(0.025, T(sx * 0.1, HUB.y + y, HUB.z + 0.21), segments=12, rings=6)
+    for y in (0.1, -0.1):
+        trim.sphere(0.025, T(sx * 0.1, HUB.y + y, HUB.z + 0.31), segments=12, rings=6)
 
 for sx, side in ((-1, "L"), (1, "R")):
     # Wire reel capped at each end of the housing.

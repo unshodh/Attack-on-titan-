@@ -8,7 +8,7 @@ Plain Roblox Parts are always boxy, so the block gear can't look like the gear i
 
 ## What it has
 - **Central unit** on the lower back:
-  - one wide silver housing across the belt, with grooves across it, a centre plate and a ridge on top (this is how it looks in actual gameplay of other Roblox AoT games, not on their covers);
+  - a round silver drum lying across the belt, with bands round it and a centre plate (as in Venture gameplay) (this is how it looks in actual gameplay of other Roblox AoT games, not on their covers);
   - a **wire reel capped at each end**, with the wound wire showing and a bolted axle cap;
   - **two exhausts** underneath, pointing back and down. The gas comes out of these.
 - **Anchor launchers** at the front of each hip: a barrel with bands, a flared muzzle and the point of the loaded anchor showing. The cables leave from the muzzles.
@@ -66,7 +66,7 @@ After a change, rebuild the place (`python3 tools/build_playtest_place.py`) and 
 
 ## Test
 - [ ] After importing, Play: there are no `[AOT Gear]` warnings in Output.
-- [ ] The gear matches the renders: the wide silver housing and reels on the lower back, the launchers at the front of the hips, the long blade boxes along the hips, sticking out behind, with tanks on their outsides, and the grips and blades in the hands.
+- [ ] The gear matches the renders: the drum and reels on the lower back, the launchers at the front of the hips, the long blade boxes along the hips, sticking out behind, with tanks on their outsides, and the grips and blades in the hands.
 - [ ] The belt and straps are there too.
 - [ ] Hooks: the cables leave from the launcher muzzles.
 - [ ] Gas: boosting blows gas out of the two exhaust arms.

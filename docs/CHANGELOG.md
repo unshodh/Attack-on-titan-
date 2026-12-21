@@ -150,6 +150,7 @@ This is everything added to the Attack on Titan Roblox game so far, oldest first
 ### 28. Blade boxes turned the right way
 - **Studied more:** a Venture video that shows the gear by itself on a table, and AOT: Revolution's menu and flying shots.
 - **What we got wrong:** the boxes are not upright. They lie lengthways along each hip, front to back, and stick out behind. Back-view frames only show their square ends, which made them look upright.
+- **Back unit:** now a round drum lying across the lower back, with bands round it, as Venture's gameplay shows.
 - **Blade boxes now:** long boxes along the hips with the blade grips at the front and the blade tips at the back. The gas tank rides along the outside of each box in two clamps, with a hose from its back valve to the reel.
 
 ## Research (in `docs/reference-research.md`)
