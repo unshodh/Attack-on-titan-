@@ -12,10 +12,12 @@ Plain Roblox Parts are always boxy, so the block gear can't look like the gear i
   - a **wire reel capped at each end**, with the wound wire showing and a bolted axle cap;
   - **two exhausts** underneath, pointing back and down. The gas comes out of these.
 - **Anchor launchers** at the front of each hip: a barrel with bands, a flared muzzle and the point of the loaded anchor showing. The cables leave from the muzzles.
-- **Blade boxes** lying lengthways along each hip, front to back, and sticking out behind, as in AOT Venture's and AOT: Revolution's gameplay (and the anime):
-  - a long steel box with a cap at each end, two bands and ribs on top, four blade grips showing at the front end and the blade tips at the back end;
-  - a clip on the belt and a strap down to the box.
-- **Gas tanks** along the outside of each box, held by two clamps that wrap round box and tank (each with a slot window), with a brass valve at the back and a hose forward to the wire reel.
+- **Blade boxes** standing upright down the outside of each thigh, from the belt to about the knee, matched to AOT Venture gameplay:
+  - a tall, chunky gunmetal box with near-black frames at the top, bottom and two bands, black rails down the outer corners and a dark panel on the outer face;
+  - four blade grips sticking up out of the top, and the stored blades' tips at the bottom;
+  - a clip on the belt.
+- **Gas tanks** down the back edge of each box, inside the same frame bands, with a brass valve on top and a hose up to the drum.
+- **Colours:** matte gunmetal with near-black frames, as in Venture, not shiny silver.
 - **Grips** in the hands: handle, blade head, back cap, thumb lever, guard bow and two triggers, and a long blade with a slanted tip, a thin cutting edge and break-off lines across it.
 - **Harness:** the leather straps and buckles stay as the block pieces from the block gear, which the game adds around the meshes.
 
@@ -66,7 +68,7 @@ After a change, rebuild the place (`python3 tools/build_playtest_place.py`) and 
 
 ## Test
 - [ ] After importing, Play: there are no `[AOT Gear]` warnings in Output.
-- [ ] The gear matches the renders: the drum and reels on the lower back, the launchers at the front of the hips, the long blade boxes along the hips, sticking out behind, with tanks on their outsides, and the grips and blades in the hands.
+- [ ] The gear matches the renders: the drum and reels on the lower back, the launchers at the front of the hips, the upright gunmetal blade boxes down the thighs with tanks behind them, and the grips and blades in the hands.
 - [ ] The belt and straps are there too.
 - [ ] Hooks: the cables leave from the launcher muzzles.
 - [ ] Gas: boosting blows gas out of the two exhaust arms.

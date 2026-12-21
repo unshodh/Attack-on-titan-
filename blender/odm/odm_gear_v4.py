@@ -81,8 +81,10 @@ HARNESS = [p for p in V3["PIECES"] if V3["is_harness"](p["name"])]
 
 # name: (RGB, Roblox material, reflectance)
 MATS = {
-    "steel": ((178, 183, 189), "Metal", 0.12),
-    "darkSteel": ((80, 84, 92), "Metal", 0.04),
+    # Venture's standard gear is matte gunmetal with near-black frames, not
+    # shiny silver.
+    "steel": ((116, 120, 127), "Metal", 0.05),
+    "darkSteel": ((58, 61, 66), "Metal", 0.02),
     "black": ((28, 29, 32), "SmoothPlastic", 0.0),
     "brass": ((176, 150, 92), "Metal", 0.1),
     "blade": ((222, 228, 234), "Metal", 0.3),
@@ -320,14 +322,13 @@ for sx, side in ((-1, "L"), (1, "R")):
     body.box((0.16, 0.2, 0.36), T(sx * 0.82, 2.9, 0.64), bevel=0.03)
 
 # Blade boxes with gas tanks ---------------------------------------------------
-# Studied from gameplay, not covers: AOT Venture's gear showcase (the gear laid
-# out on a table) and AOT: Revolution's menu and flying shots. The blade boxes
-# lie LENGTHWAYS along each hip, front to back, sticking out behind like the
-# anime scabbards. Seen straight from behind or in front you only see their
-# square ends, which is why they looked upright in back-view frames. The blade
-# grips show at the front end, the blade tips at the back end, and a gas tank
-# rides along the outside of each box in two clamps, with a hose from its back
-# valve to the reel on the back unit.
+# Matched to AOT Venture gameplay (flying shots, the "Learn the Basics" and
+# gear showcase frames): each blade box is a tall, chunky box standing UPRIGHT
+# down the outside of the thigh, from the belt to about the knee, in matte
+# gunmetal with near-black frames round it. Seen from behind you see its
+# narrow end; when the player flies, the boxes lie along the body. The stored
+# blades' grips stick up out of the top. A gas tank runs down the back edge of
+# each box inside the same frames, with a hose up to the drum.
 for sx, side in ((-1, "L"), (1, "R")):
     shell = Piece("LowerTorso_BladeBox_" + side, LT, "steel")
     btrim = Piece("LowerTorso_BladeBoxTrim_" + side, LT, "darkSteel")
@@ -337,53 +338,50 @@ for sx, side in ((-1, "L"), (1, "R")):
     ttrim = Piece("LowerTorso_GasTankTrim_" + side, LT, "darkSteel")
     valve = Piece("LowerTorso_GasValve_" + side, LT, "brass")
 
-    # Box frame: local Z runs along the box (front at -Z), Y is its height,
-    # X its thickness. The back end dips a little.
-    w, h, L = 0.46, 0.7, 1.8
-    box = T(sx * 1.24, 1.95, 0.6) @ R(0.08, 0, 0)
-    shell.box((w, h, L), box, bevel=0.06, segments=4)
-    btrim.box((w + 0.05, h + 0.05, 0.12), box @ T(0, 0, -L / 2 + 0.05), bevel=0.035)   # front cap
-    btrim.box((w + 0.05, h + 0.05, 0.1), box @ T(0, 0, L / 2 - 0.04), bevel=0.035)     # back cap
-    for z in (-0.35, 0.4):                                                              # bands
-        btrim.box((w + 0.035, h + 0.035, 0.07), box @ T(0, 0, z), bevel=0.02)
-    for x in (-0.12, 0.0, 0.12):                                                        # ribs on the top
-        btrim.box((0.035, 0.025, 1.3), box @ T(x, h / 2 + 0.012, 0.03), bevel=0.01)
-    btrim.box((0.025, 0.05, 1.3), box @ T(-sx * (w / 2 + 0.012), -0.12, 0.03), bevel=0.01)  # rib on the inner side
-    # Four blade grips showing at the front, the blade tips at the back.
+    # Box frame: local Y runs up the box, Z is its depth (front -Z), X its
+    # thickness. It tilts slightly back at the bottom.
+    w, h, d = 0.4, 1.5, 0.9
+    box = T(sx * 1.23, 1.85, 0.05) @ R(-0.07, 0, sx * 0.03)
+    shell.box((w, h, d), box, bevel=0.07, segments=4)
+    btrim.box((w + 0.06, 0.14, d + 0.06), box @ T(0, h / 2 - 0.05, 0), bevel=0.04)    # top frame
+    btrim.box((w + 0.06, 0.12, d + 0.06), box @ T(0, -h / 2 + 0.04, 0), bevel=0.04)   # bottom frame
+    for y in (0.32, -0.3):                                                              # frame bands
+        btrim.box((w + 0.05, 0.1, d + 0.05), box @ T(0, y, 0), bevel=0.025)
+    # Corner rails down the outer face, like the black frame edges in Venture.
+    for z in (-1, 1):
+        btrim.box((0.06, h - 0.1, 0.07), box @ T(sx * (w / 2 + 0.01), 0, z * (d / 2 - 0.02)), bevel=0.02)
+    slots.box((0.02, 0.5, d * 0.55), box @ T(sx * (w / 2 + 0.012), 0.01, 0), bevel=0.006, segments=1)  # outer panel
+    # Four blade grips sticking up out of the top, and dark grip ends.
     for k in range(4):
-        y = (k - 1.5) * 0.14
-        slots.box((w - 0.14, 0.06, 0.03), box @ T(0, y, -L / 2 - 0.025), bevel=0.01, segments=1)
-        tips.blade(0.2, 0.06, 0.03, box @ T(0, y, L / 2 + 0.01) @ R(-PI / 2, 0, 0), tip=0.1)
+        z = (k - 1.5) * 0.18
+        slots.box((w - 0.16, 0.06, 0.1), box @ T(0, h / 2 + 0.03, z), bevel=0.015)
+        btrim.box((w - 0.2, 0.16, 0.08), box @ T(0, h / 2 + 0.13, z), bevel=0.025)
+        tips.blade(0.14, 0.06, 0.03, box @ T(0, -h / 2 - 0.02, z) @ POINT_DOWN, tip=0.08)
 
-    # Gas tank along the outside of the box (capsule axis = local Z).
-    r, tl = 0.14, 1.5
-    tframe = box @ T(sx * (w / 2 + r - 0.03), 0.04, 0.02)
+    # Gas tank down the back edge of the box.
+    r, tl = 0.15, 1.25
+    tframe = box @ T(0, -0.02, d / 2 + r - 0.02) @ R(-PI / 2, 0, 0)  # tank's Z runs up the box
     tank.capsule(r, tl, tframe, segments=36, rings=18, end=0.6)
-    ttrim.cyl(r * 0.5, 0.1, tframe @ T(0, 0, tl / 2 + 0.03), bevel=0.01, segments=20)   # neck at the back
+    ttrim.cyl(r * 0.5, 0.1, tframe @ T(0, 0, tl / 2 + 0.03), bevel=0.01, segments=20)
     valve.cyl(0.075, 0.05, tframe @ T(0, 0, tl / 2 + 0.1), bevel=0.01, segments=24)
     valve.cyl(0.026, 0.1, tframe @ T(0, 0.07, tl / 2 + 0.1) @ ALONG_Y, bevel=0.005, segments=12)
-    ttrim.cyl(0.045, 0.06, tframe @ T(0, 0, -tl / 2 - 0.02), bevel=0.008, segments=16)  # front plug
+    ttrim.cyl(0.05, 0.06, tframe @ T(0, 0, -tl / 2 - 0.02), bevel=0.008, segments=16)
 
-    # Clamps round box and tank together, with a slot window on the outside.
-    lo, hi = w / 2 + 0.035, w / 2 + 2 * r + 0.02     # inner and outer reach from the box centre
-    span, xmid = lo + hi, sx * (hi - lo) / 2
-    bar = 0.045
-    for z in (-0.5, 0.55):
-        frame = box @ T(0, 0, z)
-        for ys in (-1, 1):
-            btrim.box((span, bar, 0.09), frame @ T(xmid, ys * (h / 2 + 0.04 - bar / 2), 0), bevel=0.015)
-        btrim.box((bar, h + 0.08, 0.09), frame @ T(-sx * (lo - bar / 2), 0, 0), bevel=0.015)
-        btrim.box((bar, h + 0.08, 0.09), frame @ T(sx * (hi - bar / 2), 0, 0), bevel=0.015)
-        slots.box((0.012, (h + 0.08) * 0.5, 0.04), frame @ T(sx * (hi + 0.006), 0, 0), bevel=0.004, segments=1)
+    # The frame bands wrap round the tank too.
+    for y in (0.32, -0.3):
+        frame = box @ T(0, y, 0)
+        back = d / 2 + 2 * r + 0.03
+        btrim.box((w * 0.7, 0.1, 0.05), frame @ T(0, 0, back - 0.025), bevel=0.015)
+        for xs in (-1, 1):
+            btrim.box((0.05, 0.1, 2 * r + 0.06), frame @ T(xs * (w * 0.35), 0, d / 2 + r), bevel=0.015)
 
-    # Hanger from the belt down to the top of the box.
-    btrim.box((0.2, 0.14, 0.26), T(sx * 1.05, 2.74, 0.3), bevel=0.03)                 # clip on the belt
-    btrim.box((0.12, 0.42, 0.18), T(sx * 1.12, 2.5, 0.3), bevel=0.03)                 # strap down
+    # Hanger from the belt to the top of the box.
+    btrim.box((0.2, 0.16, 0.3), T(sx * 1.08, 2.74, 0.1), bevel=0.03)
 
-    # Hose from the tank's back valve forward to the reel on the back unit.
+    # Hose from the valve up to the drum.
     start = tframe @ Vector((0, 0, tl / 2 + 0.14))
-    dark.tube([start, start + Vector((0.0, 0.08, 0.08)), Vector((sx * 1.05, 2.75, 1.1)),
-               Vector((sx * 0.92, 2.92, 0.9)), Vector((sx * 0.8, 2.95, 0.76))], 0.04)
+    dark.tube([start, start + Vector((-sx * 0.03, 0.1, 0.02)), Vector((sx * 1.0, 2.8, 0.85)),
+               Vector((sx * 0.85, 2.92, 0.82)), Vector((sx * 0.78, 2.95, 0.76))], 0.04)
 
 # Grips and blades. With the arm hanging, the hand's -Z faces forward. ----------
 for sx, side in ((-1, "Left"), (1, "Right")):
@@ -521,7 +519,7 @@ def material(key, rgb, metallic, roughness):
 def gear_material(key):
     rgb, mat, refl = MATS[key]
     if mat == "Metal":
-        return material("gear_" + key, rgb, 0.85, 0.32 - refl * 0.4)
+        return material("gear_" + key, rgb, 0.6, 0.48 - refl * 0.6)
     return material("gear_" + key, rgb, 0.0, 0.6)
 
 

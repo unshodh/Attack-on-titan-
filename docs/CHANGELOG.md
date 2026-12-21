@@ -153,12 +153,19 @@ This is everything added to the Attack on Titan Roblox game so far, oldest first
 - **Back unit:** now a round drum lying across the lower back, with bands round it, as Venture's gameplay shows.
 - **Blade boxes now:** long boxes along the hips with the blade grips at the front and the blade tips at the back. The gas tank rides along the outside of each box in two clamps, with a hose from its back valve to the reel.
 
+### 29. Gear matched to AOT Venture
+- **One game:** you picked AOT Venture, so the gear now follows Venture's gameplay only (flying shots, its "Learn the Basics" video and its gear showcase).
+- **Blade boxes:** upright again, tall and chunky, down the outside of each thigh, with near-black frames, blade grips sticking out of the top and a gas tank down the back edge. Venture's flying shots show the boxes lying along the body, so they stand upright. The lengthways boxes in entry 28 were AoT Revolution's style.
+- **Back unit:** the round drum across the lower back, now in gunmetal with dark bands.
+- **Colours:** matte gunmetal and near-black instead of shiny silver.
+
 ## Research (in `docs/reference-research.md`)
 - **Round 1:** ODM gear in the anime, Roblox AoT games, titan looks.
 - **Round 2:** movement feel, titan types, combat ideas.
 - **Round 3:** how other games build gear, uniforms, titans, buildings, trees, graphics, map size and titan spawns.
 - **Round 4:** ODM gear in AOT Venture and other Roblox AoT games, with a ranked list of improvements.
 - **Round 5:** what the gear really looks like in game, from screenshots and gameplay frames.
+- **Round 7:** AOT Venture only: upright chunky gunmetal boxes, drum back unit.
 - **Round 6:** the blade boxes studied again from a Venture gear showcase and AOT: Revolution shots: they lie lengthways along the hips.
 
 ## Files

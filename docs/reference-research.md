@@ -341,6 +341,19 @@ Sources for this round (thumbnails and auto-frames only, looked at, nothing copi
 - [AOT: Revolution Blades Guide](https://www.youtube.com/watch?v=0BRvdC9V7dA)
 - [Complete ODM Gear Tutorial (AOT: Revolution)](https://www.youtube.com/watch?v=c5UxgtJsq8w), [Roblox new incoming Aot Game AOT:Venture Guide](https://www.youtube.com/watch?v=H89WBv5eAe8)
 
+## Round 7: AOT Venture only
+
+The user picked AOT Venture as the one game to match. Frames from Venture videos only:
+- **Flying shots** ("Learn the Basics", gameplay compilations): the blade boxes lie along the body while flying, so when standing they hang **upright down the outside of the thighs**. They are tall and chunky, **matte grey to near-black**, with black frames round them.
+- **Back view** (Venture guide): a **round drum across the lower back**, with the box ends at each hip.
+- **Gear showcase** (gear on a table): higher-tier gear is lighter silver-blue; the standard gear is darker.
+
+Round 6's lengthways boxes match AoT: Revolution, not Venture. The v4 gear now follows Venture: upright gunmetal boxes with black frames and grips out of the top, tanks down their back edges, and the drum back unit.
+
+Sources (thumbnails and auto-frames only, looked at, nothing copied):
+- [How To Play AOT : Venture](https://www.youtube.com/watch?v=TnRaFOiebUU), [TITANS! U Must DIE!](https://www.youtube.com/watch?v=xbuqmW0IBbM), [Unlocking Your Skills](https://www.youtube.com/watch?v=WCbY1S15-Wc)
+- [AOT: Venture Re-Showcasing all gear](https://www.youtube.com/watch?v=Lolksr6cLDI), [Roblox new incoming Aot Game AOT:Venture Guide](https://www.youtube.com/watch?v=H89WBv5eAe8)
+
 ## Sources
 
 - [Attack on Titan Revolution ODM gear guide (Gamezebo)](https://www.gamezebo.com/walkthroughs/attack-on-titan-revolution-odm-gear/)
