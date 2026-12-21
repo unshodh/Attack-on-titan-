@@ -327,7 +327,9 @@ Round 5 read the blade boxes as upright from back-view frames. This round looked
 - **AOT Venture gear showcase** (the "First Generation" and "Third Generation" gear laid out on a table): the whole set is long and low. A boxy back unit with grooves sits in the middle, with a long rectangular silver blade box on each side, lying flat, with mechanisms on their ends.
 - **AOT: Revolution menu** (a player from the back and side): a long dark box on the hip, running front to back and sticking out behind the body, with bands round it.
 - **AOT: Revolution flying shot** (from the front): you only see the square front ends of the boxes beside the thighs, with a small cylinder on top. That is the same front-to-back box seen end-on.
-- **ODM Gear Advance** (another Roblox game): long boxes along the hips pointing back, with tanks on them.
+- **AOT: Revolution mobile gameplay** (Complete ODM Gear Tutorial, a player seen from behind): the dark boxes sit at each hip seen end-on, with a cylinder on top.
+- **Venture back view** (Venture guide video): a horizontal drum across the lower back, and the box ends at each hip.
+- A thumbnail first used here ("ODM Gear Advance") turned out to be a Build A Boat For Treasure build, not an AoT game. It was removed and is not used.
 
 **Conclusion:** the boxes lie lengthways along each hip, front to back, like the anime scabbards. Back and front views only show their ends, so they looked upright in Round 5.
 
@@ -337,7 +339,7 @@ Sources for this round (thumbnails and auto-frames only, looked at, nothing copi
 - [AOT: Venture Re-Showcasing all gear with maxed out upgrades](https://www.youtube.com/watch?v=Lolksr6cLDI)
 - [Attack on Titan: Revolution Advanced Customization Gamepass Showcase](https://www.youtube.com/watch?v=907OrTOwFjI)
 - [AOT: Revolution Blades Guide](https://www.youtube.com/watch?v=0BRvdC9V7dA)
-- [WORKING "ADVANCE ODM GEAR" tutorial](https://www.youtube.com/watch?v=iY_Ru8b49aA)
+- [Complete ODM Gear Tutorial (AOT: Revolution)](https://www.youtube.com/watch?v=c5UxgtJsq8w), [Roblox new incoming Aot Game AOT:Venture Guide](https://www.youtube.com/watch?v=H89WBv5eAe8)
 
 ## Sources
 
